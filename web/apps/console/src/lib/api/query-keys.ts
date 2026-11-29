@@ -155,8 +155,11 @@ export const queryKeys = {
     workspaceChanges: ["loops", "workspace-changes"] as const,
     pauses: ["loops", "pauses"] as const,
     detail: (key: string) => ["loops", "detail", key] as const,
-    results: (key: string, range: string) => ["loops", "results", key, range] as const,
+    results: (key: string, range: string, cycle?: number) =>
+      cycle === undefined ? (["loops", "results", key, range] as const) : (["loops", "results", key, range, cycle] as const),
+    cycles: (key: string) => ["loops", "cycles", key] as const,
     changes: (key: string) => ["loops", "changes", key] as const,
+    unfoldedChanges: (key: string) => ["loops", "changes", key, "unfolded"] as const,
     milestones: (key: string) => ["loops", "milestones", key] as const,
   },
 
@@ -166,6 +169,10 @@ export const queryKeys = {
     counts: (filters: object) => ["changes", "counts", filters] as const,
     detail: (id: string) => ["changes", "detail", id] as const,
     fold: (ids: string[]) => ["changes", "fold", ids] as const,
+  },
+
+  engines: {
+    all: ["engines"] as const,
   },
 
   metrics: {

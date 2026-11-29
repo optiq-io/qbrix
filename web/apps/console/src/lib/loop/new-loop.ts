@@ -6,7 +6,7 @@ const KEY = /^[a-z0-9][a-z0-9_.-]*$/;
 const KEY_MAX_LENGTH = 64;
 const GENERATED_MAX_LENGTH = KEY_MAX_LENGTH - "-999".length;
 const RESERVED_LOOP_KEY = "new";
-const KEY_RULE = "Use lowercase letters, digits, _, - and ., starting with a letter or digit, at most 64 characters.";
+export const KEY_RULE = "Use lowercase letters, digits, _, - and ., starting with a letter or digit, at most 64 characters.";
 
 export type OptionRow = {
   id: string;
@@ -58,7 +58,7 @@ export function loopKey(draft: Pick<LoopDraft, "name" | "key">): string {
   return key === RESERVED_LOOP_KEY ? `${key}-2` : key;
 }
 
-function isFilled(row: OptionRow): boolean {
+export function isFilled(row: OptionRow): boolean {
   return Boolean(row.name.trim() || row.key !== null || row.config.trim());
 }
 
@@ -89,7 +89,7 @@ export function fallbackRow(draft: Pick<LoopDraft, "options" | "fallback">): Opt
   return filled.find((row) => row.id === draft.fallback) ?? filled[0];
 }
 
-function parseConfig(text: string): Record<string, unknown> | null {
+export function parseConfig(text: string): Record<string, unknown> | null {
   if (!text.trim()) return {};
   try {
     const parsed: unknown = JSON.parse(text);

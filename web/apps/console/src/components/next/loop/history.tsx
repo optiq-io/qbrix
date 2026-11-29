@@ -15,26 +15,33 @@ export function RecentHistory({
   status,
   selected,
   now,
+  heading = true,
 }: {
   changes: ChangeEntry[];
-  cycle: LoopCycle;
+  /** a draft has none, and so no Now on its rail */
+  cycle: LoopCycle | null;
   status: LoopStatus;
   selected: string | null;
   now: number;
+  /** false where the tab already says it is the history */
+  heading?: boolean;
 }) {
-  const started = cycle.started_at ? Date.parse(cycle.started_at) : now;
+  const started = cycle?.started_at ? Date.parse(cycle.started_at) : now;
+  const running = cycle && !cycle.ended_at;
   const entries: RailEntry[] = [
-    { key: "now", kind: "now", at: "Now", state: "live" },
+    ...(running ? [{ key: "now", kind: "now", at: "Now", state: "live" } satisfies RailEntry] : []),
     ...changes.map((entry) => toRailEntry(entry, started, now)),
   ];
 
   return (
     <section className="flex flex-col gap-3">
-      <h2 className="n-support font-medium text-n-text-1">History</h2>
+      {heading && <h2 className="n-support font-medium text-n-text-1">History</h2>}
       <TimeRail entries={entries}>
-        <RailLine entry="now" className="n-meta pb-2 pl-3 text-n-text-3">
-          {nowLine(status, cycle, now)}
-        </RailLine>
+        {running && (
+          <RailLine entry="now" className="n-meta pb-2 pl-3 text-n-text-3">
+            {nowLine(status, cycle, now)}
+          </RailLine>
+        )}
         {changes.map((entry) => (
           <RailLine key={entry.id} entry={entry.id} inset={HISTORY_LINE_INSET} className="n-body">
             <div id={historyRowId(entry.id)}>

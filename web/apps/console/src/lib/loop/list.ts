@@ -10,7 +10,7 @@ import { pauseOf, type Pause } from "./pause";
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
-const STATE_ORDER: Record<LoopListItem["state"], number> = { paused: 0, draft: 1, live: 2 };
+const STATE_ORDER: Record<LoopListItem["state"], number> = { paused: 0, draft: 1, live: 2, committed: 3, retired: 4 };
 
 function updatedMs(loop: LoopListItem): number {
   return loop.updated_at ? Date.parse(loop.updated_at) : 0;

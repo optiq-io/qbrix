@@ -1,16 +1,19 @@
 import { apiFetch } from "./client";
 import type {
   ChangeEntry,
+  CycleStartBody,
   CreateLoopBody,
   Loop,
+  LoopCycleDetail,
   LoopListPage,
   LoopMilestone,
   LoopResults,
-  LoopResumed,
+  LoopServing,
   ResultsRange,
 } from "./types";
 
-const RECENT_CHANGES = 50;
+export const LOOP_CHANGES = 50;
+const RECENT_CHANGES = LOOP_CHANGES;
 const LIST_PAGE = 200;
 const PAUSES = 200;
 
@@ -55,19 +58,44 @@ export const loops = {
     await apiFetch<void>(path(key), { method: "DELETE" });
   },
 
-  async resume(key: string, reason?: string): Promise<LoopResumed> {
-    return apiFetch<LoopResumed>(`${path(key)}/resume`, {
+  async resume(key: string, reason?: string): Promise<LoopServing> {
+    return apiFetch<LoopServing>(`${path(key)}/resume`, {
       method: "POST",
       body: JSON.stringify({ reason }),
     });
   },
 
-  async results(key: string, range: ResultsRange): Promise<LoopResults> {
-    return apiFetch<LoopResults>(`${path(key)}/results?range=${range}`);
+  /** newest first */
+  async cycles(key: string): Promise<LoopCycleDetail[]> {
+    const { cycles } = await apiFetch<{ cycles: LoopCycleDetail[] }>(`${path(key)}/cycles`);
+    return cycles;
+  },
+
+  async startCycle(key: string, body: CycleStartBody): Promise<LoopServing> {
+    return apiFetch<LoopServing>(`${path(key)}/cycles`, { method: "POST", body: JSON.stringify(body) });
+  },
+
+  async resetCycle(key: string, reason?: string): Promise<LoopServing> {
+    return apiFetch<LoopServing>(`${path(key)}/cycles/reset`, {
+      method: "POST",
+      body: JSON.stringify({ reason }),
+    });
+  },
+
+  /** the current cycle unless a cycle's number is given */
+  async results(key: string, range: ResultsRange, cycle?: number): Promise<LoopResults> {
+    const params = new URLSearchParams({ range });
+    if (cycle !== undefined) params.set("cycle", String(cycle));
+    return apiFetch<LoopResults>(`${path(key)}/results?${params}`);
   },
 
   async changes(key: string): Promise<ChangeEntry[]> {
     return readChanges(new URLSearchParams({ loop: key, limit: String(RECENT_CHANGES) }));
+  },
+
+  /** one row per change: a fold can span two cycles */
+  async unfoldedChanges(key: string): Promise<ChangeEntry[]> {
+    return readChanges(new URLSearchParams({ loop: key, fold: "false", limit: String(RECENT_CHANGES) }));
   },
 
   async milestones(key: string): Promise<LoopMilestone[]> {
