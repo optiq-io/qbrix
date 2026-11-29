@@ -73,6 +73,20 @@ describe("the headers drawn in the band", () => {
     });
   });
 
+  it("reads a committed loop, with the option it serves as a fact", () => {
+    expect(shown("committed")).toEqual({
+      phrase: "is committed.",
+      name: undefined,
+      eyebrow: "38 decisions a second · learned 40 seconds ago",
+      facts: [
+        ["Serving", "Pay in one tap", "committed option"],
+        ["Committed for", "2 d 4 h", "since 12 Oct"],
+        ["Decisions", "2,214", "last hour"],
+        ["Waiting", "214", "decisions to seal"],
+      ],
+    });
+  });
+
   it("reads a retired loop", () => {
     expect(shown("retired")).toMatchObject({ phrase: "has retired.", eyebrow: "read-only · retired 3 Oct" });
   });
@@ -111,7 +125,7 @@ describe("the headers drawn in the band", () => {
 });
 
 describe("status priority", () => {
-  const STATUSES: LoopStatus[] = ["draft", "warming_up", "live", "retired"];
+  const STATUSES: LoopStatus[] = ["draft", "warming_up", "live", "committed", "retired"];
 
   it.each(STATUSES)("an alert outranks an ask on a %s loop, and both outrank its own phrase", (status) => {
     const own = statusRow({ kind: "loop", status });
@@ -187,6 +201,24 @@ describe("eyebrow, facts and prompts", () => {
     const row = statusRow({ kind: "loop", status: "draft" });
     expect(prompts(row, "checkout-headline")[0]).toBe("Check my wiring for checkout-headline");
     for (const prompt of prompts(row, "checkout-headline")) expect(prompt).not.toContain("{");
+  });
+
+  it("fills in a committed loop's option", () => {
+    const row = statusRow({ kind: "loop", status: "committed" });
+    expect(prompts(row, "Checkout headline", "Pay in one tap")).toEqual([
+      "What has Pay in one tap done while committed?",
+      "What would reopening Checkout headline change?",
+      "Write a note for the team about the commit",
+    ]);
+  });
+
+  it("asks why a person paused a loop, not why its decisions failed", () => {
+    const byPerson = statusRow({ kind: "loop", status: "paused", pausedByPerson: true });
+    expect(byPerson.phrase).toBe("is paused.");
+    expect(prompts(byPerson, "Search ranking")[0]).toBe("Why was Search ranking paused?");
+    expect(prompts(statusRow({ kind: "loop", status: "paused", alert: true }), "Search ranking")[0]).toBe(
+      "Why did the decisions in Search ranking fail?",
+    );
   });
 });
 

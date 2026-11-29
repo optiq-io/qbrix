@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { notFound, useSearchParams } from "next/navigation";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { Play, Rocket } from "lucide-react";
+import { Check, Pause, Play, Rocket, RotateCcw } from "lucide-react";
 import { Button } from "@qbrix/ui/next/button";
 import { Menu } from "@qbrix/ui/next/menu";
 import { ObjectPage } from "@qbrix/ui/next/object-page";
@@ -29,6 +29,7 @@ import { useAuth } from "@/lib/auth/context";
 import { prompts, statusRow } from "@/lib/header/status";
 import { parseHistoryFilters, type HistoryFilters } from "@/lib/loop/history";
 import { pauseOf } from "@/lib/loop/pause";
+import { committedName } from "@/lib/loop/fact";
 import { loopStatus } from "@/lib/loop/status";
 import { CyclesTab, useCycles } from "./cycles-tab";
 import { useHistorySelection } from "./history-selection";
@@ -82,7 +83,8 @@ export function LoopPage({ loopKey, tab }: { loopKey: string; tab: LoopTab }) {
   const cycle = useResults(loopKey, "cycle", detail.isSuccess);
   const day = useResults(loopKey, "24h", launched && overview);
   const chart = useResults(loopKey, range, launched && overview, true);
-  const cycles = useCycles(loopKey, launched && tab === "cycles");
+  const retired = detail.data?.state === "retired";
+  const cycles = useCycles(loopKey, launched && (tab === "cycles" || (overview && retired)));
   const historyTab = tab === "history";
   const history = useHistory(loopKey, filters, detail.isSuccess && historyTab);
   const cycleList = useQuery({
@@ -208,7 +210,7 @@ function LoopFrame({
   now,
 }: Omit<
   React.ComponentProps<typeof LoopOverview>,
-  "row" | "status" | "pause" | "staging" | "onCancel" | "onDone"
+  "row" | "status" | "pause" | "staging" | "onCancel" | "onDone" | "committedAt" | "decisionsInTotal" | "launchedAt"
 > & {
   tab: LoopTab;
   cycles: LoopCycleDetail[];
@@ -228,7 +230,7 @@ function LoopFrame({
   loop: Loop;
 }) {
   const { user } = useAuth();
-  const { staging, actionRef, open, cancel, finish } = useStagedAction(loop.state);
+  const { staging, actionRef, triggerRef, open, cancel, finish } = useStagedAction(loop.state);
   const canEdit = user?.role !== "viewer";
   const selection = useHistorySelection({
     loop,
@@ -240,12 +242,30 @@ function LoopFrame({
   const pin = usePin({ kind: "loop", ref: loop.id, name: loop.name, key: loop.key, state: loop.state });
   const status = loopStatus(loop.state, cycleResults);
   const pause = pauseOf(loop, changes);
-  const row = statusRow({ kind: "loop", status, alert: pause?.byQbrix });
+  const row = statusRow({ kind: "loop", status, alert: pause?.byQbrix, pausedByPerson: pause ? !pause.byQbrix : false });
   const paused = loop.state === "paused";
   const draft = loop.state === "draft";
-  const menu = draft
-    ? [pin.menuItem, { label: "Delete draft", tone: "danger" as const, canEdit, onSelect: () => open("delete") }]
-    : [pin.menuItem];
+  const retirable = loop.state === "live" || loop.state === "committed" || paused;
+  const menu = [
+    pin.menuItem,
+    ...(draft ? [{ label: "Delete draft", tone: "danger" as const, canEdit, onSelect: () => open("delete") }] : []),
+    ...(retirable ? [{ label: "Retire loop", tone: "danger" as const, canEdit, onSelect: () => open("retire") }] : []),
+  ];
+  const committedAt = useMemo(() => {
+    const at = changes.find((entry) => entry.kind === "loop.commit")?.at;
+    return at ? Date.parse(at) : undefined;
+  }, [changes]);
+  const decisionsInTotal = useMemo(() => {
+    if (loop.state !== "retired" || cyclesResults.length === 0 || cyclesResults.some((results) => !results)) return undefined;
+    return cyclesResults.reduce(
+      (total, results) => total + (results?.share?.options.reduce((sum, option) => sum + option.decisions, 0) ?? 0),
+      0,
+    );
+  }, [loop.state, cyclesResults]);
+  const launchedAt = useMemo(() => {
+    const starts = cycles.flatMap((cycle) => (cycle.started_at ? [Date.parse(cycle.started_at)] : []));
+    return starts.length > 0 ? Math.min(...starts) : undefined;
+  }, [cycles]);
 
   const tabs = [
     { key: "overview", label: "Overview", href: routes.next.loop(loop.key) },
@@ -266,15 +286,33 @@ function LoopFrame({
       activeTab={tab}
       actions={
         staging || tab !== "overview" ? undefined : draft ? (
-          <Button ref={actionRef} size="sm" onClick={() => open("launch")}>
+          <Button ref={triggerRef("launch", "delete")} size="sm" onClick={() => open("launch")}>
             <Rocket size={13} />
             Launch
           </Button>
         ) : paused ? (
-          <Button ref={actionRef} size="sm" onClick={() => open("resume")}>
+          <Button ref={triggerRef("resume", "retire")} size="sm" onClick={() => open("resume")}>
             <Play size={13} />
             Resume
           </Button>
+        ) : loop.state === "live" || loop.state === "committed" ? (
+          <>
+            {loop.state === "live" ? (
+              <Button ref={triggerRef("commit", "retire")} variant="secondary" size="sm" onClick={() => open("commit")}>
+                <Check size={13} />
+                Commit
+              </Button>
+            ) : (
+              <Button ref={triggerRef("reopen", "retire")} variant="secondary" size="sm" onClick={() => open("reopen")}>
+                <RotateCcw size={13} />
+                Reopen
+              </Button>
+            )}
+            <Button ref={triggerRef("pause")} variant="secondary" size="sm" onClick={() => open("pause")}>
+              <Pause size={13} />
+              Pause
+            </Button>
+          </>
         ) : undefined
       }
       canEdit={canEdit}
@@ -299,7 +337,7 @@ function LoopFrame({
             onExpand={() => undefined}
           />
         ) : (
-          <LoopRail loop={loop} pause={pause} results={cycleResults} prompts={prompts(row, loop.name)} now={now} />
+          <LoopRail loop={loop} pause={pause} results={cycleResults} prompts={prompts(row, loop.name, committedName(loop))} now={now} />
         )
       }
     >
@@ -348,6 +386,9 @@ function LoopFrame({
           onRangeChange={onRangeChange}
           changes={changes}
           milestones={milestones}
+          committedAt={committedAt}
+          decisionsInTotal={decisionsInTotal}
+          launchedAt={launchedAt}
           now={now}
           staging={canEdit ? staging : null}
           onCancel={cancel}

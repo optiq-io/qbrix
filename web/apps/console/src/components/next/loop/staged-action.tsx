@@ -3,29 +3,60 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Consequence } from "@qbrix/ui/next/staged";
 
-export type StagedAction = "launch" | "delete" | "resume" | "start" | "reset";
+export type StagedAction =
+  | "launch"
+  | "delete"
+  | "resume"
+  | "start"
+  | "reset"
+  | "commit"
+  | "reopen"
+  | "pause"
+  | "retire";
 
 /** actions that show their consequence first, one open at a time. `state` is what they
     depend on: when it moves, say another person got there first, an open block closes */
 export function useStagedAction(state: string) {
   const [staging, setStaging] = useState<StagedAction | null>(null);
-  const returnFocus = useRef(false);
+  const opened = useRef<StagedAction | null>(null);
+  const returnFocus = useRef<StagedAction | null>(null);
+  const triggers = useRef(new Map<string, (button: HTMLButtonElement | null) => void>());
 
   useEffect(() => setStaging(null), [state]);
 
   // the action hides while its block is open, so it comes back as a new element
-  const actionRef = useCallback((action: HTMLButtonElement | null) => {
-    if (!action || !returnFocus.current) return;
-    returnFocus.current = false;
-    action.focus();
+  const actionRef = useCallback((button: HTMLButtonElement | null) => {
+    if (!button || !returnFocus.current) return;
+    returnFocus.current = null;
+    button.focus();
+  }, []);
+
+  /** where focus returns when one of `actions` is cancelled: its own button, or the one standing in for a menu item */
+  const triggerRef = useCallback((...actions: StagedAction[]) => {
+    const key = actions.join(" ");
+    let ref = triggers.current.get(key);
+    if (!ref) {
+      ref = (button) => {
+        if (!button || !returnFocus.current || !actions.includes(returnFocus.current)) return;
+        returnFocus.current = null;
+        button.focus();
+      };
+      triggers.current.set(key, ref);
+    }
+    return ref;
   }, []);
 
   return {
     staging,
     actionRef,
-    open: useCallback((action: StagedAction) => setStaging(action), []),
+    triggerRef,
+    open: useCallback((action: StagedAction) => {
+      opened.current = action;
+      returnFocus.current = null;
+      setStaging(action);
+    }, []),
     cancel: useCallback(() => {
-      returnFocus.current = true;
+      returnFocus.current = opened.current;
       setStaging(null);
     }, []),
     finish: useCallback(() => setStaging(null), []),

@@ -157,6 +157,28 @@ export const FIXTURES: HeaderFixture[] = [
     ],
   },
   {
+    key: "committed",
+    name: "Checkout headline",
+    subject: { kind: "loop", status: "committed" },
+    counters: LIVE_COUNTERS,
+    values: {
+      serving: "Pay in one tap",
+      committedFor: { value: "2 d 4 h", caption: "since 12 Oct" },
+      decisions: "2,214",
+      waiting: "214",
+    },
+    events: (now) => [
+      {
+        id: "commit",
+        kind: "loop.commit",
+        at: now - 2 * DAY,
+        source: "Mustafa",
+        pieces: [{ kind: "actor", actor: { kind: "member", name: "Mustafa" } }, text(" committed it.")],
+        diff: [{ field: "committed", after: "pay_in_one_tap" }],
+      },
+    ],
+  },
+  {
     key: "retired",
     name: "Winter banner",
     subject: { kind: "loop", status: "retired" },

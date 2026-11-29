@@ -100,10 +100,12 @@ export function resumeConsequence(
   cycle: number | undefined,
   pause: Pause | null,
   now: number,
+  committed?: string,
 ): { title: string; body: string } {
   const before = pause ? clock(pause.at, now) : "the pause";
+  const continues = cycle ? `Resuming continues cycle ${cycle} where it left off.` : "Resuming continues where it left off.";
   return {
-    title: cycle ? `Resuming continues cycle ${cycle} where it left off.` : "Resuming continues where it left off.",
+    title: committed ? `Resuming serves ${committed} again.` : continues,
     body: `Outcomes for decisions made before ${before} still count as they arrive. qbrix never resumes on its own.`,
   };
 }

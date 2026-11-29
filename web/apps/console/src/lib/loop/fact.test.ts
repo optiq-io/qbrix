@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Loop, LoopMilestone, LoopResults } from "@/lib/api/types";
 import {
   chartCaption,
+  commitConsequence,
   fallbackName,
   firstSeal,
   deleteConsequence,
@@ -10,7 +11,10 @@ import {
   loopCounters,
   loopFacts,
   nowLine,
+  pauseConsequence,
   readiness,
+  reopenConsequence,
+  retireConsequence,
   windowLabel,
 } from "./fact";
 
@@ -297,5 +301,121 @@ describe("deleteConsequence", () => {
 
   it("says nothing about calls before results arrive", () => {
     expect(deleteConsequence({ key: "k" }, undefined).body).not.toContain("called");
+  });
+});
+
+const STATE_LOOP = {
+  key: "checkout-headline",
+  name: "Checkout headline",
+  state: "live",
+  committed: null,
+  live_since: new Date(NOW - 17 * DAY).toISOString(),
+  fallback: "c",
+  delivery: { audience: [], rollout: 100, schedule: { hours: null, starts_on: null, timezone: null } },
+  options: [
+    { id: "1", key: "a", name: "Ships today", config: {} },
+    { id: "2", key: "b", name: "Pay in one tap", config: {} },
+    { id: "3", key: "c", name: "Fewer returns", config: {} },
+  ],
+  cycle: { id: "c2", number: 2, started_at: new Date(NOW - 12 * DAY).toISOString(), ended_at: null },
+} as unknown as Loop;
+
+describe("loopFacts, committed", () => {
+  const committed = { ...STATE_LOOP, state: "committed", committed: "b" } as Loop;
+
+  it("serves the committed option, since the commit", () => {
+    const cycle = results({ calls: { live: 0, committed: 2214, outside_delivery: 0, draft: 0, paused: 0, retired: 0 } });
+    expect(
+      loopFacts("committed", committed, { cycle, day: undefined, committedAt: NOW - 2 * DAY - 4 * 60 * MINUTE }, NOW),
+    ).toEqual({
+      serving: "Pay in one tap",
+      committedFor: { value: "2 d 4 h", caption: "since 28 Oct" },
+      decisions: "2,214",
+      waiting: "30",
+    });
+  });
+
+  it("shows a dash for how long until the commit is in the changes read", () => {
+    expect(loopFacts("committed", committed, { cycle: undefined, day: undefined }, NOW).committedFor).toBeUndefined();
+  });
+});
+
+describe("loopFacts, retired", () => {
+  const retired = {
+    ...STATE_LOOP,
+    state: "retired",
+    cycle: { ...STATE_LOOP.cycle!, ended_at: new Date(NOW).toISOString() },
+  } as Loop;
+  const leader = { kind: "loop.leader_changed", cycle_id: "c2", diff: [{ after: "Pay in one tap" }] } as unknown as LoopMilestone;
+
+  it("reads the last leader, every cycle's decisions and launch to retirement", () => {
+    expect(
+      loopFacts(
+        "retired",
+        retired,
+        { cycle: undefined, day: undefined, milestones: [leader], decisionsInTotal: 412_880, launchedAt: NOW - 17 * DAY },
+        NOW,
+      ),
+    ).toEqual({ lastAhead: "Pay in one tap", decisions: "412,880", ranFor: "17 days" });
+  });
+
+  it("counts when it retired", () => {
+    const ended = results({ cycle: { ...cycleFrom(NOW - 12 * DAY), ended_at: new Date(NOW - 2 * 60 * MINUTE).toISOString() } });
+    expect(loopCounters(ended, NOW).retired).toBe("2 hours ago");
+  });
+});
+
+describe("nowLine, committed", () => {
+  it("says it still learns", () => {
+    expect(nowLine("committed", cycleFrom(NOW - 11.5 * DAY), NOW)).toBe("Day 12 of cycle 2 · committed, still learning");
+  });
+});
+
+describe("the state actions' consequences", () => {
+  it("commits for everyone the loop decides for", () => {
+    expect(commitConsequence(STATE_LOOP)).toEqual({
+      title: "Committing serves one option to everyone this loop decides for.",
+      body: "It goes to every call. It keeps learning from its own outcomes in cycle 2, and the other options stop being served. Reopen to go back to learning across all three options, in the same cycle.",
+    });
+  });
+
+  it("names the fallback for calls outside a narrowed delivery", () => {
+    const narrowed = { ...STATE_LOOP, delivery: { ...STATE_LOOP.delivery, rollout: 50 } } as Loop;
+    expect(commitConsequence(narrowed).body).toContain(
+      "It goes to every call inside the delivery; calls outside it still get Fewer returns.",
+    );
+  });
+
+  it("reopens in the same cycle, keeping what the committed option taught", () => {
+    expect(reopenConsequence({ ...STATE_LOOP, state: "committed", committed: "b" } as Loop)).toEqual({
+      title: "Reopening goes back to learning across all three options, in cycle 2.",
+      body: "qbrix chooses again from what cycle 2 has learned, including Pay in one tap's outcomes while it was committed; nothing starts from scratch.",
+    });
+  });
+
+  it("pauses to the fallback, and a committed loop resumes to its option", () => {
+    expect(pauseConsequence(STATE_LOOP)).toEqual({
+      title: "Pausing serves Fewer returns, the fallback, to every call.",
+      body: "Decisions already made keep sealing as their outcomes arrive, and cycle 2 learns from them. qbrix never resumes on its own; resuming continues cycle 2 where it left off.",
+    });
+    expect(pauseConsequence({ ...STATE_LOOP, state: "committed", committed: "b" } as Loop).body).toMatch(
+      /resuming serves Pay in one tap again\.$/,
+    );
+  });
+
+  it("retires for good, keeping the key taken", () => {
+    expect(retireConsequence(STATE_LOOP)).toEqual({
+      title: "Retiring can't be undone.",
+      body: "Every call gets Fewer returns, the fallback, from now on, and cycle 2 ends. Decisions already made keep sealing until their windows close. Checkout headline stays readable with its history and results, and checkout-headline stays taken: to serve this choice again, create a new loop.",
+    });
+  });
+});
+
+describe("chartCaption, an ended cycle", () => {
+  it("runs to the day the cycle ended, not to now", () => {
+    const ended = results({
+      cycle: { ...cycleFrom(new Date(2026, 9, 3).getTime()), ended_at: new Date(2026, 9, 14).toISOString() },
+    });
+    expect(chartCaption(ended, "cycle", false)).toBe("cycle 2, 3 Oct to 14 Oct");
   });
 });

@@ -1,13 +1,20 @@
 import { AskYourAgent } from "@qbrix/ui/next/empty";
 import { MetricRef } from "@qbrix/ui/next/entity";
-import { Health } from "@qbrix/ui/next/health";
+import { Health, type Signal } from "@qbrix/ui/next/health";
 import { Property, RailSection } from "@qbrix/ui/next/object-page";
 import { Wire } from "@qbrix/ui/next/wire";
 import type { Loop, LoopResults } from "@/lib/api/types";
 import { engineLabel } from "@/lib/loop/cycle";
-import { DRAFT_SIGNALS, fallbackName, healthSignals, windowLabel } from "@/lib/loop/fact";
+import { committedName, DRAFT_SIGNALS, fallbackName, healthSignals, windowLabel } from "@/lib/loop/fact";
 import { pausedErrors, type Pause } from "@/lib/loop/pause";
 import { LOOP_STATE } from "@/lib/loop/status";
+
+/** a paused or retired loop makes no decisions, so nothing measures their errors */
+function unmeasured(state: Loop["state"], pause: Pause | null): Signal | undefined {
+  if (state === "paused") return pausedErrors(pause);
+  if (state === "retired") return { label: "Decision errors", value: "—" };
+  return undefined;
+}
 
 export function LoopRail({
   loop,
@@ -25,12 +32,13 @@ export function LoopRail({
   const signals =
     loop.state === "draft"
       ? DRAFT_SIGNALS
-      : healthSignals(results, now, loop.state === "paused" ? pausedErrors(pause) : undefined);
+      : healthSignals(results, now, unmeasured(loop.state, pause));
 
   return (
     <>
       <RailSection title="Loop">
         <Property label="State" value={LOOP_STATE[loop.state].label} state={LOOP_STATE[loop.state].state} />
+        {loop.state === "committed" && <Property label="Committed to" value={committedName(loop)} />}
         <Property label="Cycle" value={loop.cycle ? `${loop.cycle.number} of ${loop.cycle.number}` : "none yet"} />
         <Property label="Engine" value={engineLabel(loop.cycle?.engine ?? loop.engine, loop.cycle?.engine_version)} />
         <Property label="Metric" value={<MetricRef name={loop.metric.name} />} />
@@ -42,7 +50,7 @@ export function LoopRail({
         <Property label="Fallback" value={fallbackName(loop)} />
       </RailSection>
       {signals.length > 0 && <Health signals={signals} />}
-      <Wire loopKey={loop.key} metricKind="outcome" />
+      {loop.state !== "retired" && <Wire loopKey={loop.key} metricKind="outcome" />}
       <AskYourAgent label="Ask your agent · about what's happening" prompts={prompts} className="mt-auto" />
     </>
   );

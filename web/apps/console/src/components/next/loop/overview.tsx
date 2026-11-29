@@ -13,6 +13,7 @@ import { DraftOverview } from "./draft-overview";
 import { historyRowId, RecentHistory } from "./history";
 import { PausedOverview } from "./paused-overview";
 import type { StagedAction } from "./staged-action";
+import { isStateAction, StateConsequence } from "./state-action";
 
 const RECENT = 5;
 
@@ -28,6 +29,9 @@ export function LoopOverview({
   onRangeChange,
   changes,
   milestones,
+  committedAt,
+  decisionsInTotal,
+  launchedAt,
   now,
   staging,
   onCancel,
@@ -44,6 +48,9 @@ export function LoopOverview({
   onRangeChange: (range: ResultsRange) => void;
   changes: ChangeEntry[];
   milestones: LoopMilestone[];
+  committedAt: number | undefined;
+  decisionsInTotal: number | undefined;
+  launchedAt: number | undefined;
   now: number;
   staging: StagedAction | null;
   onCancel: () => void;
@@ -77,7 +84,7 @@ export function LoopOverview({
         row={row}
         eyebrow={eyebrow(row, cycleResults ? loopCounters(cycleResults, now) : {})}
         events={events}
-        facts={facts(row, loopFacts(status, loop, { cycle: cycleResults, day: dayResults, pause, milestones }, now))}
+        facts={facts(row, loopFacts(status, loop, { cycle: cycleResults, day: dayResults, pause, milestones, committedAt, decisionsInTotal, launchedAt }, now))}
       />
       {loop.state === "draft" && (
         <DraftOverview loop={loop} results={cycleResults} staging={staging} onCancel={onCancel} onDone={onDone} />
@@ -93,7 +100,7 @@ export function LoopOverview({
           range={range}
           onRangeChange={onRangeChange}
           caption={chartCaption(chartResults, range, status === "warming_up")}
-          frozen={loop.state === "paused"}
+          frozen={loop.state === "paused" || loop.state === "retired"}
         />
       )}
       {loop.state === "paused" && (
@@ -107,7 +114,17 @@ export function LoopOverview({
           onDone={onDone}
         />
       )}
-      {loop.cycle && loop.state === "live" && (
+      {isStateAction(staging) && (
+        <StateConsequence
+          key={staging}
+          action={staging}
+          loop={loop}
+          results={cycleResults}
+          onCancel={onCancel}
+          onDone={onDone}
+        />
+      )}
+      {loop.cycle && loop.state !== "draft" && (
         <RecentHistory
           changes={changes.slice(0, RECENT)}
           cycle={loop.cycle}

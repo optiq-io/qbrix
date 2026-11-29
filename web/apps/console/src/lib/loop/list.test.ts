@@ -139,6 +139,15 @@ describe("the workspace's header", () => {
     expect(workspaceCounts(loops)).toEqual({ learning: 1, warmingUp: 1, paused: 1, drafts: 1 });
   });
 
+  it("counts a committed loop as learning, and a retired one as nothing", () => {
+    expect(workspaceCounts([loop("e", { state: "committed" }), loop("f", { state: "retired" })])).toEqual({
+      learning: 1,
+      warmingUp: 0,
+      paused: 0,
+      drafts: 0,
+    });
+  });
+
   it("sums the rate and says when more loops exist", () => {
     expect(workspaceCounters(loops, false)).toEqual({ loops: "4", rate: "2" });
     expect(workspaceCounters(loops, true).loops).toBe("4+");
