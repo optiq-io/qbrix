@@ -128,3 +128,18 @@ describe("byDay", () => {
     expect(byDay([old], (row) => row, NOW)[0].label).toBe("Wednesday 31 Dec 2025");
   });
 });
+
+describe("undoConsequence, commit and reopen", () => {
+  it("reopens a commit, and commits a reopen to the option it served", () => {
+    expect(undoConsequence(entry({ kind: "loop.commit" }))).toBe(
+      "Reopens Pricing CTA. It goes back to learning across its options.",
+    );
+    expect(
+      undoConsequence(entry({ kind: "loop.reopen", diff: [{ field: "committed", before: "urgency", after: null }] })),
+    ).toBe("Commits Pricing CTA to urgency again.");
+  });
+
+  it("has nothing to say for a retire, which can't be undone", () => {
+    expect(undoConsequence(entry({ kind: "loop.retire" }))).toBeNull();
+  });
+});

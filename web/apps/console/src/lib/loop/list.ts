@@ -40,7 +40,7 @@ export function workspaceCounts(loops: LoopListItem[]): WorkspaceCounts {
   const counts: WorkspaceCounts = { learning: 0, warmingUp: 0, paused: 0, drafts: 0 };
   for (const loop of loops) {
     const status = listStatus(loop);
-    if (status === "live") counts.learning += 1;
+    if (status === "live" || status === "committed") counts.learning += 1;
     else if (status === "warming_up") counts.warmingUp += 1;
     else if (status === "paused") counts.paused += 1;
     else if (status === "draft") counts.drafts += 1;

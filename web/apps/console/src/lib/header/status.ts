@@ -12,7 +12,7 @@ export type StatusRow = {
   hint?: string;
   eyebrow: EyebrowPart[][];
   facts: FactRow[];
-  /** "{name}" is the only thing filled in */
+  /** "{name}" and, on a committed loop, "{option}" are the only things filled in */
   prompts: string[];
   pulse: Pulse;
   /** the subject when the page doesn't name one: "Your workspace" */
@@ -24,7 +24,7 @@ export type StatusRow = {
 export type LoopStatus = "draft" | "warming_up" | "live" | "committed" | "paused" | "retired";
 
 export type StatusSubject =
-  | { kind: "loop"; status: LoopStatus; alert?: boolean; asks?: boolean }
+  | { kind: "loop"; status: LoopStatus; alert?: boolean; asks?: boolean; pausedByPerson?: boolean }
   | { kind: "workspace"; loops: number; live: number; alerts: number; asks: number }
   | { kind: "metrics"; count: number; alerts: number }
   | { kind: "metric"; arriving: boolean; alert?: boolean };
@@ -80,10 +80,19 @@ const LOOP: Record<LoopStatus, StatusRow> = {
   },
   committed: {
     phrase: "is committed.",
-    eyebrow: [[{ text: "serving one option" }], LEARNED],
-    facts: [{ key: "serving", label: "Serving", caption: "the committed option" }],
-    prompts: ["Why was {name} committed?", "What did {name} learn before it was committed?"],
-    pulse: "idle",
+    eyebrow: [[{ counter: "rate", unit: DECISIONS_A_SECOND }], LEARNED],
+    facts: [
+      { key: "serving", label: "Serving", caption: "committed option" },
+      { key: "committedFor", label: "Committed for" },
+      { key: "decisions", label: "Decisions", caption: "last hour" },
+      { key: "waiting", label: "Waiting", caption: "decisions to seal" },
+    ],
+    prompts: [
+      "What has {option} done while committed?",
+      "What would reopening {name} change?",
+      "Write a note for the team about the commit",
+    ],
+    pulse: "live",
   },
   paused: {
     phrase: "is paused.",
@@ -113,6 +122,12 @@ const LOOP: Record<LoopStatus, StatusRow> = {
     pulse: "idle",
   },
 };
+
+const PERSON_PAUSE_PROMPTS = [
+  "Why was {name} paused?",
+  "What did users get while it was paused?",
+  "Write a note for the team about the pause",
+];
 
 const WORKSPACE_EYEBROW: EyebrowPart[][] = [
   [{ counter: "loops", unit: { one: " loop", many: " loops" } }],
@@ -198,8 +213,11 @@ const METRIC_NONE: StatusRow = {
 
 export function statusRow(subject: StatusSubject): StatusRow {
   switch (subject.kind) {
-    case "loop":
-      return prioritised(LOOP[subject.status], subject.alert, subject.asks);
+    case "loop": {
+      const row = LOOP[subject.status];
+      const own = subject.status === "paused" && subject.pausedByPerson ? { ...row, prompts: PERSON_PAUSE_PROMPTS } : row;
+      return prioritised(own, subject.alert, subject.asks);
+    }
     case "workspace":
       if (subject.loops === 0 && !subject.alerts && !subject.asks) return WORKSPACE_NONE;
       return prioritised(
@@ -247,6 +265,6 @@ export function frozenEyebrow(segments: EyebrowToken[][], at: string): EyebrowTo
   return figure ? [...frozen, [...figure, { kind: "text", text: " then" }]] : frozen;
 }
 
-export function prompts(row: Pick<StatusRow, "prompts">, name: string): string[] {
-  return row.prompts.map((prompt) => prompt.replaceAll("{name}", name));
+export function prompts(row: Pick<StatusRow, "prompts">, name: string, option?: string): string[] {
+  return row.prompts.map((prompt) => prompt.replaceAll("{name}", name).replaceAll("{option}", option ?? "the committed option"));
 }

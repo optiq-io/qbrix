@@ -69,6 +69,34 @@ export const loops = {
     });
   },
 
+  async pause(key: string, reason?: string): Promise<LoopServing> {
+    return apiFetch<LoopServing>(`${path(key)}/pause`, {
+      method: "POST",
+      body: JSON.stringify({ reason }),
+    });
+  },
+
+  async commit(key: string, option: string, reason?: string): Promise<Loop> {
+    return apiFetch<Loop>(`${path(key)}/commit`, {
+      method: "POST",
+      body: JSON.stringify({ option, reason }),
+    });
+  },
+
+  async reopen(key: string, reason?: string): Promise<Loop> {
+    return apiFetch<Loop>(`${path(key)}/reopen`, {
+      method: "POST",
+      body: JSON.stringify({ reason }),
+    });
+  },
+
+  async retire(key: string, reason?: string): Promise<Loop> {
+    return apiFetch<Loop>(`${path(key)}/retire`, {
+      method: "POST",
+      body: JSON.stringify({ reason }),
+    });
+  },
+
   /** newest first */
   async cycles(key: string): Promise<LoopCycleDetail[]> {
     const { cycles } = await apiFetch<{ cycles: LoopCycleDetail[] }>(`${path(key)}/cycles`);

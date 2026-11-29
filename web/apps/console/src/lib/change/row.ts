@@ -46,6 +46,12 @@ export function undoConsequence(entry: ChangeEntry): string | null {
       return `Resumes ${name}. It goes back to serving the engine's choices.`;
     case "loop.resume":
       return `Pauses ${name}. Every call gets its fallback until someone resumes it.`;
+    case "loop.commit":
+      return `Reopens ${name}. It goes back to learning across its options.`;
+    case "loop.reopen": {
+      const option = entry.diff.find((difference) => difference.field === "committed")?.before;
+      return option ? `Commits ${name} to ${option} again.` : `Commits ${name} again.`;
+    }
     case "loop.create":
     case "metric.create":
       return `Deletes ${name}.`;

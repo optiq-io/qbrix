@@ -3,7 +3,7 @@ import type { Signal } from "@qbrix/ui/next/health";
 import type { Loop, LoopCycle, LoopMilestone, LoopResults, ResultsRange } from "@/lib/api/types";
 import type { FactValue } from "@/lib/header/fact";
 import type { LoopStatus } from "@/lib/header/status";
-import { pausedFor, type Pause } from "./pause";
+import { duration, pausedFor, type Pause } from "./pause";
 
 const MINUTE = 60;
 const HOUR = 60 * MINUTE;
@@ -85,6 +85,7 @@ export function loopCounters(results: LoopResults, now: number): Record<string, 
     rate: rate(results.decisions_per_second),
     learned: ago(results.health.last_learned_at, now),
     calls: results.calls.draft.toLocaleString("en"),
+    retired: ago(results.cycle?.ended_at ?? null, now),
   };
 }
 
@@ -136,6 +137,12 @@ export function firstSeal(cycle: LoopResults | undefined, windowSeconds: number,
 
 export function fallbackName(loop: Pick<Loop, "fallback" | "options">): string {
   return loop.options.find((option) => option.key === loop.fallback)?.name ?? loop.fallback;
+}
+
+/** kept through a person's pause, so a paused loop can have one too */
+export function committedName(loop: Pick<Loop, "committed" | "options">): string | undefined {
+  if (!loop.committed) return undefined;
+  return loop.options.find((option) => option.key === loop.committed)?.name ?? loop.committed;
 }
 
 export type ReadyCheck = { label: string; detail: string; done: boolean; optional?: boolean };
@@ -207,6 +214,54 @@ export function deleteConsequence(
   };
 }
 
+function across(count: number): string {
+  if (count === 2) return "both options";
+  return `all ${(COUNT_WORD[count] ?? String(count)).toLowerCase()} options`;
+}
+
+function cycleName(loop: Pick<Loop, "cycle">): string {
+  return loop.cycle ? `cycle ${loop.cycle.number}` : "the cycle";
+}
+
+function deliveryReach(loop: Pick<Loop, "delivery" | "fallback" | "options">): string {
+  const everyone = loop.delivery.audience.length === 0 && loop.delivery.rollout === 100;
+  return everyone
+    ? "It goes to every call."
+    : `It goes to every call inside the delivery; calls outside it still get ${fallbackName(loop)}.`;
+}
+
+export function commitConsequence(loop: Loop): { title: string; body: string } {
+  return {
+    title: "Committing serves one option to everyone this loop decides for.",
+    body: `${deliveryReach(loop)} It keeps learning from its own outcomes in ${cycleName(loop)}, and the other options stop being served. Reopen to go back to learning across ${across(loop.options.length)}, in the same cycle.`,
+  };
+}
+
+export function reopenConsequence(loop: Loop): { title: string; body: string } {
+  const option = committedName(loop) ?? "the committed option";
+  return {
+    title: `Reopening goes back to learning across ${across(loop.options.length)}, in ${cycleName(loop)}.`,
+    body: `qbrix chooses again from what ${cycleName(loop)} has learned, including ${option}'s outcomes while it was committed; nothing starts from scratch.`,
+  };
+}
+
+export function pauseConsequence(loop: Loop): { title: string; body: string } {
+  const cycle = cycleName(loop);
+  const committed = committedName(loop);
+  const resuming = committed ? `resuming serves ${committed} again` : `resuming continues ${cycle} where it left off`;
+  return {
+    title: `Pausing serves ${fallbackName(loop)}, the fallback, to every call.`,
+    body: `Decisions already made keep sealing as their outcomes arrive, and ${cycle} learns from them. qbrix never resumes on its own; ${resuming}.`,
+  };
+}
+
+export function retireConsequence(loop: Loop): { title: string; body: string } {
+  return {
+    title: "Retiring can't be undone.",
+    body: `Every call gets ${fallbackName(loop)}, the fallback, from now on, and ${cycleName(loop)} ends. Decisions already made keep sealing until their windows close. ${loop.name} stays readable with its history and results, and ${loop.key} stays taken: to serve this choice again, create a new loop.`,
+  };
+}
+
 export function loopFacts(
   status: LoopStatus,
   loop: Loop,
@@ -215,11 +270,19 @@ export function loopFacts(
     day,
     pause,
     milestones = [],
+    committedAt,
+    decisionsInTotal,
+    launchedAt,
   }: {
     cycle: LoopResults | undefined;
     day: LoopResults | undefined;
     pause?: Pause | null;
     milestones?: LoopMilestone[];
+    committedAt?: number;
+    /** every cycle's decisions, read for a retired loop */
+    decisionsInTotal?: number;
+    /** when its first cycle started: live_since moves on every resume */
+    launchedAt?: number;
   },
   now: number,
 ): Record<string, FactValue | undefined> {
@@ -231,7 +294,23 @@ export function loopFacts(
     };
   }
   if (status === "committed") {
-    return { serving: loop.options.find((option) => option.key === loop.committed)?.name ?? loop.committed ?? undefined };
+    return {
+      serving: committedName(loop),
+      committedFor:
+        committedAt === undefined
+          ? undefined
+          : { value: duration(now - committedAt), caption: `since ${format(committedAt, "d MMM")}` },
+      decisions: cycle?.calls.committed.toLocaleString("en"),
+      waiting: cycle ? sum(cycle, "waiting").toLocaleString("en") : undefined,
+    };
+  }
+  if (status === "retired") {
+    const ended = loop.cycle?.ended_at;
+    return {
+      lastAhead: ahead(milestones, loop.cycle?.id),
+      decisions: decisionsInTotal?.toLocaleString("en"),
+      ranFor: ended && launchedAt !== undefined ? span((Date.parse(ended) - launchedAt) / 1000) : undefined,
+    };
   }
   if (status === "draft") {
     const { done, required } = readiness(loop, cycle);
@@ -292,12 +371,13 @@ export function chartCaption(results: LoopResults, range: ResultsRange, firstRun
   }
   if (range === "24h") return `cycle ${cycle.number}, last 24 hours`;
   if (range === "7d") return `cycle ${cycle.number}, last 7 days`;
-  return `cycle ${cycle.number}, ${format(started, "d MMM")} to now`;
+  const until = cycle.ended_at ? format(Date.parse(cycle.ended_at), "d MMM") : "now";
+  return `cycle ${cycle.number}, ${format(started, "d MMM")} to ${until}`;
 }
 
 export function nowLine(status: LoopStatus, cycle: LoopCycle, now: number): string {
   const age = cycleAgeSec(cycle, now);
   if (status === "warming_up") return `Cycle ${cycle.number}, ${span(age)} in · learning`;
-  const doing = status === "paused" || status === "committed" ? status : "learning";
+  const doing = status === "paused" ? status : status === "committed" ? "committed, still learning" : "learning";
   return `Day ${Math.floor(age / DAY) + 1} of cycle ${cycle.number} · ${doing}`;
 }

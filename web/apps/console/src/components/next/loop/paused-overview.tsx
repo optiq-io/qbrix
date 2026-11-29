@@ -10,7 +10,7 @@ import { loops } from "@/lib/api/loops";
 import { queryKeys } from "@/lib/api/query-keys";
 import { ApiError, type Loop, type LoopResults } from "@/lib/api/types";
 import { useApiErrorToast } from "@/lib/api/use-api-error-toast";
-import { fallbackName } from "@/lib/loop/fact";
+import { committedName, fallbackName } from "@/lib/loop/fact";
 import { pauseRows, resumeConsequence, type Pause } from "@/lib/loop/pause";
 import { StagedPanel } from "./staged-action";
 
@@ -69,13 +69,14 @@ function ResumeConsequence({
   const toast = useToast();
   const showError = useApiErrorToast();
   const [reason, setReason] = useState("");
-  const { title, body } = resumeConsequence(loop.cycle?.number, pause, now);
+  const committed = committedName(loop);
+  const { title, body } = resumeConsequence(loop.cycle?.number, pause, now, committed);
 
   const resume = useMutation({
     mutationFn: () => loops.resume(loop.key, reason.trim() || undefined),
     onSuccess: ({ loop: resumed, serving_within_seconds: seconds }) => {
       queryClient.setQueryData(queryKeys.loops.detail(loop.key), resumed);
-      toast.success(`Serving the engine's choices again within ${seconds} s`);
+      toast.success(`Serving ${committed ?? "the engine's choices"} again within ${seconds} s`);
       onDone();
     },
     // replaces the global toast, so anything but a lost race has to show it itself
