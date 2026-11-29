@@ -38,7 +38,6 @@ class TestPublishedLimits:
         limits = response.json()["limits"]
         assert limits["max_api_keys"] == -1
         assert limits["max_seats"] == -1
-        assert limits["max_active_experiments"] == -1
         assert limits["included_selections_per_month"] == 10_000_000
 
     async def test_free_tier_stops_at_two_api_keys_across_the_workspace(

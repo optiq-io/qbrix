@@ -19,7 +19,6 @@ export interface PlanLimits {
   included_selections_per_month: number;
   max_api_keys: number;
   max_seats: number;
-  max_active_experiments: number;
 }
 
 /** workspace-wide counts, not the caller's own */
@@ -27,7 +26,6 @@ export interface TenantUsage {
   api_keys: number;
   /** members + pending invites, which is what the seat cap counts */
   seats: number;
-  active_experiments: number;
   selections_this_period?: number;
   period_start?: number;
   period_end?: number;

@@ -176,6 +176,6 @@ class ProxyRuntime:
     def _verify_stores(self) -> None:
         if not self._settings.clickhouse_host:
             raise RuntimeError(
-                "PROXY_CLICKHOUSE_HOST must be set: insights and the event log "
-                "read from clickhouse"
+                "PROXY_CLICKHOUSE_HOST must be set: decisions and outcomes are "
+                "recorded in clickhouse, and loop results read from it"
             )

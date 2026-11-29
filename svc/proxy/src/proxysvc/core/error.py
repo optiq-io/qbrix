@@ -7,72 +7,14 @@ class BaseAPIError(Exception):
     pass
 
 
-class BadPolicyParamsError(BaseAPIError):
-    """raised when policy_params do not satisfy the policy's schema."""
-
-
-class PoolHasExperimentsError(BaseAPIError):
-    """raised when attempting to delete a pool that has linked experiments."""
-
-    pass
-
-
-class ExperimentLimitError(BaseAPIError):
-    """raised when the experiment creation limit in plan is reached."""
-
-    pass
-
-
 class ExperimentNotFoundError(BaseAPIError):
     """raised when selecting for an experiment that does not exist."""
 
     pass
 
 
-class GateExistsError(BaseAPIError):
-    """raised when creating a gate for an experiment that already has one."""
-
-    pass
-
-
 class UsageLimitError(BaseAPIError):
     """raised when a tenant exceeds its included selection quota for the period."""
-
-    pass
-
-
-class ContextVectorError(BaseAPIError):
-    """raised when a context vector does not match the experiment's dim."""
-
-    pass
-
-
-class ContextPropertiesError(BaseAPIError):
-    """raised when context properties cannot be encoded by the experiment."""
-
-    pass
-
-
-class ContextSchemaImmutableError(BaseAPIError):
-    """raised when a patch would change an experiment's context schema."""
-
-    pass
-
-
-class ContextDimImmutableError(BaseAPIError):
-    """raised when a patch would change an experiment's context width."""
-
-    pass
-
-
-class LearnerExperimentDeleteError(BaseAPIError):
-    """raised when the user tries to delete a learner experiment."""
-
-    pass
-
-
-class ExperimentRunningError(BaseAPIError):
-    """raised when an operation requires the experiment to be paused first."""
 
     pass
 
@@ -151,19 +93,6 @@ class LoopStateError(BaseAPIError):
 
 class LoopRetiredError(LoopStateError):
     """raised when a change that any other state allows meets a retired loop."""
-
-
-REPLACED_BY_LOOPS = (
-    "Experiments are replaced by loops in qbrix next. Create a loop instead."
-)
-
-
-class ReplacedByLoopsError(BaseAPIError):
-    """raised when writing to today's pools, experiments or gates, or selecting
-    and feeding back through them, once qbrix next is on."""
-
-    def __init__(self, message: str = REPLACED_BY_LOOPS):
-        super().__init__(message)
 
 
 class LoopNotFoundError(BaseAPIError):

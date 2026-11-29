@@ -61,13 +61,8 @@ class ProxySettings(GrpcSettings):
     cortex_client_settings: CortexClientSettings = CortexClientSettings()
 
     token_secret: str = "change-me-in-production"  # need to come from secrets.
-    token_max_age_ms: int | None = None
     # the root of the keys qbrix seals and encrypts with; each use derives its own
     secret_box_key: str = "change-me-in-production"
-
-    gate_cache_maxsize: int = 1000
-    gate_cache_ttl: float = 30.0  # seconds
-    gate_redis_ttl: int = 300  # seconds
 
     experiment_cache_maxsize: int = 1000
     experiment_cache_ttl: float = 30.0

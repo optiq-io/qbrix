@@ -51,35 +51,9 @@ TODAY_ROUTES = frozenset(
         "/api/auth/workspace/invites/{invite_id}",
         "/api/auth/workspace/members",
         "/api/health",
-        "/api/v1/agent/feedback",
-        "/api/v1/agent/select",
-        "/api/v1/event",
-        "/api/v1/event/audit",
-        "/api/v1/event/experiment/{experiment_id}/activity",
-        "/api/v1/event/feedback",
-        "/api/v1/event/selection",
-        "/api/v1/event/selection/{request_id}",
-        "/api/v1/experiments",
-        "/api/v1/experiments/{experiment_id}",
-        "/api/v1/experiments/{experiment_id}/reset",
-        "/api/v1/gates/{experiment_id}",
-        "/api/v1/gates/{experiment_id}/evaluate",
-        "/api/v1/insight/experiment/{experiment_id}",
-        "/api/v1/insight/experiment/{experiment_id}/arms",
-        "/api/v1/insight/experiment/{experiment_id}/cumulative",
-        "/api/v1/insight/experiment/{experiment_id}/funnel",
-        "/api/v1/insight/experiment/{experiment_id}/timeseries",
-        "/api/v1/insight/experiment/{experiment_id}/timeseries/arms",
-        "/api/v1/insight/experiment/{experiment_id}/timeseries/rewards",
-        "/api/v1/insight/workspace/arms",
-        "/api/v1/policies",
-        "/api/v1/pools",
-        "/api/v1/pools/{pool_id}",
-        "/api/v1/pools/{pool_id}/experiments",
         "/api/v1/runtime/cortex/health",
         "/api/v1/runtime/motor/health",
         "/api/v1/runtime/redis/health",
-        "/api/v1/runtime/redis/stream/size",
         "/health",
         "/info",
     }
@@ -89,7 +63,6 @@ TODAY_GRPC_SERVICES = frozenset(
     {
         "grpc.reflection.v1alpha.ServerReflection",
         "qbrix.auth.AuthService",
-        "qbrix.proxy.ProxyService",
     }
 )
 
@@ -151,7 +124,7 @@ def oss_with_next() -> dict:
 class TestBoot:
     def test_the_process_starts_and_stops(self, oss):
         assert "/health" in oss["routes"]
-        assert "/api/v1/agent/select" in oss["routes"]
+        assert "/api/v1/runtime/redis/health" in oss["routes"]
 
 
 class TestCloudPluginStaysOut:

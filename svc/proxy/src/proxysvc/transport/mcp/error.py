@@ -12,8 +12,6 @@ from proxysvc.core.error import ChangeNotUndoableError
 from proxysvc.core.error import ChangeWaitingError
 from proxysvc.core.error import ConnectionLevelsForbiddenError
 from proxysvc.core.error import DecisionContextError
-from proxysvc.core.error import ExperimentLimitError
-from proxysvc.core.error import ExperimentRunningError
 from proxysvc.core.error import InvalidCursorError
 from proxysvc.core.error import LoopInvalidError
 from proxysvc.core.error import LoopKeyTakenError
@@ -246,8 +244,6 @@ def undo_refusals() -> Iterator[None]:
         raise Refusal(
             f"{_sentence(str(e))} Make a new change instead, if it is still needed."
         ) from e
-    except ExperimentRunningError as e:
-        raise Refusal(f"{_sentence(str(e))} Nothing was undone.") from e
     except ConnectionLevelsForbiddenError as e:
         raise Refusal(
             "A connection's levels are set by its person in the console, never "
@@ -255,7 +251,6 @@ def undo_refusals() -> Iterator[None]:
         ) from e
     except (
         ChangeConflictError,
-        ExperimentLimitError,
         LoopKeyTakenError,
         LoopStateError,
     ) as e:

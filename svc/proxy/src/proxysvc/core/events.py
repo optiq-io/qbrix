@@ -6,8 +6,6 @@ from qbrixlog import get_logger
 from qbrixstore.config import RedisSettings
 from qbrixstore.redis.streams import RedisStreamPublisher
 from qbrixstore.stream import topology
-from qbrixstore.event import AuditEvent
-from qbrixstore.event import FeedbackEvent
 from qbrixstore.event import MetricEvent
 from qbrixstore.event import MilestoneEvent
 from qbrixstore.event import SelectionEvent
@@ -18,7 +16,7 @@ logger = get_logger(__name__)
 class EventEmitter:
     """proxy's outbound event egress.
 
-    owns the redis event streams — feedback, selection, audit, metric — their
+    owns the redis event streams — selection, metric, milestone — their
     lifecycle, best-effort publish, and uniform fire-and-forget
     dispatch with drain-on-stop.
 
@@ -27,9 +25,7 @@ class EventEmitter:
     """
 
     def __init__(self, redis: RedisSettings):
-        self._feedback = RedisStreamPublisher(topology.FEEDBACK, redis)
         self._selection = RedisStreamPublisher(topology.SELECTION, redis)
-        self._audit = RedisStreamPublisher(topology.AUDIT, redis)
         self._metric = RedisStreamPublisher(topology.EVENT, redis)
         self._milestone = RedisStreamPublisher(topology.MILESTONE, redis)
         self._inflight: set[asyncio.Task] = set()
@@ -37,17 +33,13 @@ class EventEmitter:
     # lifecycle
 
     async def start(self) -> None:
-        await self._feedback.connect()
         await self._selection.connect()
-        await self._audit.connect()
         await self._metric.connect()
         await self._milestone.connect()
 
     async def stop(self) -> None:
         await self.drain()
-        await self._feedback.close()
         await self._selection.close()
-        await self._audit.close()
         await self._metric.close()
         await self._milestone.close()
 
@@ -77,14 +69,6 @@ class EventEmitter:
     # the emitter constructs nothing — every method takes pre-built event(s) and
     # only routes/dispatches them. event construction (incl. timestamps) belongs
     # to the caller. emit_* batch their events into a single dispatched task.
-
-    def emit_audit(self, *events: AuditEvent) -> None:
-        self.dispatch(asyncio.gather(*(self._publish(self._audit, e) for e in events)))
-
-    def emit_feedback(self, *events: FeedbackEvent) -> None:
-        self.dispatch(
-            asyncio.gather(*(self._publish(self._feedback, e) for e in events))
-        )
 
     def emit_selection(self, *events: SelectionEvent) -> None:
         self.dispatch(

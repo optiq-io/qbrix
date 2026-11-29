@@ -49,39 +49,6 @@ class TestCortexSettingsDefaults:
         # assert
         assert settings.redis_db == 0
 
-    def test_default_consumer_name(self):
-        # arrange & act
-        settings = CortexSettings()
-
-        # assert
-        assert settings.consumer_name == "worker-0"
-
-    def test_default_batch_size(self):
-        # arrange & act
-        settings = CortexSettings()
-
-        # assert
-        assert settings.batch_size == 256
-
-    def test_default_batch_timeout_ms(self):
-        # arrange & act
-        settings = CortexSettings()
-
-        # assert
-        assert settings.batch_timeout_ms == 100
-
-    def test_flush_interval_sec_is_gone(self):
-        """it was wired through helm and read by nothing.
-
-        cortex hands feedback to the dispatcher on every read; honouring an
-        interval here would have delayed training by up to that interval.
-        """
-        # arrange & act
-        settings = CortexSettings()
-
-        # assert
-        assert not hasattr(settings, "flush_interval_sec")
-
 
 class TestCortexSettingsCustomization:
     """test custom configuration values."""
@@ -108,21 +75,6 @@ class TestCortexSettingsCustomization:
         assert settings.redis_port == 6380
         assert settings.redis_password == "secret123"
         assert settings.redis_db == 1
-
-    def test_custom_consumer_name(self):
-        # arrange & act
-        settings = CortexSettings(consumer_name="worker-5")
-
-        # assert
-        assert settings.consumer_name == "worker-5"
-
-    def test_custom_batch_settings(self):
-        # arrange & act
-        settings = CortexSettings(batch_size=512, batch_timeout_ms=500)
-
-        # assert
-        assert settings.batch_size == 512
-        assert settings.batch_timeout_ms == 500
 
 
 class TestCortexSettingsEnvironmentVariables:
@@ -163,28 +115,6 @@ class TestCortexSettingsEnvironmentVariables:
         assert settings.redis_port == 6380
         assert settings.redis_password == "prod-secret"
         assert settings.redis_db == 3
-
-    def test_load_consumer_name_from_env(self, monkeypatch):
-        # arrange
-        monkeypatch.setenv("CORTEX_CONSUMER_NAME", "worker-prod-1")
-
-        # act
-        settings = CortexSettings()
-
-        # assert
-        assert settings.consumer_name == "worker-prod-1"
-
-    def test_load_batch_settings_from_env(self, monkeypatch):
-        # arrange
-        monkeypatch.setenv("CORTEX_BATCH_SIZE", "1024")
-        monkeypatch.setenv("CORTEX_BATCH_TIMEOUT_MS", "200")
-
-        # act
-        settings = CortexSettings()
-
-        # assert
-        assert settings.batch_size == 1024
-        assert settings.batch_timeout_ms == 200
 
     def test_env_prefix_is_cortex(self, monkeypatch):
         # arrange

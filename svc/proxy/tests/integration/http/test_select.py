@@ -27,12 +27,14 @@ from __future__ import annotations
 
 from datetime import datetime
 from datetime import timezone
+from unittest.mock import AsyncMock
 
 import grpc
 import pytest
 import pytest_asyncio
 
 import proxysvc.config
+from proxysvc.core.error import UsageLimitError
 from proxysvc.core.actor import Actor
 from proxysvc.mod.loop.token import DecisionToken
 from proxysvc.next import next_routes
@@ -571,19 +573,19 @@ class TestRefusals:
         assert resp.json()["code"] == "LOOP_NOT_FOUND"
         assert await wired_app.fake_redis.keys("qbrix:tenant:*:health:*") == []
 
-    async def test_a_decision_is_no_feedback_token(self, wired_app, api):
+    async def test_a_used_up_quota_is_a_429_of_its_own(self, wired_app, api):
+        """the meter runs before motor is asked; a breach is told apart from
+        the abuse rate limiter by its code."""
         loop = await _loop(wired_app, launch=True)
-        _motor_chooses(wired_app, 0)
-        request_id = (await _select(api, loop["key"])).json()["request_id"]
-        wired_app.feedback_spy.events.clear()
-
-        resp = await api.post(
-            "/api/v1/agent/feedback", json={"request_id": request_id, "reward": 1.0}
+        wired_app.svc.entitlements.on_selection = AsyncMock(
+            side_effect=UsageLimitError("over quota")
         )
-        await _settled(wired_app)
 
-        assert 400 <= resp.status_code < 500
-        assert wired_app.feedback_spy.events == []
+        resp = await _select(api, loop["key"])
+
+        assert resp.status_code == 429
+        assert resp.json()["code"] == "USAGE_LIMIT_EXCEEDED"
+        wired_app.motor_mock.select.assert_not_called()
 
 
 class TestRoute:

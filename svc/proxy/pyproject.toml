@@ -71,7 +71,6 @@ omit = [
     "src/proxysvc/cli.py",
     "*/__init__.py",
     "src/proxysvc/http/app.py",
-    "src/proxysvc/server.py",
     "src/proxysvc/grpc/auth/server.py"
 ]
 

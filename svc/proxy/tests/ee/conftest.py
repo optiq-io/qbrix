@@ -13,11 +13,6 @@ from svc.proxy.tests.integration.http.conftest import fake_redis_client  # noqa:
 from svc.proxy.tests.integration.http.conftest import tenant_a  # noqa: F401
 from svc.proxy.tests.integration.http.conftest import tenant_b  # noqa: F401
 from svc.proxy.tests.integration.http.conftest import wired_app  # noqa: F401
-from svc.proxy.tests.unit.conftest import mock_cortex_client  # noqa: F401
-from svc.proxy.tests.unit.conftest import mock_feedback_publisher  # noqa: F401
-from svc.proxy.tests.unit.conftest import mock_motor_client  # noqa: F401
-from svc.proxy.tests.unit.conftest import mock_redis  # noqa: F401
-from svc.proxy.tests.unit.conftest import proxy_settings  # noqa: F401
 
 collect_ignore_glob = [] if settings.ee_enabled else ["*"]
 

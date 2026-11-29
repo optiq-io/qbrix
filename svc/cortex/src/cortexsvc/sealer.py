@@ -29,8 +29,8 @@ from cortexsvc.attribution import match_units
 from cortexsvc.milestone import MilestoneWatch
 from cortexsvc.seal import Classified
 from cortexsvc.seal import seal_slice
-from cortexsvc.trainer import POLICY_MAP
-from cortexsvc.trainer import learned_state
+from cortexsvc.policy import POLICY_MAP
+from cortexsvc.policy import learned_state
 
 logger = get_logger(__name__)
 

@@ -1,19 +1,14 @@
 # cortex service values
-# training service - SINGLE INSTANCE BY DESIGN
+# learning service - SINGLE INSTANCE BY DESIGN
 #
-# architecture decision: cortex runs as a single instance (event sourcing pattern)
+# cortex runs the sealer: it seals loop decisions from the clickhouse ledger
+# and trains each cycle on them. two sealers would race on the same
+# parameters, so it runs as one instance.
 #
-# why single instance?
-# - training is NOT on the hot path (doesn't affect selection latency)
-# - ensures correct parameter updates (no race conditions between pods)
-# - redis streams provides back-pressure (buffers spikes in feedback volume)
-# - training operations are computationally cheap (handles thousands of events/sec)
+# - learning is NOT on the hot path (doesn't affect selection latency)
+# - a sealed window is recorded in the transaction that learns from it, so a
+#   restart repeats nothing
 # - simplicity: no distributed locks, no coordination overhead
-#
-# if cortex becomes a bottleneck:
-# 1. vertical scaling (increase cpu/memory)
-# 2. increase batch size for better throughput
-# 3. shard by experiment (each cortex owns subset of experiments)
 
 # single instance - this is intentional, not a limitation
 replicaCount: 1
@@ -66,10 +61,9 @@ readinessProbe:
   timeoutSeconds: 3
   failureThreshold: 3
 
-# shutdown. no prestop delay: cortex answers only low-volume admin rpcs,
-# so there is no endpoint race to cover. the grace period has to outlast
-# the grpc drain plus the worker drain and the dispatcher finishing its
-# in-flight training, or feedback is abandoned mid-batch.
+# shutdown. no prestop delay: cortex answers only health rpcs, so there is
+# no endpoint race to cover. the grace period has to outlast the grpc drain
+# plus the sealer finishing its pass.
 terminationGracePeriodSeconds: 60
 
 # node selection
@@ -110,21 +104,9 @@ config:
     host: "0.0.0.0"
     port: 50052
 
-  # drain budget handed to the grpc server and to each stream worker
-  # on shutdown. terminationGracePeriodSeconds below must cover the
-  # grpc drain plus the worker drain, plus any prestop delay.
+  # drain budget handed to the grpc server on shutdown.
+  # terminationGracePeriodSeconds above must cover it, plus any prestop delay.
   shutdownGraceSec: 20
-
-  # stream names and consumer groups are fixed topology, declared in
-  # qbrixstore.stream.topology. only this replica's identity is configurable.
-  stream:
-    consumerName: "worker-0"
-
-  # batch processing settings
-  batch:
-    size: 256              # number of feedback events per batch
-    timeoutMs: 100         # max wait time for batch accumulation
-    numWorkers: 4          # number of parallel training workers
 
   # how often the sealer seals decisions from the ledger and learns from them
   seal:

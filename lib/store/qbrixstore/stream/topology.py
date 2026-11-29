@@ -4,9 +4,7 @@ from dataclasses import dataclass
 from dataclasses import field
 from typing import Mapping
 
-from qbrixstore.event import AuditEvent
 from qbrixstore.event import Event
-from qbrixstore.event import FeedbackEvent
 from qbrixstore.event import MetricEvent
 from qbrixstore.event import MilestoneEvent
 from qbrixstore.event import SelectionEvent
@@ -76,13 +74,6 @@ class StreamSpec:
 # acked; the cap only binds when a group lags by that much, and then drops
 # entries that group has not read.
 
-FEEDBACK = StreamSpec(
-    name="qbrix:feedback",
-    event=FeedbackEvent,
-    groups=frozenset({"cortex", "trace"}),
-    max_len=150_000,
-)
-
 SELECTION = StreamSpec(
     name="qbrix:selection",
     event=SelectionEvent,
@@ -92,13 +83,6 @@ SELECTION = StreamSpec(
     # unbillable, and stripe rejects events >35 days old, which would wedge the
     # ack-after-emit consumer.
     start_ids={"metering": "$"},
-)
-
-AUDIT = StreamSpec(
-    name="qbrix:audit",
-    event=AuditEvent,
-    groups=frozenset({"trace"}),
-    max_len=100_000,
 )
 
 EVENT = StreamSpec(
@@ -115,4 +99,4 @@ MILESTONE = StreamSpec(
     max_len=10_000,
 )
 
-ALL: tuple[StreamSpec, ...] = (FEEDBACK, SELECTION, AUDIT, EVENT, MILESTONE)
+ALL: tuple[StreamSpec, ...] = (SELECTION, EVENT, MILESTONE)

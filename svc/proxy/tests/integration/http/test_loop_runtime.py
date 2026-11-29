@@ -2,25 +2,24 @@
 
 invariants verified:
   the record the proxy writes when a loop is launched is served by motor and
-  trained by cortex under the cycle's id: motor chooses one of the loop's
-  options, an outcome for that choice is learned, and the next motor reads
-  what was learned. select(loop) answers through the same motor.
+  trained by cortex's learning step under the cycle's id: motor chooses one
+  of the loop's options, an outcome for that choice is learned, and the next
+  motor reads what was learned. select(loop) answers through the same motor.
 """
 
 from __future__ import annotations
 
 import fakeredis
+import numpy as np
 import pytest_asyncio
 from fakeredis.aioredis import FakeRedis
 
-from cortexsvc.trainer import BatchTrainer
+from cortexsvc.policy import POLICY_MAP
+from cortexsvc.policy import learned_state
 from motorsvc.config import MotorSettings
 from motorsvc.service import MotorService
-from qbrixstore.event import FeedbackEvent
+from qbrixcore.context import Context
 from qbrixstore.redis.client import RedisClient
-from qbrixstore.redis.streams import RedisStreamConsumer
-from qbrixstore.redis.streams import RedisStreamPublisher
-from qbrixstore.stream import topology
 
 from proxysvc.core.actor import Actor
 
@@ -70,23 +69,20 @@ async def _motor() -> MotorService:
     return motor
 
 
-async def _outcome(cycle_id: str, arm_index: int, reward: float):
-    publisher = RedisStreamPublisher(topology.FEEDBACK)
-    await publisher.connect()
-    await publisher.publish(
-        FeedbackEvent(
-            tenant_id=TENANT,
-            experiment_id=cycle_id,
-            request_id="req-1",
-            arm_index=arm_index,
+async def _learn(store: RedisClient, cycle_id: str, arm_index: int, reward: float):
+    """one outcome through the step cortex's sealer runs for a sealed decision."""
+
+    def train(record, current):
+        policy_cls = POLICY_MAP[record["policy"]]
+        state = policy_cls.train(
+            ps=learned_state(policy_cls, record, current),
+            context=Context(id="unit-1", vector=np.array([], dtype=np.float64)),
+            choice=arm_index,
             reward=reward,
-            context_id="unit-1",
-            context_vector=[],
-            context_metadata={},
-            timestamp_ms=1234567890,
         )
-    )
-    await publisher.close()
+        return current.seal(state.model_dump(), 1, current.sealed_up_to)
+
+    await store.apply_learning(TENANT, cycle_id, train, lambda pipe: None)
 
 
 async def test_motor_serves_and_cortex_trains_the_cycle(cycle):
@@ -104,14 +100,7 @@ async def test_motor_serves_and_cortex_trains_the_cycle(cycle):
 
     store = RedisClient()
     await store.connect()
-    consumer = RedisStreamConsumer(topology.FEEDBACK, "cortex")
-    await consumer.connect()
-    await consumer.ensure_group()
-    await _outcome(cycle["id"], choice["arm"]["index"], 1.0)
-    entries = await consumer.consume(batch_size=1, block_ms=0)
-    messages = [(mid, FeedbackEvent.from_dict(data)) for mid, data in entries]
-
-    await BatchTrainer(store, consumer).train_experiment(TENANT, cycle["id"], messages)
+    await _learn(store, cycle["id"], choice["arm"]["index"], 1.0)
 
     learning = await store.read_learning(TENANT, cycle["id"])
     expected = [1.0, 1.0, 1.0]
@@ -123,7 +112,6 @@ async def test_motor_serves_and_cortex_trains_the_cycle(cycle):
     await fresh.select(TENANT, cycle["id"], "unit-2", [], {})
     served = fresh._param_backend.get(TENANT, cycle["id"])
     await fresh.stop()
-    await consumer.close()
     await store.close()
 
     assert list(served.alpha) == expected

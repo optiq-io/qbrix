@@ -5,7 +5,6 @@ from typing import Any
 from pydantic import BaseModel
 
 from qbrixstore.postgres.models import Change
-from qbrixstore.redis import Learning
 
 from proxysvc.mod.people import People
 from proxysvc.mod.change.note import NOTE
@@ -32,18 +31,6 @@ VERBS = {
     "metric.update": "changed",
     "metric.delete": "deleted",
     "note.add": "added a note to",
-    "experiment.create": "created",
-    "experiment.update": "changed",
-    "experiment.reset": "reset",
-    "experiment.restore": "restored",
-    "experiment.delete": "deleted",
-    "pool.create": "created",
-    "pool.update": "changed",
-    "pool.delete": "deleted",
-    "gate.create": "created",
-    "gate.replace": "changed",
-    "gate.patch": "changed",
-    "gate.delete": "deleted",
     "connection.levels": "changed the levels of",
 }
 _ANY_KIND = "changed"
@@ -96,18 +83,6 @@ def snapshot(value: Any) -> Any:
     if isinstance(value, (list, tuple)):
         return [snapshot(item) for item in value]
     return value
-
-
-def learning_snapshot(learnings: dict[str, Learning]) -> dict:
-    """what each experiment had learned, keyed by experiment id."""
-    return {
-        experiment_id: {
-            "params": learning.params,
-            "applied": learning.applied,
-            "last_id": learning.last_id,
-        }
-        for experiment_id, learning in learnings.items()
-    }
 
 
 def who_made(change: Change, people: People) -> dict:

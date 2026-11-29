@@ -5,22 +5,15 @@ from unittest.mock import AsyncMock, MagicMock
 import grpc
 
 from proxysvc.core.error import (
-    BadPolicyParamsError,
-    ContextVectorError,
-    ExperimentLimitError,
     ExperimentNotFoundError,
-    LearnerExperimentDeleteError,
-    PoolHasExperimentsError,
     TokenError,
     TokenExpiredError,
     TokenInvalidError,
 )
 from proxysvc.transport.grpc.exception.base import (
     BaseGRPCException,
-    ExperimentLimitException,
     InternalException,
-    PoolHasExperimentsException,
-    PoolNotFoundException,
+    LoopNotFoundException,
     TokenExpiredException,
     TokenInvalidException,
     UnauthenticatedException,
@@ -77,7 +70,7 @@ class TestUnaryUnaryExceptionMapping:
     """test all exception categories for unary-unary handlers."""
 
     async def test_base_grpc_exception_aborts_with_its_status(self):
-        exc = PoolNotFoundException("pool not found: p-1")
+        exc = LoopNotFoundException("loop not found: checkout")
 
         async def behavior(request, context):
             raise exc
@@ -87,7 +80,7 @@ class TestUnaryUnaryExceptionMapping:
 
         await wrapper(MagicMock(), context)
         context.abort.assert_awaited_once_with(
-            grpc.StatusCode.NOT_FOUND, "pool not found: p-1"
+            grpc.StatusCode.NOT_FOUND, "loop not found: checkout"
         )
 
     async def test_unauthenticated_exception_uses_correct_code(self):
@@ -102,19 +95,6 @@ class TestUnaryUnaryExceptionMapping:
             grpc.StatusCode.UNAUTHENTICATED, "unauthenticated"
         )
 
-    async def test_pool_has_experiments_error_maps_to_failed_precondition(self):
-        async def behavior(request, context):
-            raise PoolHasExperimentsError("pool has experiments")
-
-        wrapper = _wrap_unary_unary(behavior)
-        context = _make_context()
-
-        await wrapper(MagicMock(), context)
-        # interceptor passes str(exc) as detail (preserves domain error message)
-        code, detail = context.abort.call_args[0]
-        assert code == grpc.StatusCode.FAILED_PRECONDITION
-        assert detail == "pool has experiments"
-
     async def test_experiment_not_found_error_maps_to_not_found(self):
         async def behavior(request, context):
             raise ExperimentNotFoundError("experiment not found: exp-9")
@@ -125,54 +105,6 @@ class TestUnaryUnaryExceptionMapping:
         await wrapper(MagicMock(), context)
         code, _ = context.abort.call_args[0]
         assert code == grpc.StatusCode.NOT_FOUND
-
-    async def test_bad_policy_params_error_maps_to_invalid_argument(self):
-        async def behavior(request, context):
-            raise BadPolicyParamsError("bad params")
-
-        wrapper = _wrap_unary_unary(behavior)
-        context = _make_context()
-
-        await wrapper(MagicMock(), context)
-        code, detail = context.abort.call_args[0]
-        assert code == grpc.StatusCode.INVALID_ARGUMENT
-        assert detail == "bad params"
-
-    async def test_context_vector_error_maps_to_invalid_argument(self):
-        async def behavior(request, context):
-            raise ContextVectorError("context.vector has width 3, experiment expects 4")
-
-        wrapper = _wrap_unary_unary(behavior)
-        context = _make_context()
-
-        await wrapper(MagicMock(), context)
-        code, detail = context.abort.call_args[0]
-        assert code == grpc.StatusCode.INVALID_ARGUMENT
-        assert detail == "context.vector has width 3, experiment expects 4"
-
-    async def test_experiment_limit_error_maps_to_resource_exhausted(self):
-        async def behavior(request, context):
-            raise ExperimentLimitError("limit reached")
-
-        wrapper = _wrap_unary_unary(behavior)
-        context = _make_context()
-
-        await wrapper(MagicMock(), context)
-        code, detail = context.abort.call_args[0]
-        assert code == grpc.StatusCode.RESOURCE_EXHAUSTED
-        assert detail == "limit reached"
-
-    async def test_learner_experiment_delete_error_maps_to_permission_denied(self):
-        async def behavior(request, context):
-            raise LearnerExperimentDeleteError("cannot delete learner")
-
-        wrapper = _wrap_unary_unary(behavior)
-        context = _make_context()
-
-        await wrapper(MagicMock(), context)
-        code, detail = context.abort.call_args[0]
-        assert code == grpc.StatusCode.PERMISSION_DENIED
-        assert detail == "cannot delete learner"
 
     async def test_token_expired_error_maps_to_deadline_exceeded(self):
         async def behavior(request, context):
@@ -265,7 +197,7 @@ class TestUnaryStreamExceptionMapping:
     async def test_base_grpc_exception_aborts_streaming(self):
         async def behavior(request, context):
             yield "first-item"
-            raise PoolNotFoundException("pool not found: p-1")
+            raise LoopNotFoundException("loop not found: checkout")
 
         wrapper = _wrap_unary_stream(behavior)
         context = _make_context()
@@ -276,7 +208,7 @@ class TestUnaryStreamExceptionMapping:
 
         assert results == ["first-item"]
         context.abort.assert_awaited_once_with(
-            grpc.StatusCode.NOT_FOUND, "pool not found: p-1"
+            grpc.StatusCode.NOT_FOUND, "loop not found: checkout"
         )
 
     async def test_unhandled_exception_aborts_with_internal_in_stream(self):
@@ -352,18 +284,10 @@ class TestWrapHandlerDispatching:
 class TestBaseGRPCExceptionHierarchy:
     """verify the exception hierarchy is correct."""
 
-    def test_pool_not_found_is_not_found(self):
-        exc = PoolNotFoundException()
+    def test_loop_not_found_is_not_found(self):
+        exc = LoopNotFoundException()
         assert isinstance(exc, BaseGRPCException)
         assert exc.status_code == grpc.StatusCode.NOT_FOUND
-
-    def test_pool_has_experiments_is_failed_precondition(self):
-        exc = PoolHasExperimentsException()
-        assert exc.status_code == grpc.StatusCode.FAILED_PRECONDITION
-
-    def test_experiment_limit_is_resource_exhausted(self):
-        exc = ExperimentLimitException()
-        assert exc.status_code == grpc.StatusCode.RESOURCE_EXHAUSTED
 
     def test_token_expired_is_deadline_exceeded(self):
         exc = TokenExpiredException()
@@ -374,10 +298,10 @@ class TestBaseGRPCExceptionHierarchy:
         assert exc.status_code == grpc.StatusCode.INVALID_ARGUMENT
 
     def test_custom_detail_overrides_default(self):
-        exc = PoolNotFoundException("pool not found: abc-123")
-        assert exc.detail == "pool not found: abc-123"
-        assert str(exc) == "pool not found: abc-123"
+        exc = LoopNotFoundException("loop not found: abc-123")
+        assert exc.detail == "loop not found: abc-123"
+        assert str(exc) == "loop not found: abc-123"
 
     def test_default_detail_used_when_none_passed(self):
-        exc = PoolNotFoundException()
-        assert exc.detail == PoolNotFoundException.detail
+        exc = LoopNotFoundException()
+        assert exc.detail == LoopNotFoundException.detail

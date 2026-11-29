@@ -1,13 +1,10 @@
-"""tests for trace's three stream consumers, now running on StreamWorker.
+"""tests for trace's stream consumers, now running on StreamWorker.
 
 these began as characterisation tests against the three hand-rolled loops (see the
 commit that added them) and are carried forward against the worker, so the
 batch/flush/ack mechanics are asserted to be unchanged. two behaviours are new and
 deliberate: the PEL is recovered on startup, and an undecodable entry is
 quarantined instead of stalling its batch forever.
-
-qbrix:feedback is shared with cortex, whose ack must not cost trace an entry; that
-is asserted here too.
 """
 
 from __future__ import annotations
@@ -20,8 +17,6 @@ from qbrixstore.redis.streams import RedisStreamConsumer
 from qbrixstore.redis.streams import stream_ms
 from qbrixstore.stream import topology
 
-from trace_factories import make_audit
-from trace_factories import make_feedback
 from trace_factories import make_metric
 from trace_factories import make_milestone
 from trace_factories import make_selection
@@ -102,31 +97,6 @@ class TestAcking:
 
         assert await control.xlen(topology.SELECTION.name) == 1
 
-    async def test_feedback_cortex_has_acked_still_reaches_clickhouse(
-        self, make_service, control, clickhouse
-    ):
-        cortex = RedisStreamConsumer(topology.FEEDBACK, "cortex")
-        await cortex.connect()
-        await cortex.ensure_group()
-        for _ in range(3):
-            await control.xadd(topology.FEEDBACK.name, make_feedback().to_dict())
-        await cortex.ack([mid for mid, _ in await cortex.consume(block_ms=0)])
-
-        await make_service()
-
-        await wait_for(lambda: len(clickhouse.feedback) == 3)
-
-    async def test_single_group_stream_deletes_the_entry_on_ack(
-        self, service, control, clickhouse
-    ):
-        """audit has one group, so an ack deletes it."""
-        await control.xadd(topology.AUDIT.name, make_audit().to_dict())
-
-        await wait_for(lambda: len(clickhouse.audit) == 1)
-        await wait_for(lambda: True)
-
-        assert await control.xlen(topology.AUDIT.name) == 0
-
     async def test_a_metric_event_reaches_the_ledger_and_leaves_the_stream(
         self, service, control, clickhouse
     ):
@@ -179,22 +149,15 @@ class TestEveryStream:
         self, service, control, clickhouse
     ):
         await control.xadd(topology.SELECTION.name, make_selection().to_dict())
-        await control.xadd(topology.FEEDBACK.name, make_feedback().to_dict())
-        await control.xadd(topology.AUDIT.name, make_audit().to_dict())
         await control.xadd(topology.EVENT.name, make_metric().to_dict())
 
         await wait_for(
-            lambda: len(clickhouse.selection) == 1
-            and len(clickhouse.feedback) == 1
-            and len(clickhouse.audit) == 1
-            and len(clickhouse.metric) == 1
+            lambda: len(clickhouse.selection) == 1 and len(clickhouse.metric) == 1
         )
 
     async def test_a_worker_runs_per_stream(self, service):
         assert [worker.name for worker in service._workers] == [
             "qbrix:selection/trace",
-            "qbrix:feedback/trace",
-            "qbrix:audit/trace",
             "qbrix:event/trace",
             "qbrix:milestone/trace",
         ]
@@ -216,13 +179,15 @@ class TestStats:
         assert stats[("t2", "exp-b")]["selections"] == 1
         assert stats[("t1", "exp-a")]["last_write"] > 0
 
-    async def test_audit_stats_are_keyed_per_tenant(self, service, control, clickhouse):
-        await control.xadd(topology.AUDIT.name, make_audit("t1").to_dict())
+    async def test_milestone_stats_are_keyed_per_tenant(
+        self, service, control, clickhouse
+    ):
+        await control.xadd(topology.MILESTONE.name, make_milestone("t1").to_dict())
 
-        await wait_for(lambda: len(clickhouse.audit) == 1)
+        await wait_for(lambda: len(clickhouse.milestone) == 1)
 
         stats = {(s["tenant_id"], s["experiment_id"]): s for s in service.get_stats()}
-        assert stats[("t1", "audit")]["audit"] == 1
+        assert stats[("t1", "milestone")]["milestones"] == 1
 
 
 class TestStopDrainsBufferedRows:
@@ -250,8 +215,6 @@ class TestStopDrainsBufferedRows:
     async def test_stop_drains_every_stream(self, make_service, control, clickhouse):
         service = await make_service(batch_size=500, flush_interval_sec=60)
         await control.xadd(topology.SELECTION.name, make_selection().to_dict())
-        await control.xadd(topology.FEEDBACK.name, make_feedback().to_dict())
-        await control.xadd(topology.AUDIT.name, make_audit().to_dict())
         await control.xadd(topology.EVENT.name, make_metric().to_dict())
         await control.xadd(topology.MILESTONE.name, make_milestone().to_dict())
         await wait_for(lambda: all(w.buffered == 1 for w in service._workers))
@@ -260,11 +223,9 @@ class TestStopDrainsBufferedRows:
 
         assert (
             len(clickhouse.selection),
-            len(clickhouse.feedback),
-            len(clickhouse.audit),
             len(clickhouse.metric),
             len(clickhouse.milestone),
-        ) == (1, 1, 1, 1, 1)
+        ) == (1, 1, 1)
 
     async def test_stop_closes_clickhouse(self, service, clickhouse):
         await service.stop()

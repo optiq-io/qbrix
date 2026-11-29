@@ -3,8 +3,6 @@ from __future__ import annotations
 from typing import Any
 from typing import ClassVar
 
-from proxysvc.core.error import REPLACED_BY_LOOPS
-
 
 class BaseAPIException(Exception):
     """
@@ -84,15 +82,6 @@ class ConflictException(BaseAPIException):
     code = "CONFLICT"
 
 
-class ReplacedByLoopsException(BaseAPIException):
-    """410 gone - today's pools, experiments and gates take no writes once
-    qbrix next is on."""
-
-    status_code = 410
-    detail = REPLACED_BY_LOOPS
-    code = "REPLACED_BY_LOOPS"
-
-
 class UnprocessableEntityException(BaseAPIException):
     """422 unprocessable entity - well-formed input that fails a domain rule."""
 
@@ -139,32 +128,11 @@ class ServiceUnavailableException(BaseAPIException):
 # domain-specific exceptions
 
 
-class PoolNotFoundException(NotFoundException):
-    """pool resource not found."""
-
-    detail = "pool not found"
-    code = "POOL_NOT_FOUND"
-
-
-class ExperimentNotFoundException(NotFoundException):
-    """experiment resource not found."""
-
-    detail = "experiment not found"
-    code = "EXPERIMENT_NOT_FOUND"
-
-
 class UserNotFoundException(NotFoundException):
     """user resource not found."""
 
     detail = "user not found"
     code = "USER_NOT_FOUND"
-
-
-class GateNotFoundException(NotFoundException):
-    """feature gate not found."""
-
-    detail = "feature gate not found"
-    code = "GATE_NOT_FOUND"
 
 
 class InvalidTokenException(UnauthorizedException):
@@ -237,20 +205,6 @@ class APIKeyLimitException(ConflictException):
     code = "API_KEY_LIMIT_REACHED"
 
 
-class ExperimentLimitException(ConflictException):
-    """active experiment limit reached for plan."""
-
-    detail = "active experiment limit reached for your plan"
-    code = "EXPERIMENT_LIMIT_REACHED"
-
-
-class GateAlreadyExistsException(ConflictException):
-    """experiment already has a feature gate; it must be updated, not created."""
-
-    detail = "this experiment already has a feature gate"
-    code = "GATE_ALREADY_EXISTS"
-
-
 class UnknownPriceException(BadRequestException):
     """checkout requested a price id matching no configured plan tier."""
 
@@ -258,90 +212,11 @@ class UnknownPriceException(BadRequestException):
     code = "UNKNOWN_PRICE_ID"
 
 
-class PoolHasExperimentsException(ConflictException):
-    """pool cannot be deleted while experiments are linked to it."""
-
-    detail = (
-        "cannot delete pool: it has linked experiments. remove or reassign them first."
-    )
-    code = "POOL_HAS_EXPERIMENTS"
-
-
-class PoolCreationException(InternalServerException):
-    """failed to create pool."""
-
-    detail = "pool creation failed"
-    code = "POOL_CREATION_FAILED"
-
-
-class ExperimentCreationException(InternalServerException):
-    """failed to create experiment."""
-
-    detail = "experiment creation failed"
-    code = "EXPERIMENT_CREATION_FAILED"
-
-
 class SelectionException(InternalServerException):
     """arm selection failed."""
 
     detail = "selection failed"
     code = "SELECTION_FAILED"
-
-
-class FeedbackException(BadRequestException):
-    """feedback submission failed."""
-
-    detail = "feedback submission failed"
-    code = "FEEDBACK_FAILED"
-
-
-class InvalidContextVectorException(BadRequestException):
-    """context vector width does not match the experiment's dim."""
-
-    detail = "context vector does not match the experiment's dim"
-    code = "INVALID_CONTEXT_VECTOR"
-
-
-class InvalidContextPropertiesException(BadRequestException):
-    """context properties cannot be encoded by the experiment's schema."""
-
-    detail = "context properties cannot be encoded by the experiment"
-    code = "INVALID_CONTEXT_PROPERTIES"
-
-
-class InvalidPolicyParamsException(BadRequestException):
-    """policy_params do not satisfy the policy schema."""
-
-    detail = "invalid policy_params"
-    code = "INVALID_POLICY_PARAMS"
-
-
-class LearnerExperimentDeleteException(ForbiddenException):
-    """learner experiment deletion failed."""
-
-    detail = "learner experiment deletion failed"
-    code = "LEARNER_EXPERIMENT_DELETE_FORBIDDEN"
-
-
-class ContextSchemaImmutableException(ConflictException):
-    """a patch would add, drop or alter the experiment's context schema."""
-
-    detail = "context_schema is fixed when the experiment is created"
-    code = "CONTEXT_SCHEMA_IMMUTABLE"
-
-
-class ContextDimImmutableException(ConflictException):
-    """a patch would add, drop or alter the experiment's context width."""
-
-    detail = "dim is fixed when the experiment is created"
-    code = "CONTEXT_DIM_IMMUTABLE"
-
-
-class ExperimentRunningException(ConflictException):
-    """operation requires the experiment to be paused first."""
-
-    detail = "pause the experiment before resetting its parameters"
-    code = "EXPERIMENT_RUNNING"
 
 
 class MetricNotFoundException(NotFoundException):

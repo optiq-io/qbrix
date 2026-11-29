@@ -10,7 +10,6 @@ from starlette.types import Send
 
 from proxysvc.config import ProxySettings
 from proxysvc.config import settings
-from proxysvc.transport.http.constant import AGENT_PATH_PREFIX
 from proxysvc.transport.http.constant import OUTCOME_PATH
 from proxysvc.transport.http.constant import SELECT_PATH
 from proxysvc.transport.http.constant import TRACK_PATH
@@ -47,7 +46,7 @@ DEFAULT_CORS_POLICY: dict[str, Any] = {
     "expose_headers": ["Retry-After"],
 }
 
-# a customer calls select/feedback from their own domain, which we cannot
+# a customer calls select, outcome and track from their own domain, which we cannot
 # enumerate. these endpoints authenticate by X-API-Key and never by cookie, so
 # keeping credentials off is precisely what makes the wildcard origin safe —
 # turning allow_credentials on here would make starlette echo the caller's
@@ -64,7 +63,6 @@ AGENT_CORS_POLICY: dict[str, Any] = {
 # a browser-based mcp client signs in and calls /mcp from its own origin, and
 # neither the oauth endpoints nor /mcp take cookies
 AGENT_CORS_PREFIXES = (
-    AGENT_PATH_PREFIX,
     SELECT_PATH,
     OUTCOME_PATH,
     TRACK_PATH,

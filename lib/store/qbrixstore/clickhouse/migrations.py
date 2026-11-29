@@ -39,44 +39,6 @@ TTL event_date + INTERVAL {ttl_days} DAY
 SETTINGS index_granularity = 8192
 """
 
-FEEDBACK_EVENTS_TABLE = """
-CREATE TABLE IF NOT EXISTS feedback_events (
-    tenant_id String,
-    experiment_id String,
-    request_id String,
-    arm_index UInt16,
-    reward Float64,
-    context_id String,
-    context_vector Array(Float64),
-    context_metadata String,
-    timestamp_ms Int64,
-    event_date Date DEFAULT toDate(fromUnixTimestamp64Milli(timestamp_ms))
-)
-ENGINE = MergeTree()
-PARTITION BY (tenant_id, toYYYYMM(event_date))
-ORDER BY (tenant_id, experiment_id, timestamp_ms, request_id)
-TTL event_date + INTERVAL {ttl_days} DAY
-SETTINGS index_granularity = 8192
-"""
-
-AUDIT_EVENTS_TABLE = """
-CREATE TABLE IF NOT EXISTS audit_events (
-    name String,
-    tenant_id String,
-    actor_id String,
-    resource_type String,
-    resource_id String,
-    payload String,
-    timestamp_ms Int64,
-    event_date Date DEFAULT toDate(fromUnixTimestamp64Milli(timestamp_ms))
-)
-ENGINE = MergeTree()
-PARTITION BY (tenant_id, toYYYYMM(event_date))
-ORDER BY (tenant_id, timestamp_ms, name)
-TTL event_date + INTERVAL {ttl_days} DAY
-SETTINGS index_granularity = 8192
-"""
-
 METRIC_EVENTS_TABLE = """
 CREATE TABLE IF NOT EXISTS metric_events (
     tenant_id String,
@@ -168,12 +130,16 @@ SETTINGS index_granularity = 8192
 """
 
 DROP_SELECTION_EVENTS = "DROP TABLE IF EXISTS selection_events"
-DROP_FEEDBACK_EVENTS = "DROP TABLE IF EXISTS feedback_events"
-DROP_AUDIT_EVENTS = "DROP TABLE IF EXISTS audit_events"
 DROP_METRIC_EVENTS = "DROP TABLE IF EXISTS metric_events"
 DROP_SEALED_DECISIONS = "DROP TABLE IF EXISTS sealed_decisions"
 DROP_UNIT_MATCHES = "DROP TABLE IF EXISTS unit_matches"
 DROP_MILESTONES = "DROP TABLE IF EXISTS milestones"
+
+# tables nothing writes any more, dropped where an install still has them.
+RETIRED_TABLES = [
+    "DROP TABLE IF EXISTS feedback_events",
+    "DROP TABLE IF EXISTS audit_events",
+]
 
 # idempotent column additions for tables created before the column existed;
 # there is no versioned clickhouse migration runner, so we alter in place.
@@ -216,14 +182,13 @@ LEDGER_INDEXES = [
 def create_tables(client: Client, ttl_days: int = 90) -> None:
     """create clickhouse tables for event storage."""
     client.command(SELECTION_EVENTS_TABLE.format(ttl_days=ttl_days))
-    client.command(FEEDBACK_EVENTS_TABLE.format(ttl_days=ttl_days))
-    client.command(AUDIT_EVENTS_TABLE.format(ttl_days=ttl_days))
     client.command(METRIC_EVENTS_TABLE.format(ttl_days=ttl_days))
     client.command(SEALED_DECISIONS_TABLE.format(ttl_days=ttl_days))
     client.command(UNIT_MATCHES_TABLE.format(ttl_days=ttl_days))
     client.command(MILESTONES_TABLE)
     for alter in (
-        SELECTION_EVENTS_ALTERS
+        RETIRED_TABLES
+        + SELECTION_EVENTS_ALTERS
         + METRIC_EVENTS_ALTERS
         + SEALED_DECISIONS_ALTERS
         + LEDGER_INDEXES
@@ -234,8 +199,6 @@ def create_tables(client: Client, ttl_days: int = 90) -> None:
 def drop_tables(client: Client) -> None:
     """drop clickhouse tables."""
     client.command(DROP_SELECTION_EVENTS)
-    client.command(DROP_FEEDBACK_EVENTS)
-    client.command(DROP_AUDIT_EVENTS)
     client.command(DROP_METRIC_EVENTS)
     client.command(DROP_SEALED_DECISIONS)
     client.command(DROP_UNIT_MATCHES)

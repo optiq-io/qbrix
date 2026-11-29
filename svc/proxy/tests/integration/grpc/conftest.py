@@ -28,10 +28,8 @@ from proxysvc.mod.auth.service import AuthService
 from proxysvc.mod.auth.operator import init_operators
 from proxysvc.config import ProxySettings
 from proxysvc.core.events import EventEmitter
-from proxysvc.mod.gate import GateService
 from proxysvc.transport.grpc.auth.context import GRPCAuthContext
 from proxysvc.transport.grpc.auth.context import set_grpc_auth_context
-from proxysvc.server import ProxyGRPCServicer
 from proxysvc.service import ProxyService
 from proxysvc import edition
 
@@ -54,14 +52,12 @@ class SpyPublisher:
         self.events.append(event)
 
 
-def _emitter_with_spies(feedback, selection, audit, metric, milestone) -> EventEmitter:
+def _emitter_with_spies(selection, metric, milestone) -> EventEmitter:
     """build an EventEmitter whose streams are spy publishers."""
     from qbrixstore.config import RedisSettings
 
     em = EventEmitter(RedisSettings())
-    em._feedback = feedback
     em._selection = selection
-    em._audit = audit
     em._metric = metric
     em._milestone = milestone
     return em
@@ -86,17 +82,13 @@ class _WiredGRPC(types.SimpleNamespace):
 @pytest_asyncio.fixture
 async def wired_grpc(monkeypatch) -> AsyncGenerator[_WiredGRPC, Any]:
     """
-    build a ProxyGRPCServicer backed by in-memory aiosqlite + fakeredis.
+    build a ProxyService backed by in-memory aiosqlite + fakeredis.
     mirrors the wired_app pattern from tests/integration/http/conftest.py.
 
     yields a _WiredGRPC namespace with:
-        servicer     — ProxyGRPCServicer instance (call methods directly)
         svc          — underlying ProxyService
-        audit_spy    — SpyPublisher for audit events
         selection_spy — SpyPublisher for selection events
-        feedback_spy  — SpyPublisher for feedback events
         motor_mock   — AsyncMock for MotorClient
-        gate_svc     — GateService instance
         fake_redis   — FakeRedis instance
         engine       — SQLAlchemy async engine (for teardown)
     """
@@ -104,7 +96,7 @@ async def wired_grpc(monkeypatch) -> AsyncGenerator[_WiredGRPC, Any]:
 
     engine = create_async_engine("sqlite+aiosqlite:///:memory:", echo=False)
 
-    # enable FK enforcement so "missing experiment" tests work correctly
+    # enforce foreign keys, as postgres does
     @sa_event.listens_for(engine.sync_engine, "connect")
     def _enable_fk(dbapi_conn, conn_record):  # type: ignore[misc]
         cursor = dbapi_conn.cursor()
@@ -146,25 +138,16 @@ async def wired_grpc(monkeypatch) -> AsyncGenerator[_WiredGRPC, Any]:
     svc._cortex_client = AsyncMock()
     svc._cortex_client.health = AsyncMock(return_value=True)
 
-    feedback_spy = SpyPublisher()
     selection_spy = SpyPublisher()
-    audit_spy = SpyPublisher()
     metric_spy = SpyPublisher()
     milestone_spy = SpyPublisher()
-    events = _emitter_with_spies(
-        feedback_spy, selection_spy, audit_spy, metric_spy, milestone_spy
-    )
+    events = _emitter_with_spies(selection_spy, metric_spy, milestone_spy)
     svc._events = events
-
-    gate_svc = GateService(redis_client, test_settings, events=events)
-    svc._gate_service = gate_svc
 
     # assemble per-domain sub-services from the injected collaborators
     svc._build_services()
 
-    servicer = ProxyGRPCServicer(svc)
-
-    # set grpc auth context so servicer.* calls resolve the tenant
+    # set grpc auth context so servicer calls resolve the tenant
     set_grpc_auth_context(
         GRPCAuthContext(
             tenant_id="tenant-a",
@@ -175,16 +158,12 @@ async def wired_grpc(monkeypatch) -> AsyncGenerator[_WiredGRPC, Any]:
     )
 
     wired = _WiredGRPC(
-        servicer=servicer,
         svc=svc,
         events=events,
-        audit_spy=audit_spy,
         selection_spy=selection_spy,
-        feedback_spy=feedback_spy,
         metric_spy=metric_spy,
         milestone_spy=milestone_spy,
         motor_mock=svc._motor_client,
-        gate_svc=gate_svc,
         fake_redis=fake_redis,
         engine=engine,
     )

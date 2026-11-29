@@ -27,8 +27,7 @@ class DecisionToken:
     the workspace it was issued in, so nothing is stored to look it up and it
     stays short enough for the places code carries it.
 
-    the first byte names the format. a selection token is json, so it starts
-    with "{" and never reads as a decision.
+    the first byte names the format.
     """
 
     KIND = 1

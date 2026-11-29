@@ -5,31 +5,26 @@ PLAN_LIMITS = {
         "included_selections_per_month": 100_000,
         "max_api_keys": 2,
         "max_seats": 3,
-        "max_active_experiments": 3,
     },
     "starter": {
         "included_selections_per_month": 1_000_000,
         "max_api_keys": -1,
         "max_seats": -1,
-        "max_active_experiments": -1,
     },
     "growth": {
         "included_selections_per_month": 10_000_000,
         "max_api_keys": -1,
         "max_seats": -1,
-        "max_active_experiments": -1,
     },
     "scale": {
         "included_selections_per_month": 50_000_000,
         "max_api_keys": -1,
         "max_seats": -1,
-        "max_active_experiments": -1,
     },
     "enterprise": {
         "included_selections_per_month": -1,
         "max_api_keys": -1,
         "max_seats": -1,
-        "max_active_experiments": -1,
     },
 }
 
@@ -41,10 +36,8 @@ TIER_ORDER = ("free", "starter", "growth", "scale", "enterprise")
 CLOUD_FEATURES = frozenset({"sso"})
 
 FEATURE_MIN_TIER = {
-    "insights": "growth",
     "sso": "scale",
     "rbac": "scale",
-    "event_log": "scale",
 }
 
 

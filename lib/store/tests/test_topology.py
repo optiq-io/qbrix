@@ -9,8 +9,6 @@ from __future__ import annotations
 
 import pytest
 
-from qbrixstore.event import AuditEvent
-from qbrixstore.event import FeedbackEvent
 from qbrixstore.event import MetricEvent
 from qbrixstore.event import SelectionEvent
 from qbrixstore.stream import topology
@@ -20,7 +18,7 @@ from qbrixstore.stream.topology import StreamSpec
 class TestDeleteOnAck:
     def test_single_group_stream_deletes_on_ack(self):
         spec = StreamSpec(
-            name="s", event=AuditEvent, max_len=10, groups=frozenset({"only"})
+            name="s", event=MetricEvent, max_len=10, groups=frozenset({"only"})
         )
 
         assert spec.delete_on_ack is True
@@ -30,10 +28,10 @@ class TestDeleteOnAck:
         every group, so a stream gaining a second consumer must stop deleting —
         and gaining that consumer is the only edit needed to make it so."""
         one = StreamSpec(
-            name="s", event=AuditEvent, max_len=10, groups=frozenset({"a"})
+            name="s", event=MetricEvent, max_len=10, groups=frozenset({"a"})
         )
         two = StreamSpec(
-            name="s", event=AuditEvent, max_len=10, groups=frozenset({"a", "b"})
+            name="s", event=MetricEvent, max_len=10, groups=frozenset({"a", "b"})
         )
 
         assert one.delete_on_ack is True
@@ -43,7 +41,7 @@ class TestDeleteOnAck:
 class TestStartIds:
     def test_default_start_id_drains_history(self):
         spec = StreamSpec(
-            name="s", event=AuditEvent, max_len=10, groups=frozenset({"a"})
+            name="s", event=MetricEvent, max_len=10, groups=frozenset({"a"})
         )
 
         assert spec.start_id("a") == "0"
@@ -51,7 +49,7 @@ class TestStartIds:
     def test_per_group_override(self):
         spec = StreamSpec(
             name="s",
-            event=AuditEvent,
+            event=MetricEvent,
             max_len=10,
             groups=frozenset({"a", "b"}),
             start_ids={"b": "$"},
@@ -65,7 +63,7 @@ class TestStartIds:
         with pytest.raises(ValueError, match="undeclared"):
             StreamSpec(
                 name="s",
-                event=AuditEvent,
+                event=MetricEvent,
                 max_len=10,
                 groups=frozenset({"a"}),
                 start_ids={"typo": "$"},
@@ -82,7 +80,7 @@ class TestGroupMembership:
 
     def test_a_stream_needs_at_least_one_group(self):
         with pytest.raises(ValueError, match="at least one group"):
-            StreamSpec(name="s", event=AuditEvent, max_len=10, groups=frozenset())
+            StreamSpec(name="s", event=MetricEvent, max_len=10, groups=frozenset())
 
 
 class TestDeployedTopology:
@@ -93,19 +91,6 @@ class TestDeployedTopology:
     change to production behaviour and should be deliberate.
     """
 
-    def test_feedback(self):
-        spec = topology.FEEDBACK
-        assert spec.name == "qbrix:feedback"
-        assert spec.event is FeedbackEvent
-        assert spec.groups == frozenset({"cortex", "trace"})
-        assert spec.max_len == 150_000
-        assert spec.start_id("cortex") == "0"
-        assert spec.start_id("trace") == "0"
-
-    def test_feedback_does_not_delete_on_ack(self):
-        """a cortex ack must not delete an entry trace has not read yet."""
-        assert topology.FEEDBACK.delete_on_ack is False
-
     def test_selection(self):
         spec = topology.SELECTION
         assert spec.name == "qbrix:selection"
@@ -114,15 +99,6 @@ class TestDeployedTopology:
         assert spec.max_len == 200_000
         assert spec.delete_on_ack is False
         assert spec.start_id("metering") == "$"
-        assert spec.start_id("trace") == "0"
-
-    def test_audit(self):
-        spec = topology.AUDIT
-        assert spec.name == "qbrix:audit"
-        assert spec.event is AuditEvent
-        assert spec.groups == frozenset({"trace"})
-        assert spec.max_len == 100_000
-        assert spec.delete_on_ack is True
         assert spec.start_id("trace") == "0"
 
     def test_event(self):
@@ -136,9 +112,7 @@ class TestDeployedTopology:
 
     def test_registry_is_complete(self):
         assert set(topology.ALL) == {
-            topology.FEEDBACK,
             topology.SELECTION,
-            topology.AUDIT,
             topology.EVENT,
             topology.MILESTONE,
         }
@@ -147,15 +121,12 @@ class TestDeployedTopology:
 class TestMemoryBudget:
     """redis runs noeviction, so a stream at its cap that doesn't fit refuses
     every write instead of trimming. bytes per entry are redis MEMORY USAGE at
-    the widest context (64 dims), measured on redis 7.4; audit carries headroom
-    for larger payloads, and a metric event is measured with a 256-character
+    the widest context (64 dims), measured on redis 7.4, and a metric event is measured with a 256-character
     unit and id."""
 
     MAXMEMORY = 1024**3
     WORST_BYTES_PER_ENTRY = {
-        topology.FEEDBACK: 1_930,
         topology.SELECTION: 1_930,
-        topology.AUDIT: 600,
         topology.EVENT: 1_030,
         topology.MILESTONE: 450,
     }

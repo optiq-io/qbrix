@@ -21,7 +21,6 @@ import pytest_asyncio
 
 import proxysvc.config
 from proxysvc.core.actor import Actor
-from proxysvc.mod.agent.token import SelectionToken
 from proxysvc.mod.loop.token import Decision
 from proxysvc.mod.loop.token import DecisionToken
 from proxysvc.next import next_routes
@@ -379,23 +378,6 @@ class TestRequestId:
         assert await _invalid_count(wired_app, decision.cycle_id) == 0
         assert await wired_app.fake_redis.keys("qbrix:tenant:tenant-elsewhere:*") == []
 
-    async def test_a_selection_token_is_no_decision(self, wired_app, api):
-        token = SelectionToken.encode(
-            secret=wired_app.svc._settings.token_secret_bytes,
-            tenant_id=TENANT,
-            experiment_id="exp-1",
-            arm_index=0,
-            context_id="ctx",
-            context_vector=[],
-            context_metadata={},
-        )
-
-        resp = await _outcome(wired_app, api, token, 1)
-
-        assert resp.status_code == 400
-        assert resp.json()["code"] == "INVALID_REQUEST_ID"
-        assert wired_app.metric_spy.events == []
-
     async def test_a_deleted_loops_decision_is_not_found(self, wired_app, api):
         loop, request_id = await _decision(wired_app, api)
         await wired_app.svc._loop_select_service._routes.drop(
@@ -410,13 +392,10 @@ class TestRequestId:
 
 
 class TestFeedbackUntouched:
-    async def test_an_outcome_reaches_neither_feedback_nor_selection(
-        self, wired_app, api
-    ):
+    async def test_an_outcome_reaches_no_selection(self, wired_app, api):
         _, request_id = await _decision(wired_app, api)
         wired_app.selection_spy.events.clear()
 
         await _outcome(wired_app, api, request_id, 1)
 
-        assert wired_app.feedback_spy.events == []
         assert wired_app.selection_spy.events == []

@@ -230,7 +230,6 @@ class TestRegisterLoginProfile:
         # a founding user alone in a fresh tenant: one seat, nothing else used
         assert profile["usage"]["api_keys"] == 0
         assert profile["usage"]["seats"] == 1
-        assert profile["usage"]["active_experiments"] == 0
 
     async def test_usage_api_keys_counts_the_whole_workspace(
         self, auth_client: AsyncClient, app_with_db
@@ -413,7 +412,7 @@ class TestAPIKeyLifecycle:
     ):
         """
         invariant: a freshly created api key (via X-API-Key header) is accepted
-        by the middleware and GET /api/v1/pools returns 200.
+        by the middleware and GET /api/v1/runtime/redis/health returns 200.
         """
         login_data = await _register_and_login(
             auth_client,
@@ -424,18 +423,18 @@ class TestAPIKeyLifecycle:
 
         key_response = await auth_client.post(
             "/api/auth/api-keys",
-            json={"name": "pools-key"},
+            json={"name": "runtime-key"},
             headers={"Authorization": f"Bearer {access_token}"},
         )
         assert key_response.status_code == 201
         raw_key = key_response.json()["key"]
 
-        pools_response = await auth_client.get(
-            "/api/v1/pools",
+        protected_response = await auth_client.get(
+            "/api/v1/runtime/redis/health",
             headers={"X-API-Key": raw_key},
         )
 
-        assert pools_response.status_code == 200
+        assert protected_response.status_code == 200
 
     async def test_deleted_api_key_returns_401_on_subsequent_use(
         self, auth_client: AsyncClient, app_with_db
@@ -466,7 +465,7 @@ class TestAPIKeyLifecycle:
 
         # confirm the key works before deletion
         pre_delete = await auth_client.get(
-            "/api/v1/pools",
+            "/api/v1/runtime/redis/health",
             headers={"X-API-Key": raw_key},
         )
         assert pre_delete.status_code == 200
@@ -480,7 +479,7 @@ class TestAPIKeyLifecycle:
 
         # use deactivated key → must be rejected
         post_delete = await auth_client.get(
-            "/api/v1/pools",
+            "/api/v1/runtime/redis/health",
             headers={"X-API-Key": raw_key},
         )
         assert post_delete.status_code == 401
@@ -529,7 +528,7 @@ class TestAPIKeyRotation:
     ):
         """
         invariant: after rotation, the original key is no longer valid.
-        GET /api/v1/pools with old key → 401.
+        GET /api/v1/runtime/redis/health with old key → 401.
         """
         login_data = await _register_and_login(
             auth_client,
@@ -550,7 +549,7 @@ class TestAPIKeyRotation:
 
         # confirm old key works before rotation
         pre_rotate = await auth_client.get(
-            "/api/v1/pools",
+            "/api/v1/runtime/redis/health",
             headers={"X-API-Key": old_key},
         )
         assert pre_rotate.status_code == 200
@@ -564,7 +563,7 @@ class TestAPIKeyRotation:
 
         # old key must now be rejected
         post_rotate_old = await auth_client.get(
-            "/api/v1/pools",
+            "/api/v1/runtime/redis/health",
             headers={"X-API-Key": old_key},
         )
         assert post_rotate_old.status_code == 401
@@ -574,7 +573,7 @@ class TestAPIKeyRotation:
     ):
         """
         invariant: the new key issued by rotation is accepted by the middleware.
-        GET /api/v1/pools with new key → 200.
+        GET /api/v1/runtime/redis/health with new key → 200.
         """
         login_data = await _register_and_login(
             auth_client,
@@ -600,7 +599,7 @@ class TestAPIKeyRotation:
         new_key = rotate_response.json()["key"]
 
         post_rotate_new = await auth_client.get(
-            "/api/v1/pools",
+            "/api/v1/runtime/redis/health",
             headers={"X-API-Key": new_key},
         )
 

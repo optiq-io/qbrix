@@ -35,7 +35,6 @@ from proxysvc.mod.auth.operator import init_operators
 from proxysvc.mod.auth.operator import AuthService
 from proxysvc.config import ProxySettings
 from proxysvc.core.events import EventEmitter
-from proxysvc.mod.gate import GateService
 from proxysvc.service import ProxyService
 from proxysvc import edition
 
@@ -60,14 +59,12 @@ class SpyPublisher:
         self.events.append(event)
 
 
-def _emitter_with_spies(feedback, selection, audit, metric, milestone) -> EventEmitter:
+def _emitter_with_spies(selection, metric, milestone) -> EventEmitter:
     """build an EventEmitter whose streams are spy publishers."""
     from qbrixstore.config import RedisSettings
 
     em = EventEmitter(RedisSettings())
-    em._feedback = feedback
     em._selection = selection
-    em._audit = audit
     em._metric = metric
     em._milestone = milestone
     return em
@@ -317,25 +314,17 @@ async def wired_app(
     yields a _WiredApp namespace with:
         app           — the fastapi application
         svc           — ProxyService instance
-        audit_spy     — SpyPublisher for audit events
         selection_spy — SpyPublisher for selection events
-        feedback_spy  — SpyPublisher for feedback events
         metric_spy    — SpyPublisher for metric events
         milestone_spy — SpyPublisher for milestone events
         motor_mock    — AsyncMock for MotorClient
-        gate_mock     — AsyncMock for GateService
         fake_redis    — FakeRedis instance (already connected to RedisClient)
     """
     from proxysvc.transport.http.app import app
-    from proxysvc.transport.http.router.agent import set_proxy_service as set_agent
     from proxysvc.transport.http.router.change import set_proxy_service as set_change
     from proxysvc.transport.http.router.connection import (
         set_proxy_service as set_connection,
     )
-    from proxysvc.transport.http.router.experiment import (
-        set_proxy_service as set_experiment,
-    )
-    from proxysvc.transport.http.router.gate import set_proxy_service as set_gate
     from proxysvc.transport.http.router.loop import set_proxy_service as set_loop
     from proxysvc.transport.http.router.metric import set_proxy_service as set_metric
     from proxysvc.transport.http.router.milestone import (
@@ -348,7 +337,6 @@ async def wired_app(
     )
     from proxysvc.transport.http.router.pin import set_proxy_service as set_pin
     from proxysvc.transport.http.router.track import set_proxy_service as set_track
-    from proxysvc.transport.http.router.pool import set_proxy_service as set_pool
     from proxysvc.transport.http.router.runtime import set_proxy_service as set_runtime
     from proxysvc.transport.http.router.select import set_proxy_service as set_select
     from proxysvc.transport.http.router.inbox import set_proxy_service as set_inbox
@@ -366,7 +354,7 @@ async def wired_app(
 
     # wire fakeredis — RedisClient wraps the underlying redis client;
     # we inject the FakeRedis instance directly into _client so all
-    # redis operations (get_experiment, set_experiment, etc.) work.
+    # redis operations work.
     redis_client = RedisClient()
     redis_client._client = fake_redis_client
     svc._redis = redis_client
@@ -391,22 +379,11 @@ async def wired_app(
     # event egress — one EventEmitter whose streams are spies that capture
     # every emitted event.  fire-and-forget dispatch is real; tests call
     # `await wired_app.events.drain()` before asserting on the spies.
-    feedback_spy = SpyPublisher()
     selection_spy = SpyPublisher()
-    audit_spy = SpyPublisher()
     metric_spy = SpyPublisher()
     milestone_spy = SpyPublisher()
-    events = _emitter_with_spies(
-        feedback_spy, selection_spy, audit_spy, metric_spy, milestone_spy
-    )
+    events = _emitter_with_spies(selection_spy, metric_spy, milestone_spy)
     svc._events = events
-
-    # gate service — backed by fakeredis so set_config/get_config/delete_config
-    # all work correctly through the two-level cache.  tests that need gate
-    # control can interact directly with gate_svc or replace _gate_service.
-    # shares the same emitter so gate-config crud events land in the audit spy.
-    gate_svc = GateService(redis_client, test_settings, events=events)
-    svc._gate_service = gate_svc
 
     ledger = FakeLedger()
     svc._clickhouse = ledger
@@ -415,10 +392,6 @@ async def wired_app(
     svc._build_services()
 
     # wire routers
-    set_pool(svc)
-    set_experiment(svc)
-    set_gate(svc)
-    set_agent(svc)
     set_runtime(svc)
     set_metric(svc)
     set_loop(svc)
@@ -442,13 +415,10 @@ async def wired_app(
         app=app,
         svc=svc,
         events=events,
-        audit_spy=audit_spy,
         selection_spy=selection_spy,
-        feedback_spy=feedback_spy,
         metric_spy=metric_spy,
         milestone_spy=milestone_spy,
         motor_mock=svc._motor_client,  # noqa
-        gate_svc=gate_svc,
         fake_redis=fake_redis_client,
         ledger=ledger,
     )
@@ -456,10 +426,6 @@ async def wired_app(
     yield wired
 
     # teardown: reset router module globals so they don't bleed into other tests
-    set_pool(None)  # type: ignore[arg-type]
-    set_experiment(None)  # type: ignore[arg-type]
-    set_gate(None)  # type: ignore[arg-type]
-    set_agent(None)  # type: ignore[arg-type]
     set_runtime(None)  # type: ignore[arg-type]
     set_metric(None)  # type: ignore[arg-type]
     set_loop(None)  # type: ignore[arg-type]

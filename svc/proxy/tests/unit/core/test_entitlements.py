@@ -32,7 +32,7 @@ class TestUnlimited:
             assert entitlements.locked_features(tier) == frozenset()
 
     def test_nothing_to_upgrade_to(self):
-        assert UnlimitedEntitlements(frozenset()).upgrade_tiers("insights") == []
+        assert UnlimitedEntitlements(frozenset()).upgrade_tiers("sso") == []
 
     def test_rejects_a_feature_outside_the_catalogue(self):
         with pytest.raises(ValueError, match="no_such_feature"):
@@ -50,7 +50,7 @@ class TestEdition:
         entitlements = edition.entitlements(ProxySettings(ee_enabled=False), None)
 
         assert entitlements.edition == "oss"
-        assert entitlements.features("free") == {"rbac", "insights", "event_log"}
+        assert entitlements.features("free") == {"rbac"}
 
     def test_cloud_without_the_plugin_fails_loudly(self, monkeypatch):
         monkeypatch.setitem(sys.modules, "proxysvc.ee", None)

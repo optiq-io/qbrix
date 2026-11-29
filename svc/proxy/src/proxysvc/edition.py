@@ -10,7 +10,7 @@ from proxysvc.core.entitlements import Entitlements
 from proxysvc.core.entitlements import UnlimitedEntitlements
 from proxysvc.core.invalidation import TenantInvalidation
 
-OFFERED_FEATURES = frozenset({"rbac", "insights", "event_log"})
+OFFERED_FEATURES = frozenset({"rbac"})
 
 
 def entitlements(settings: ProxySettings, redis: RedisClient) -> Entitlements:

@@ -3,8 +3,6 @@ from __future__ import annotations
 import asyncio
 from typing import Sequence
 
-from qbrixstore.event import AuditEvent
-from qbrixstore.event import FeedbackEvent
 from qbrixstore.event import MetricEvent
 from qbrixstore.event import MilestoneEvent
 from qbrixstore.event import SelectionEvent
@@ -19,8 +17,6 @@ class FakeClickHouse:
 
     def __init__(self) -> None:
         self.selection: list[SelectionEvent] = []
-        self.feedback: list[FeedbackEvent] = []
-        self.audit: list[AuditEvent] = []
         self.metric: list[MetricEvent] = []
         self.milestone: list[MilestoneEvent] = []
         self.ledger_ms: dict[str, list[int]] = {"selection": [], "metric": []}
@@ -45,12 +41,6 @@ class FakeClickHouse:
     ) -> None:
         self._record("selection", events)
         self.ledger_ms["selection"].extend(ledger_ms)
-
-    def insert_feedback_events(self, events: Sequence[FeedbackEvent]) -> None:
-        self._record("feedback", events)
-
-    def insert_audit_events(self, events: Sequence[AuditEvent]) -> None:
-        self._record("audit", events)
 
     def insert_metric_events(
         self, events: Sequence[MetricEvent], ledger_ms: Sequence[int]
@@ -83,32 +73,6 @@ def make_selection(tenant_id: str = "t1", experiment_id: str = "exp") -> Selecti
         context_metadata={},
         timestamp_ms=1_000,
         policy="beta_ts",
-    )
-
-
-def make_feedback(tenant_id: str = "t1", experiment_id: str = "exp") -> FeedbackEvent:
-    return FeedbackEvent(
-        tenant_id=tenant_id,
-        experiment_id=experiment_id,
-        request_id="req",
-        arm_index=0,
-        reward=1.0,
-        context_id="ctx",
-        context_vector=[],
-        context_metadata={},
-        timestamp_ms=1_000,
-    )
-
-
-def make_audit(tenant_id: str = "t1") -> AuditEvent:
-    return AuditEvent(
-        name="experiment.created",
-        tenant_id=tenant_id,
-        actor_id="",
-        resource_type="experiment",
-        resource_id="exp",
-        payload={},
-        timestamp_ms=1_000,
     )
 
 

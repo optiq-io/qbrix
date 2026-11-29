@@ -17,12 +17,11 @@ class TestProfile:
 
         assert profile["edition"] == "cloud"
         assert profile["features"] == []
-        assert profile["locked_features"] == ["event_log", "insights", "rbac", "sso"]
+        assert profile["locked_features"] == ["rbac", "sso"]
         assert profile["limits"] == {
             "included_selections_per_month": 100_000,
             "max_api_keys": 2,
             "max_seats": 3,
-            "max_active_experiments": 3,
         }
         assert profile["usage"]["selections_this_period"] == 0
         assert profile["usage"]["period_start"] < profile["usage"]["period_end"]
@@ -41,7 +40,7 @@ class TestGates:
 
 
 class TestSelectionIsMetered:
-    async def test_writes_the_usage_counter(self, client, wired_app, tenant_a):
-        await _oss._select_once(client, wired_app, tenant_a.id)
+    async def test_writes_the_usage_counter(self, wired_app, tenant_a):
+        await _oss._select_once(wired_app, tenant_a.id)
 
         assert len(await _oss._usage_keys(wired_app)) == 1

@@ -16,7 +16,7 @@ low-latency while parameter updates are eventually consistent.
                               ┌─────────────────────────────────────┐
                               │               proxy                 │
                               │  - REST + gRPC API, auth, RBAC      │
-                              │  - experiments, pools, gates        │
+                              │  - loops, metrics, changes, MCP     │
                               │  - cloud edition plugin (ee)        │
                               └──────────┬──────────────────────────┘
                                          │ gRPC
@@ -34,16 +34,20 @@ low-latency while parameter updates are eventually consistent.
                               └─────────────────────┘
                                          ▲ write (batch)
                               ┌─────────────────────┐
-                              │  cortex (training)  │
+                              │  cortex (sealer)    │
                               └──────────┬──────────┘
-                                         │ consume
+                                         │ read the ledger
+                              ┌─────────────────────┐
+                              │ ClickHouse (ledger) │
+                              └─────────────────────┘
+                                         ▲ trace writes
                               ┌─────────────────────┐
                               │   Redis Streams     │
-                              │ feedback, selection,│
-                              │ audit               │
+                              │ selection, event,   │
+                              │ milestone           │
                               └─────────────────────┘
                                          ▲ publish
-                                       proxy ──► Postgres (experiments, pools,
+                                       proxy ──► Postgres (loops, metrics,
                                                  tenants, users, billing)
 ```
 
@@ -51,17 +55,16 @@ low-latency while parameter updates are eventually consistent.
 
 **proxy** (`svc/proxy`): gRPC 50050, HTTP 8080
 - Entry point for every client request: gRPC internally, REST (FastAPI) externally.
-- Owns experiments, pools and feature gates in Postgres; routes selection to motor.
-- Publishes feedback, selection and audit events to Redis Streams.
+- Owns loops, metrics and their changes in Postgres; routes selection to motor.
+- Publishes selection, metric (`qbrix:event`) and milestone events to Redis Streams.
 - Auth: JWT tokens and API keys (prefix `optiq_`). Roles: admin, member, viewer.
 - Multi-tenant: the tenant is resolved from the authenticated principal, never from
   a header.
-- Every pool, experiment and gate write records a `Change` (`mod/change/`) on its
-  own session, before commit, so the object and its record commit together. Write
+- Every loop and metric write records a `Change` (`mod/change/`) on its own
+  session, before commit, so the object and its record commit together. Write
   methods take a required `actor: Actor` (`core/actor.py`), built once per request:
   `get_actor` on HTTP, `_get_actor()` from `GRPCAuthContext` on gRPC. A change holds
-  before and after, and for experiments a learning snapshot keyed by experiment id
-  (a meta experiment's learners included). Every request has an id
+  before and after. Every request has an id
   (`X-Request-ID` / `x-request-id`, kept when safe, otherwise minted), in the logs
   and on the change.
 - `ProxyRuntime` (`proxysvc/runtime.py`) is the composition root: it owns Redis,
@@ -84,12 +87,8 @@ low-latency while parameter updates are eventually consistent.
   on cache refresh, not per request.
 
 **cortex** (`svc/cortex`): gRPC 50052
-- Consumes feedback from Redis Streams, trains in batches, writes parameters back
-  to Redis. Off the hot path.
-- **One instance by design**: training is event-sourced, and two trainers would
-  race on the same parameters.
-- Also runs the **sealer** (`sealer.py`, rules in `seal.py`), how qbrix next
-  learns. Every `CORTEX_SEAL_INTERVAL_SEC` it seals loop decisions from the
+- Runs the **sealer** (`sealer.py`, rules in `seal.py`), how loops learn, and
+  writes parameters back to Redis. Off the hot path. Every `CORTEX_SEAL_INTERVAL_SEC` it seals loop decisions from the
   ClickHouse ledger up to "complete up to" (the `trace` group's oldest unfinished
   entry on `qbrix:selection` and `qbrix:event`), records them in
   `sealed_decisions`, then trains each cycle through `apply_learning`; the
@@ -99,12 +98,12 @@ low-latency while parameter updates are eventually consistent.
   is in the Redis key `qbrix:ledger:progress`. Every 5 minutes of ledger time it
   also checks each cycle's milestones (`milestone.py`): its first window sealing,
   and a new leader after an hour's hold. A failed check never holds back learning.
+- **One instance by design**: two sealers would race on the same parameters.
 
 **trace** (`svc/trace`): gRPC 50053
-- Consumes every stream and writes it to ClickHouse: the three event streams
-  for the insight and event endpoints, and `qbrix:event` (metric events, the
-  outcomes of next) to `metric_events`, the ledger the sealer reads, and
-  `qbrix:milestone` to `milestones`, which has no TTL.
+- Consumes every stream and writes it to ClickHouse: `qbrix:selection` (decisions)
+  to `selection_events` and `qbrix:event` (outcomes) to `metric_events`, the
+  ledger the sealer reads, and `qbrix:milestone` to `milestones`, which has no TTL.
 - Scales horizontally: writes are append-only, and the `trace` consumer group
   delivers each entry to one replica. `TRACE_CONSUMER_NAME` must differ per replica.
 - Batches live in memory until flushed, and once every other group has acked an
@@ -121,9 +120,9 @@ low-latency while parameter updates are eventually consistent.
 
 ### Editions
 
-Two independent switches. Analytics is not one of them: trace, ClickHouse and the
-insight and event routes are part of every install, and the proxy refuses to boot
-without `PROXY_CLICKHOUSE_HOST`.
+Two independent switches. The ledger is not one of them: trace and ClickHouse are
+part of every install, and the proxy refuses to boot without
+`PROXY_CLICKHOUSE_HOST`.
 
 - **`PROXY_EE_ENABLED`** loads the cloud plugin `proxysvc/ee/`: billing, plan tiers
   (`ee/plans.py`), the selection quota (`ee/metering/`), `PlanEntitlements`. Core
@@ -148,24 +147,24 @@ is listed in `bin/ee-paths.txt`, and CI deletes them all and runs the suite.
 
 | Prefix | Description |
 |--------|-------------|
-| `/api/v1/pools` | pool CRUD |
-| `/api/v1/experiments` | experiment CRUD |
-| `/api/v1/gates` | feature gates |
-| `/api/v1/agent` | `/select` and `/feedback` |
-| `/api/v1/policies` | policy catalog with parameters |
-| `/api/v1/runtime` | service health, stream diagnostics |
 | `/api/auth` | login, register, profile, API keys, workspace, invites, roles, `/config` (unauthenticated) |
-| `/api/v1/insight` | experiment analytics from ClickHouse |
-| `/api/v1/event` | event log from ClickHouse |
+| `/api/v1/runtime` | service health, `/status` |
+| `/api/v1/metrics`, `/api/v1/engines` | metrics, and the engines a loop can run |
+| `/api/v1/loops` | loop CRUD, lifecycle, cycles, edits, history, results |
+| `/api/v1/select`, `/api/v1/outcome`, `/api/v1/track` | the request path |
+| `/api/v1/changes`, `/api/v1/summary`, `/api/v1/alerts`, `/api/v1/milestones`, `/api/v1/inbox`, `/api/v1/pins` | what happened and what needs an answer |
+| `/api/v1/keys`, `/api/v1/connections`, `/api/v1/webhook`, `/api/v1/github`, `/oauth`, `/mcp` | keys, agent connections and integrations |
 | `/api/v1/ee/billing` | Stripe billing (cloud edition) |
 
 ### Request flow
 
-1. **Create pool**: proxy → Postgres
-2. **Create experiment**: proxy → Postgres → Redis
-3. **Select**: client → proxy (auth, gates) → motor → Redis (cached params)
-4. **Feedback**: client → proxy → Redis Streams → cortex (batch train) → Redis
-5. **Analytics**: trace consumes the streams → ClickHouse → insight/event routes
+1. **Create and launch a loop**: proxy → Postgres, and the cycle's record → Redis
+2. **Select**: client → proxy (auth) → motor → Redis (cached params); the decision
+   → `qbrix:selection`
+3. **Outcome / track**: client → proxy → `qbrix:event`
+4. **Learn**: trace writes both streams to the ClickHouse ledger → cortex's sealer
+   seals decisions and trains each cycle → Redis
+5. **Results**: proxy reads the ledger → loop results, summary, milestones
 
 ## Frontend
 
@@ -237,20 +236,20 @@ Policies register in `qbrixcore/policy/__init__.py` (`POLICIES`).
 Postgres, Redis and ClickHouse.
 
 **Postgres** (SQLAlchemy 2.0, asyncpg): `Tenant`, `User`, `APIKey`, `Invite`,
-`Pool`, `Arm`, `Experiment`, `FeatureGate`, `Change`, and the billing tables
+`Metric`, `Loop`, `Cycle`, `Change`, connections, webhooks, and the billing tables
 (`StripeCustomer`, `Subscription`, `Invoice`), which stay in the one migration
 chain and are unused outside the cloud edition. The schema is owned by Alembic
 (`qbrixstore/migrations/`); services never create tables.
 
-**Redis:** `RedisClient` for params and experiment caching;
+**Redis:** `RedisClient` for params and each cycle's record;
 `RedisStreamPublisher` / `RedisStreamConsumer` for the event streams. The consumer
 is transport only, returning raw `(id, dict)` entries. `RedisSettings` carries the
 connection only; which stream a publisher or consumer uses is passed explicitly.
 
 **Stream topology** (`qbrixstore/stream/topology.py`):
 - `StreamSpec` declares one stream: name, event type, consumer groups, `max_len`,
-  per-group start ids. The registry (`FEEDBACK`, `SELECTION`, `AUDIT`, `EVENT`,
-  `MILESTONE`) is the complete set.
+  per-group start ids. The registry (`SELECTION`, `EVENT`, `MILESTONE`) is the
+  complete set.
 - `delete_on_ack` is derived, never passed. `XDEL` on ack removes the entry for
   every group, so it is only safe with exactly one group; adding a group turns it
   off for all consumers.
@@ -267,11 +266,11 @@ connection only; which stream a publisher or consumer uses is passed explicitly.
   fail. Only `*_CONSUMER_NAME` (replica identity) is.
 
 **Consumer loop** (`qbrixstore/stream/worker.py`): `StreamWorker` is the one loop
-(create the group → reclaim the PEL → read → batch → handler → ack) that cortex,
-trace and meter all run on. Import it from `qbrixstore.stream.worker`; it is not
+(create the group → reclaim the PEL → read → batch → handler → ack) that trace
+and meter run on. Import it from `qbrixstore.stream.worker`; it is not
 re-exported from `qbrixstore.stream`, to avoid an import cycle.
 - The handler's return value decides the ack: return the ids to ack now, or `[]` to
-  defer it (cortex until training completes, meter until Stripe accepts).
+  defer it (meter until Stripe accepts).
 - `flush_interval_sec <= 0` hands over every non-empty read. `> 0` buffers to
   `batch_size` or the interval and then calls the handler even with an empty batch,
   so time-driven work can live there. Write-only handlers must guard on empty.
@@ -288,8 +287,8 @@ re-exported from `qbrixstore.stream`, to avoid an import cycle.
   `NOGROUP` read recreates the group at the registry's start id. A retried
   recovery never hands the same entry over twice.
 
-**Events** (`qbrixstore/event/`): `FeedbackEvent`, `SelectionEvent`, `AuditEvent`,
-`MetricEvent`, `MilestoneEvent`.
+**Events** (`qbrixstore/event/`): `SelectionEvent`, `MetricEvent`,
+`MilestoneEvent`.
 The `Event` base derives encode and decode from the dataclass fields. Decoding is
 tolerant (unknown keys ignored, absent optional fields defaulted) because publishers
 and consumers deploy separately; an absent required field raises `EventDecodeError`.
@@ -352,7 +351,7 @@ Every service bounds its drain with `{SERVICE}_SHUTDOWN_GRACE_SEC` (default `20`
 Plans exist only in the cloud edition, defined in
 `svc/proxy/src/proxysvc/ee/plans.py` (`PLAN_LIMITS`, `FEATURE_MIN_TIER`). Request
 rate is not tiered: a flat per-principal abuse guard (`ABUSE_RATE_LIMIT_PER_MINUTE`)
-covers select and feedback on both transports. Invite emails are capped per
+covers select, outcome and track on both transports. Invite emails are capped per
 workspace per UTC day (`INVITES_PER_TENANT_PER_DAY`), counted on send, so
 revoking and re-inviting cannot exceed it.
 

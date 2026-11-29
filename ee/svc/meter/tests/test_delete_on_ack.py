@@ -4,7 +4,7 @@ import fakeredis.aioredis
 import pytest
 
 from qbrixstore.config import RedisSettings
-from qbrixstore.event import AuditEvent
+from qbrixstore.event import MilestoneEvent
 from qbrixstore.event import SelectionEvent
 from qbrixstore.redis.streams import RedisStreamConsumer
 from qbrixstore.stream import topology
@@ -30,15 +30,15 @@ def make_event(tenant_id: str) -> SelectionEvent:
     )
 
 
-def make_audit() -> AuditEvent:
-    return AuditEvent(
-        name="experiment.created",
+def make_milestone() -> MilestoneEvent:
+    return MilestoneEvent(
+        event_id="m-1",
+        kind="first_call",
         tenant_id="t1",
-        actor_id="",
-        resource_type="experiment",
-        resource_id="exp",
+        loop_id="loop",
+        cycle_id="cycle",
         payload={},
-        timestamp_ms=1_000,
+        at_ms=1_000,
     )
 
 
@@ -67,11 +67,11 @@ async def test_fanned_out_stream_keeps_entry_for_other_group():
 
 
 async def test_single_group_stream_removes_entry_on_ack():
-    stream = topology.AUDIT.name
+    stream = topology.MILESTONE.name
     fake = fakeredis.aioredis.FakeRedis(decode_responses=True)
-    await fake.xadd(stream, make_audit().to_dict())
+    await fake.xadd(stream, make_milestone().to_dict())
 
-    consumer = await _consumer(fake, topology.AUDIT, "trace")
+    consumer = await _consumer(fake, topology.MILESTONE, "trace")
     msgs = await consumer.consume(batch_size=10, block_ms=10)
     await consumer.ack([mid for mid, _ in msgs])
 

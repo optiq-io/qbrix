@@ -1,7 +1,7 @@
 """serve() has to reach its teardown when the process is signalled.
 
 trace is the service with unrecoverable loss on a hard kill: its batches are
-buffered in memory, and on qbrix:feedback cortex's ack may already have deleted
+buffered in memory, and on a single-group stream the ack has already deleted
 the entries from the stream, so the drain on stop() is their last chance. that
 drain is only reachable if wait_for_termination() yields to a signal.
 """

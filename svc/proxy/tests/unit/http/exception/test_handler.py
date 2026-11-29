@@ -38,7 +38,7 @@ async def test_a_client_error_is_not_logged_as_an_error(handler, caplog):
 async def test_a_server_error_is_logged_as_an_error(handler, caplog):
     caplog.set_level(logging.INFO, logger="proxysvc.transport.http.app")
 
-    response = await handler(_request("/api/v1/pools"), BaseAPIException())
+    response = await handler(_request("/api/v1/loops"), BaseAPIException())
 
     assert response.status_code == 500
     records = [r for r in caplog.records if r.name == "proxysvc.transport.http.app"]

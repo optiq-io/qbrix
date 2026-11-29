@@ -35,15 +35,13 @@ def test_free_tier_caps():
     assert free["included_selections_per_month"] == 100_000
     assert free["max_api_keys"] == 2
     assert free["max_seats"] == 3
-    assert free["max_active_experiments"] == 3
 
 
-def test_paid_tiers_unlimited_seats_keys_experiments():
+def test_paid_tiers_unlimited_seats_and_keys():
     for tier in PAID:
         limits = PLAN_LIMITS[tier]
         assert limits["max_api_keys"] == -1, tier
         assert limits["max_seats"] == -1, tier
-        assert limits["max_active_experiments"] == -1, tier
 
 
 # ── limits_for ────────────────────────────────────────────────────────────────
