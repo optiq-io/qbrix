@@ -620,7 +620,7 @@ export interface Pin {
   state: string | null;
 }
 
-export type LoopState = "draft" | "live" | "paused";
+export type LoopState = "draft" | "live" | "committed" | "paused" | "retired";
 
 export interface LoopCycle {
   id: string;
@@ -632,6 +632,38 @@ export interface LoopCycle {
   context: ContextSchema | null;
   started_at: string | null;
   ended_at: string | null;
+}
+
+export interface LoopOption {
+  id: string;
+  key: string;
+  name: string;
+  config: Record<string, unknown>;
+}
+
+/** GET /v1/loops/{loop}/cycles: each cycle keeps the options it ran with */
+export interface LoopCycleDetail extends LoopCycle {
+  options: LoopOption[];
+}
+
+/** POST /v1/loops/{loop}/cycles */
+export interface CycleStartBody {
+  options?: { name: string; key: string; config: Record<string, unknown> }[];
+  /** an engine spec: "spinoza:1" follows the major, "spinoza:1.0" stays on that minor */
+  engine?: string;
+  fallback?: string;
+  reason?: string;
+}
+
+/** GET /v1/engines */
+export interface Engine {
+  name: string;
+  title: string;
+  default: boolean;
+  latest: string;
+  versions: string[];
+  suits: string;
+  needs_context: boolean;
 }
 
 /** GET /v1/loops/{loop}/context */
@@ -667,6 +699,8 @@ export interface Loop {
   engine: string;
   state: LoopState;
   paused_from: string | null;
+  /** the option a committed loop serves */
+  committed: string | null;
   live_since: string | null;
   owner: { id: string; name: string };
   /** an option's key: what everyone the loop isn't deciding for gets */
@@ -675,7 +709,7 @@ export interface Loop {
   delivery: LoopDelivery;
   /** the context properties the engine learns from */
   context: ContextSchema | null;
-  options: { id: string; key: string; name: string; config: Record<string, unknown> }[];
+  options: LoopOption[];
   cycle: LoopCycle | null;
 }
 
@@ -892,8 +926,8 @@ export interface DecisionErrorEvidence {
   reasons: Record<string, number>;
 }
 
-/** POST /v1/loops/{loop}/resume */
-export interface LoopResumed {
+/** resuming, starting a cycle and resetting one: what the loop is now, and when calls see it */
+export interface LoopServing {
   loop: Loop;
   serving_within_seconds: number;
 }

@@ -21,7 +21,7 @@ export type StatusRow = {
   ownsAlert?: boolean;
 };
 
-export type LoopStatus = "draft" | "warming_up" | "live" | "paused" | "retired";
+export type LoopStatus = "draft" | "warming_up" | "live" | "committed" | "paused" | "retired";
 
 export type StatusSubject =
   | { kind: "loop"; status: LoopStatus; alert?: boolean; asks?: boolean }
@@ -77,6 +77,13 @@ const LOOP: Record<LoopStatus, StatusRow> = {
       "Should any option in {name} be retired?",
     ],
     pulse: "live",
+  },
+  committed: {
+    phrase: "is committed.",
+    eyebrow: [[{ text: "serving one option" }], LEARNED],
+    facts: [{ key: "serving", label: "Serving", caption: "the committed option" }],
+    prompts: ["Why was {name} committed?", "What did {name} learn before it was committed?"],
+    pulse: "idle",
   },
   paused: {
     phrase: "is paused.",

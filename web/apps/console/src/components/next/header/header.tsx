@@ -229,8 +229,8 @@ function ItemBody({ event, now }: { event: HeaderEvent; now: number }) {
         </p>
         {event.diff && event.diff.length > 0 && (
           <div className="flex flex-wrap gap-1.5">
-            {event.diff.map((entry) => (
-              <DiffChip key={entry.field} {...entry} />
+            {event.diff.map((entry, at) => (
+              <DiffChip key={`${entry.field}-${at}`} {...entry} />
             ))}
           </div>
         )}

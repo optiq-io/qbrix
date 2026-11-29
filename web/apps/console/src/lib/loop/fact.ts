@@ -62,7 +62,7 @@ export function ago(at: string | null, now: number): string | undefined {
   return at ? `${span((now - Date.parse(at)) / 1000)} ago` : undefined;
 }
 
-function percent(share: number): string {
+export function percent(share: number): string {
   return `${Math.round(share * 100)}%`;
 }
 
@@ -230,6 +230,9 @@ export function loopFacts(
       answered: cycle?.calls.paused.toLocaleString("en"),
     };
   }
+  if (status === "committed") {
+    return { serving: loop.options.find((option) => option.key === loop.committed)?.name ?? loop.committed ?? undefined };
+  }
   if (status === "draft") {
     const { done, required } = readiness(loop, cycle);
     return {
@@ -295,5 +298,6 @@ export function chartCaption(results: LoopResults, range: ResultsRange, firstRun
 export function nowLine(status: LoopStatus, cycle: LoopCycle, now: number): string {
   const age = cycleAgeSec(cycle, now);
   if (status === "warming_up") return `Cycle ${cycle.number}, ${span(age)} in · learning`;
-  return `Day ${Math.floor(age / DAY) + 1} of cycle ${cycle.number} · learning`;
+  const doing = status === "paused" || status === "committed" ? status : "learning";
+  return `Day ${Math.floor(age / DAY) + 1} of cycle ${cycle.number} · ${doing}`;
 }

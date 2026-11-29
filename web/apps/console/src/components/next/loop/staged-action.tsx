@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Consequence } from "@qbrix/ui/next/staged";
 
-export type StagedAction = "launch" | "delete" | "resume";
+export type StagedAction = "launch" | "delete" | "resume" | "start" | "reset";
 
 /** actions that show their consequence first, one open at a time. `state` is what they
     depend on: when it moves, say another person got there first, an open block closes */

@@ -31,6 +31,7 @@ function loop(key: string, overrides: Partial<LoopListItem> = {}): LoopListItem 
     engine: "spinoza",
     state: "live",
     paused_from: null,
+    committed: null,
     live_since: null,
     owner: { id: "u", name: "Ada" },
     fallback: "a",

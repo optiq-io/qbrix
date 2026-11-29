@@ -120,8 +120,8 @@ function Diff({ diff }: { diff?: ChangeDiff[] }) {
   if (!diff?.length) return null;
   return (
     <div className="flex flex-wrap gap-1.5">
-      {diff.map((entry) => (
-        <DiffChip key={entry.field} {...entry} />
+      {diff.map((entry, at) => (
+        <DiffChip key={`${entry.field}-${at}`} {...entry} />
       ))}
     </div>
   );

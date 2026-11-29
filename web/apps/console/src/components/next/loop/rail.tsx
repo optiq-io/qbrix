@@ -2,23 +2,12 @@ import { AskYourAgent } from "@qbrix/ui/next/empty";
 import { MetricRef } from "@qbrix/ui/next/entity";
 import { Health } from "@qbrix/ui/next/health";
 import { Property, RailSection } from "@qbrix/ui/next/object-page";
-import type { State } from "@qbrix/ui/next/state";
 import { Wire } from "@qbrix/ui/next/wire";
 import type { Loop, LoopResults } from "@/lib/api/types";
+import { engineLabel } from "@/lib/loop/cycle";
 import { DRAFT_SIGNALS, fallbackName, healthSignals, windowLabel } from "@/lib/loop/fact";
 import { pausedErrors, type Pause } from "@/lib/loop/pause";
-
-const STATE: Record<Loop["state"], { label: string; state?: State }> = {
-  draft: { label: "Draft" },
-  live: { label: "Live", state: "ok" },
-  paused: { label: "Paused", state: "part" },
-};
-
-function engine(loop: Loop): string {
-  const [id] = loop.engine.split(":");
-  const name = id.charAt(0).toUpperCase() + id.slice(1);
-  return loop.cycle ? `${name} ${loop.cycle.engine_version}` : name;
-}
+import { LOOP_STATE } from "@/lib/loop/status";
 
 export function LoopRail({
   loop,
@@ -41,9 +30,9 @@ export function LoopRail({
   return (
     <>
       <RailSection title="Loop">
-        <Property label="State" value={STATE[loop.state].label} state={STATE[loop.state].state} />
+        <Property label="State" value={LOOP_STATE[loop.state].label} state={LOOP_STATE[loop.state].state} />
         <Property label="Cycle" value={loop.cycle ? `${loop.cycle.number} of ${loop.cycle.number}` : "none yet"} />
-        <Property label="Engine" value={engine(loop)} />
+        <Property label="Engine" value={engineLabel(loop.cycle?.engine ?? loop.engine, loop.cycle?.engine_version)} />
         <Property label="Metric" value={<MetricRef name={loop.metric.name} />} />
         <Property label="Window" value={windowLabel(loop.metric.window_seconds)} />
       </RailSection>
