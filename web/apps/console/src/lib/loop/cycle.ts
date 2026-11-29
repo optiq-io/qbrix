@@ -106,6 +106,23 @@ function cycleNumberAfter(entry: ChangeEntry): number | null {
   return after ? Number(after) : null;
 }
 
+/** the cycle a change belongs to: the one it started, which its diff names, or the one running when it was made */
+export function cycleOf<C extends Pick<LoopCycleDetail, "number" | "started_at" | "ended_at">>(
+  cycles: C[],
+  entry: ChangeEntry,
+): C | undefined {
+  const number = cycleNumberAfter(entry);
+  if (number !== null) return cycles.find((candidate) => candidate.number === number);
+  if (!entry.at) return undefined;
+  const at = Date.parse(entry.at);
+  return cycles.find(
+    (candidate) =>
+      candidate.started_at &&
+      Date.parse(candidate.started_at) <= at &&
+      (!candidate.ended_at || at < Date.parse(candidate.ended_at)),
+  );
+}
+
 /** each cycle's changes, newest first. a change that starts a cycle names it in its diff; the
     rest fall in the cycle running when they were made. `complete` is false when older changes
     weren't fetched: a cycle that began before the oldest one gets no story rather than part of one */
@@ -120,18 +137,7 @@ export function cycleStories(
   );
   const stories = new Map<string, ChangeEntry[]>(told.map((cycle) => [cycle.id, []]));
   for (const entry of changes) {
-    if (!entry.at) continue;
-    const at = Date.parse(entry.at);
-    const number = cycleNumberAfter(entry);
-    const cycle =
-      number !== null
-        ? told.find((candidate) => candidate.number === number)
-        : told.find(
-            (candidate) =>
-              candidate.started_at &&
-              Date.parse(candidate.started_at) <= at &&
-              (!candidate.ended_at || at < Date.parse(candidate.ended_at)),
-          );
+    const cycle = cycleOf(told, entry);
     if (cycle) stories.get(cycle.id)?.push(entry);
   }
   return stories;

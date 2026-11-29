@@ -17,7 +17,7 @@ from proxysvc.transport.http.auth.dependencies import get_current_tenant_id
 from proxysvc.transport.http.auth.dependencies import require_scopes
 from proxysvc.transport.http.exception import LoopNotFoundException
 from proxysvc.transport.http.exception import MetricNotFoundException
-from proxysvc.transport.http.router.change import Difference
+from proxysvc.transport.http.router.loop import Difference
 from proxysvc.transport.http.router.loop import PAGE_LIMIT
 from proxysvc.transport.http.router.loop import PAGE_LIMIT_MAX
 

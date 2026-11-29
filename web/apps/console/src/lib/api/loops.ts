@@ -1,10 +1,13 @@
+import { historyParams, type HistoryFilters } from "@/lib/loop/history";
 import { apiFetch } from "./client";
 import type {
   ChangeEntry,
   CycleStartBody,
   CreateLoopBody,
+  HistoryCounts,
   Loop,
   LoopCycleDetail,
+  LoopHistoryPage,
   LoopListPage,
   LoopMilestone,
   LoopResults,
@@ -15,6 +18,7 @@ import type {
 export const LOOP_CHANGES = 50;
 const RECENT_CHANGES = LOOP_CHANGES;
 const LIST_PAGE = 200;
+const HISTORY_PAGE = 50;
 const PAUSES = 200;
 
 function path(key: string) {
@@ -96,6 +100,27 @@ export const loops = {
   /** one row per change: a fold can span two cycles */
   async unfoldedChanges(key: string): Promise<ChangeEntry[]> {
     return readChanges(new URLSearchParams({ loop: key, fold: "false", limit: String(RECENT_CHANGES) }));
+  },
+
+  /** changes and notes newest first; mentions wait for the GitHub filter */
+  async history(key: string, filters: HistoryFilters, cursor?: string): Promise<{ entries: ChangeEntry[]; next_cursor: string | null }> {
+    const params = historyParams(filters);
+    params.set("limit", String(HISTORY_PAGE));
+    if (cursor) params.set("cursor", cursor);
+    const page = await apiFetch<LoopHistoryPage>(`${path(key)}/history?${params}`);
+    return {
+      entries: page.entries.filter((entry): entry is ChangeEntry & { type: "change" } => entry.type === "change"),
+      next_cursor: page.next_cursor,
+    };
+  },
+
+  async historyCounts(key: string, who: HistoryFilters["who"]): Promise<HistoryCounts> {
+    const params = historyParams({ show: "all", who });
+    return apiFetch<HistoryCounts>(`${path(key)}/history/counts?${params}`);
+  },
+
+  async addNote(key: string, text: string): Promise<ChangeEntry> {
+    return apiFetch<ChangeEntry>(`${path(key)}/notes`, { method: "POST", body: JSON.stringify({ text }) });
   },
 
   async milestones(key: string): Promise<LoopMilestone[]> {

@@ -422,7 +422,23 @@ class TestHistory:
         }
         assert change["via"] is None
         assert change["status"] == "applied"
-        assert "before" not in change and "after" not in change
+
+    async def test_a_change_reads_as_the_changes_list_reads_it(self, loops):
+        await _create(loops)
+        await loops.patch("/api/v1/loops/checkout-headline", json={"name": "Hero"})
+
+        change = (await _get(loops, "/checkout-headline/history"))["entries"][0]
+        listed = (
+            await loops.get("/api/v1/changes", params={"loop": "checkout-headline"})
+        ).json()["changes"][0]
+
+        assert change["type"] == "change"
+        assert change == {**listed, "type": "change"}
+        assert change["diff"] == [
+            {"field": "name", "before": "Checkout headline", "after": "Hero"}
+        ]
+        assert change["undoable"] is True
+        assert change["target"]["key"] == "checkout-headline"
 
     async def test_a_connection_reads_as_its_person_via_its_client(self, loops):
         created = await _create(loops)
@@ -501,6 +517,41 @@ class TestHistory:
 
         assert resp.status_code == 404
 
+    async def test_who_narrows_it_to_changes_by_those_actors(self, loops):
+        created = await _create(loops)
+        await _record(
+            created["id"], "loop.pause", Actor(kind="qbrix", user_id=""), "errors"
+        )
+
+        by_qbrix = await _get(loops, "/checkout-headline/history", who="qbrix")
+        by_people = await _get(loops, "/checkout-headline/history", who="member")
+
+        assert [c["kind"] for c in by_qbrix["entries"]] == ["loop.pause"]
+        assert [c["kind"] for c in by_people["entries"]] == ["loop.create"]
+
+
+class TestHistoryCounts:
+    async def test_counts_every_change_by_show_and_who(self, loops):
+        created = await _create(loops)
+        await loops.patch("/api/v1/loops/checkout-headline", json={"name": "Hero"})
+        await loops.post(
+            "/api/v1/loops/checkout-headline/notes", json={"text": "frozen copy"}
+        )
+        await _record(
+            created["id"], "loop.pause", Actor(kind="qbrix", user_id=""), "errors"
+        )
+
+        every = await _get(loops, "/checkout-headline/history/counts")
+        by_qbrix = await _get(loops, "/checkout-headline/history/counts", who="qbrix")
+
+        assert every == {"all": 4, "changes": 3, "notes": 1, "github": 0}
+        assert by_qbrix == {"all": 1, "changes": 1, "notes": 0, "github": 0}
+
+    async def test_an_unknown_loop_is_not_found(self, loops):
+        resp = await loops.get("/api/v1/loops/nope/history/counts")
+
+        assert resp.status_code == 404
+
 
 class TestRoles:
     async def test_a_viewer_can_read_every_route(self, wired_app, loops):
@@ -514,8 +565,9 @@ class TestRoles:
                     "/api/v1/loops/checkout-headline",
                     "/api/v1/loops/checkout-headline/cycles",
                     "/api/v1/loops/checkout-headline/history",
+                    "/api/v1/loops/checkout-headline/history/counts",
                     "/api/v1/loops/checkout-headline/results",
                 )
             ]
 
-        assert [r.status_code for r in responses] == [200] * 5
+        assert [r.status_code for r in responses] == [200] * 6

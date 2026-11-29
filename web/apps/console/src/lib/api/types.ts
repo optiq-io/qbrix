@@ -940,6 +940,8 @@ export interface ChangeEntry {
   at: string | null;
   status: string;
   reason: string | null;
+  /** a note's own text; null for every other kind */
+  note: string | null;
   evidence: DecisionErrorEvidence | { signal?: string } | null;
   request_id: string | null;
   target: { type: string; id: string; key: string | null; name: string | null };
@@ -965,6 +967,20 @@ export interface LoopMilestone {
   source: string;
   pieces: { kind: "text" | "loop" | "option"; text: string | null; name: string | null }[];
   diff: { field: string; before: string | null; after: string | null }[];
+}
+
+/** GET /v1/loops/{loop}/history: changes and notes, and the mentions shown from story F */
+export interface LoopHistoryPage {
+  entries: ((ChangeEntry & { type: "change" }) | { type: "mention"; id: string; at: string })[];
+  next_cursor: string | null;
+}
+
+/** GET /v1/loops/{loop}/history/counts: all-time, under the who filter */
+export interface HistoryCounts {
+  all: number;
+  changes: number;
+  notes: number;
+  github: number;
 }
 
 /** GET /v1/changes. limit counts changes, so a page can hold fewer rows */

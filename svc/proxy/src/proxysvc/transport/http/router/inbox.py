@@ -13,7 +13,7 @@ from proxysvc.service import ProxyService
 from proxysvc.transport.http.auth.dependencies import get_current_tenant_id
 from proxysvc.transport.http.auth.dependencies import get_person
 from proxysvc.transport.http.auth.dependencies import require_scopes
-from proxysvc.transport.http.router.change import ChangeEntry
+from proxysvc.transport.http.router.loop import ChangeEntry
 from proxysvc.transport.http.router.loop import Alert
 from proxysvc.transport.http.router.loop import AlertPiece
 from proxysvc.transport.http.router.loop import MentionEntry

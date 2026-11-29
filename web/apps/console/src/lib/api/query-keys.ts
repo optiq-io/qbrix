@@ -161,6 +161,10 @@ export const queryKeys = {
     changes: (key: string) => ["loops", "changes", key] as const,
     unfoldedChanges: (key: string) => ["loops", "changes", key, "unfolded"] as const,
     milestones: (key: string) => ["loops", "milestones", key] as const,
+    history: (key: string, filters: object) => ["loops", "history", key, filters] as const,
+    historyAll: (key: string) => ["loops", "history", key] as const,
+    historyCounts: (key: string, who: string | null) => ["loops", "history-counts", key, who] as const,
+    historyCountsAll: (key: string) => ["loops", "history-counts", key] as const,
   },
 
   changes: {

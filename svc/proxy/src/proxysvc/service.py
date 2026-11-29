@@ -712,13 +712,25 @@ class ProxyService:
         ref: str,
         *,
         show: HistoryShow = "all",
+        who: Collection[str] = (),
         statuses: Collection[str] = HAPPENED,
         cursor: str | None = None,
         limit: int,
     ) -> dict | None:
         return await LoopReadService.loop_history(
-            tenant_id, ref, show=show, statuses=statuses, cursor=cursor, limit=limit
+            tenant_id,
+            ref,
+            show=show,
+            who=who,
+            statuses=statuses,
+            cursor=cursor,
+            limit=limit,
         )
+
+    async def loop_history_counts(
+        self, tenant_id: str, ref: str, *, who: Collection[str] = ()
+    ) -> dict | None:
+        return await LoopReadService.history_counts(tenant_id, ref, who=who)
 
     async def select_loop(
         self,

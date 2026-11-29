@@ -429,6 +429,57 @@ class HistoryEntry(BaseModel):
     decision: Optional[Decision] = None
 
 
+class ChangeTarget(BaseModel):
+    type: str
+    id: str
+    key: Optional[str] = None
+    name: Optional[str] = None
+
+
+class ActorMark(BaseModel):
+    kind: Literal["member", "connection", "qbrix"]
+    name: Optional[str] = None
+    on_behalf_of: Optional[str] = None
+    via: Optional[str] = None
+
+
+class Piece(BaseModel):
+    """one part of a change's sentence. actor carries the actor, the others a
+    text or a name."""
+
+    kind: Literal["actor", "text", "loop", "metric"]
+    actor: Optional[ActorMark] = None
+    text: Optional[str] = None
+    name: Optional[str] = None
+
+
+class Difference(BaseModel):
+    field: str
+    before: Optional[str] = None
+    after: Optional[str] = None
+
+
+class UndoneBy(BaseModel):
+    id: str
+    who: Who
+    at: str
+
+
+class ChangeEntry(HistoryEntry):
+    api_key_id: Optional[str] = None
+    target: ChangeTarget
+    before: Optional[dict[str, Any]] = None
+    after: Optional[dict[str, Any]] = None
+    pieces: list[Piece]
+    diff: list[Difference]
+    undoable: bool
+    not_undoable_reason: Optional[str] = None
+    undone_by: Optional[UndoneBy] = None
+    count: int
+    first_at: Optional[str] = None
+    ids: list[str]
+
+
 class LoopSummary(BaseModel):
     id: str
     key: str
@@ -526,12 +577,19 @@ class MentionEntry(BaseModel):
     merged_by: Optional[str] = None
 
 
-HistoryItem = Annotated[Union[HistoryEntry, MentionEntry], Field(discriminator="type")]
+HistoryItem = Annotated[Union[ChangeEntry, MentionEntry], Field(discriminator="type")]
 
 
 class HistoryResponse(BaseModel):
     entries: list[HistoryItem]
     next_cursor: Optional[str] = None
+
+
+class HistoryCounts(BaseModel):
+    all: int
+    changes: int
+    notes: int
+    github: int
 
 
 class ShareOption(BaseModel):
@@ -723,6 +781,7 @@ async def list_cycles(
 async def loop_history(
     loop: str,
     show: HistoryShow = "all",
+    who: Optional[list[Literal["member", "connection", "qbrix"]]] = Query(default=None),
     cursor: Optional[str] = None,
     limit: int = Query(default=PAGE_LIMIT, ge=1, le=PAGE_LIMIT_MAX),
     tenant_id: str = Depends(get_current_tenant_id),
@@ -730,10 +789,11 @@ async def loop_history(
 ):
     """a loop's history, newest first: its changes and notes (what, when,
     who, via and why), and the pull requests and commits that mention it.
-    show narrows it to changes, notes or github."""
+    show narrows it to changes, notes or github; who to changes made by
+    people, agents or qbrix, which leaves mentions out."""
     try:
         history = await get_proxy_service().loop_history(
-            tenant_id, loop, show=show, cursor=cursor, limit=limit
+            tenant_id, loop, show=show, who=who or (), cursor=cursor, limit=limit
         )
     except InvalidCursorError as e:
         raise InvalidCursorException(str(e))
@@ -742,10 +802,30 @@ async def loop_history(
     return HistoryResponse(**history)
 
 
+@router.get(
+    "/{loop}/history/counts",
+    status_code=status.HTTP_200_OK,
+    response_model=HistoryCounts,
+)
+async def loop_history_counts(
+    loop: str,
+    who: Optional[list[Literal["member", "connection", "qbrix"]]] = Query(default=None),
+    tenant_id: str = Depends(get_current_tenant_id),
+    _scoped=Depends(require_scopes(["loop:read"])),
+):
+    """how many entries a loop's history holds, in all and per show."""
+    counts = await get_proxy_service().loop_history_counts(
+        tenant_id, loop, who=who or ()
+    )
+    if counts is None:
+        raise _not_found(loop)
+    return HistoryCounts(**counts)
+
+
 @router.post(
     "/{loop}/notes",
     status_code=status.HTTP_201_CREATED,
-    response_model=HistoryEntry,
+    response_model=ChangeEntry,
 )
 async def add_note(
     loop: str,
@@ -764,7 +844,7 @@ async def add_note(
     if added is None:
         raise _not_found(loop)
     logger.info(f"note added: {added.change['id']} by user {actor.user_id}")
-    return HistoryEntry(**await service.get_change_entry(tenant_id, added.change["id"]))
+    return ChangeEntry(**await service.get_change_entry(tenant_id, added.change["id"]))
 
 
 @router.get(
