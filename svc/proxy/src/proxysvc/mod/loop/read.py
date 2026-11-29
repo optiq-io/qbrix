@@ -10,6 +10,7 @@ from qbrixstore.postgres.session import get_session
 
 from proxysvc.core import cursor as pages
 from proxysvc.mod.change.note import HISTORY_SHOW
+from proxysvc.mod.change.note import NOTE_KINDS
 from proxysvc.mod.change.note import HistoryShow
 from proxysvc.mod.change.proposal import HAPPENED
 from proxysvc.mod.change.repository import ChangeRepository
@@ -125,13 +126,15 @@ class LoopReadService:
         ref: str,
         *,
         show: HistoryShow = "all",
+        who: Collection[str] = (),
         statuses: Collection[str] = HAPPENED,
         cursor: str | None = None,
         limit: int,
     ) -> dict | None:
         """a loop's history newest first: its changes and notes, and the pull
         requests and commits that mention it, in one page under one cursor.
-        show narrows it to one of them."""
+        show narrows it to one of them, and who to changes by those actors,
+        which no mention has."""
         before = pages.decode(cursor) if cursor else None
         read = HISTORY_SHOW[show]
         async with get_session() as session:
@@ -147,9 +150,10 @@ class LoopReadService:
                     limit + 1,
                     kinds=read.kinds,
                     except_kinds=read.except_kinds,
+                    actor_kinds=who,
                     statuses=statuses,
                 )
-            if read.mentions:
+            if read.mentions and not who:
                 rows += await MentionRepository(session, tenant_id).page_for(
                     loop.id, before, limit + 1
                 )
@@ -172,6 +176,33 @@ class LoopReadService:
                 ],
                 "next_cursor": next_cursor,
             }
+
+    @staticmethod
+    async def history_counts(
+        tenant_id: str, ref: str, *, who: Collection[str] = ()
+    ) -> dict | None:
+        """how many entries a loop's history holds, per show: its changes,
+        its notes, and the mentions, which who leaves out as history does."""
+        async with get_session() as session:
+            loop = await LoopRepository(session, tenant_id).resolve(ref)
+            if loop is None:
+                return None
+            by_kind = await ChangeRepository(session, tenant_id).count_for(
+                "loop", loop.id, actor_kinds=who, statuses=HAPPENED
+            )
+            github = (
+                0
+                if who
+                else await MentionRepository(session, tenant_id).count_for(loop.id)
+            )
+        notes = sum(count for kind, count in by_kind.items() if kind in NOTE_KINDS)
+        changes = sum(by_kind.values()) - notes
+        return {
+            "all": changes + notes + github,
+            "changes": changes,
+            "notes": notes,
+            "github": github,
+        }
 
 
 def _position(row: Change | Mention) -> pages.Position:

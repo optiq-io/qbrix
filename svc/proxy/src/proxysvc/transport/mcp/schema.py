@@ -11,7 +11,7 @@ from pydantic import Field
 
 from proxysvc.core.autonomy import Level
 from proxysvc.transport.http.router.change import ChangeCounts
-from proxysvc.transport.http.router.change import ChangeEntry
+from proxysvc.transport.http.router.loop import ChangeEntry
 from proxysvc.transport.http.router.loop import Alert
 from proxysvc.transport.http.router.loop import Calls
 from proxysvc.transport.http.router.loop import CycleSummary

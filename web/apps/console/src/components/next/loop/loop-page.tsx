@@ -1,13 +1,16 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { notFound } from "next/navigation";
+import { useEffect, useMemo, useState } from "react";
+import { notFound, useSearchParams } from "next/navigation";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Play, Rocket } from "lucide-react";
 import { Button } from "@qbrix/ui/next/button";
 import { Menu } from "@qbrix/ui/next/menu";
 import { ObjectPage } from "@qbrix/ui/next/object-page";
 import { CouldntLoad } from "@qbrix/ui/next/page-error";
+import { ChangePanel } from "@/components/next/change/change-panel";
+import { PANEL_RAIL, PANEL_RAIL_BODY } from "@/components/next/change/loading";
+import { focusRow } from "@/components/next/change/use-keyboard";
 import { usePin } from "@/components/next/shell/pinned";
 import { routes } from "@/config/routes";
 import { loops } from "@/lib/api/loops";
@@ -16,6 +19,7 @@ import { queryKeys } from "@/lib/api/query-keys";
 import {
   ApiError,
   type ChangeEntry,
+  type HistoryCounts,
   type Loop,
   type LoopCycleDetail,
   type LoopResults,
@@ -23,10 +27,12 @@ import {
 } from "@/lib/api/types";
 import { useAuth } from "@/lib/auth/context";
 import { prompts, statusRow } from "@/lib/header/status";
+import { parseHistoryFilters, type HistoryFilters } from "@/lib/loop/history";
 import { pauseOf } from "@/lib/loop/pause";
 import { loopStatus } from "@/lib/loop/status";
 import { CyclesTab, useCycles } from "./cycles-tab";
-import { HistoryTab } from "./history-tab";
+import { useHistorySelection } from "./history-selection";
+import { HistoryTab, useHistory } from "./history-tab";
 import { LoopLoading } from "./loading";
 import { LoopOverview } from "./overview";
 import { LoopRail } from "./rail";
@@ -59,6 +65,9 @@ export type LoopTab = "overview" | "cycles" | "history";
 
 export function LoopPage({ loopKey, tab }: { loopKey: string; tab: LoopTab }) {
   const [range, setRange] = useState<ResultsRange>("cycle");
+  const params = useSearchParams();
+  const filters = useMemo(() => parseHistoryFilters(params), [params]);
+  const addressed = tab === "history" ? params.get("change") : null;
 
   const detail = useQuery({
     queryKey: queryKeys.loops.detail(loopKey),
@@ -74,6 +83,25 @@ export function LoopPage({ loopKey, tab }: { loopKey: string; tab: LoopTab }) {
   const day = useResults(loopKey, "24h", launched && overview);
   const chart = useResults(loopKey, range, launched && overview, true);
   const cycles = useCycles(loopKey, launched && tab === "cycles");
+  const historyTab = tab === "history";
+  const history = useHistory(loopKey, filters, detail.isSuccess && historyTab);
+  const cycleList = useQuery({
+    queryKey: queryKeys.loops.cycles(loopKey),
+    queryFn: () => loops.cycles(loopKey),
+    enabled: launched && historyTab,
+  });
+  const tabCounts = useQuery({
+    queryKey: queryKeys.loops.historyCounts(loopKey, null),
+    queryFn: () => loops.historyCounts(loopKey, null),
+    enabled: detail.isSuccess,
+    refetchInterval: DETAIL_POLL_MS,
+  });
+  const filterCounts = useQuery({
+    queryKey: queryKeys.loops.historyCounts(loopKey, filters.who),
+    queryFn: () => loops.historyCounts(loopKey, filters.who),
+    enabled: detail.isSuccess && historyTab,
+    refetchInterval: DETAIL_POLL_MS,
+  });
   const changes = useQuery({
     queryKey: queryKeys.loops.changes(loopKey),
     queryFn: () => loops.changes(loopKey),
@@ -96,6 +124,8 @@ export function LoopPage({ loopKey, tab }: { loopKey: string; tab: LoopTab }) {
     cycles.cycles,
     cycles.changes,
     ...cycles.results,
+    history,
+    cycleList,
   ]);
   // the first paint waits for every query; a cycle started later shows as it arrives
   const [revealed, setRevealed] = useState(false);
@@ -108,7 +138,9 @@ export function LoopPage({ loopKey, tab }: { loopKey: string; tab: LoopTab }) {
 
   if (isMissing(detail.error)) notFound();
 
-  const failed = [detail, cycle, changes, cycles.cycles, cycles.changes].find((query) => query.isError && !query.data);
+  const failed = [detail, cycle, changes, cycles.cycles, cycles.changes, history, cycleList].find(
+    (query) => query.isError && !query.data,
+  );
   if (failed) {
     return (
       <CouldntLoad
@@ -119,6 +151,8 @@ export function LoopPage({ loopKey, tab }: { loopKey: string; tab: LoopTab }) {
           changes.refetch();
           cycles.cycles.refetch();
           cycles.changes.refetch();
+          history.refetch();
+          cycleList.refetch();
         }}
         home={{ href: routes.next.home, label: "Go to loops" }}
       />
@@ -133,6 +167,17 @@ export function LoopPage({ loopKey, tab }: { loopKey: string; tab: LoopTab }) {
       cycles={cycles.cycles.data ?? []}
       cyclesResults={cycles.results.map((query) => query.data)}
       cycleChanges={cycles.changes.data ?? []}
+      history={{
+        cycles: cycleList.data ?? [],
+        entries: history.data?.pages.flatMap((page) => page.entries) ?? [],
+        counts: filterCounts.data,
+        total: tabCounts.data,
+        filters,
+        addressed,
+        more: history.hasNextPage,
+        loadingMore: history.isFetchingNextPage,
+        onLoadMore: history.fetchNextPage,
+      }}
       loop={detail.data}
       cycleResults={cycle.data}
       dayResults={day.data}
@@ -151,6 +196,7 @@ function LoopFrame({
   cycles,
   cyclesResults,
   cycleChanges,
+  history,
   loop,
   cycleResults,
   dayResults,
@@ -168,11 +214,29 @@ function LoopFrame({
   cycles: LoopCycleDetail[];
   cyclesResults: (LoopResults | undefined)[];
   cycleChanges: ChangeEntry[];
+  history: {
+    cycles: LoopCycleDetail[];
+    entries: ChangeEntry[];
+    counts: HistoryCounts | undefined;
+    total: HistoryCounts | undefined;
+    filters: HistoryFilters;
+    addressed: string | null;
+    more: boolean;
+    loadingMore: boolean;
+    onLoadMore: () => void;
+  };
   loop: Loop;
 }) {
   const { user } = useAuth();
   const { staging, actionRef, open, cancel, finish } = useStagedAction(loop.state);
   const canEdit = user?.role !== "viewer";
+  const selection = useHistorySelection({
+    loop,
+    entries: history.entries,
+    filters: history.filters,
+    addressed: history.addressed,
+  });
+  const panel = tab === "history" ? selection.entry : undefined;
   const pin = usePin({ kind: "loop", ref: loop.id, name: loop.name, key: loop.key, state: loop.state });
   const status = loopStatus(loop.state, cycleResults);
   const pause = pauseOf(loop, changes);
@@ -186,7 +250,12 @@ function LoopFrame({
   const tabs = [
     { key: "overview", label: "Overview", href: routes.next.loop(loop.key) },
     { key: "cycles", label: "Cycles", count: loop.cycle?.number, href: routes.next.loopCycles(loop.key) },
-    { key: "history", label: "History", href: routes.next.loopHistory(loop.key) },
+    {
+      key: "history",
+      label: "History",
+      count: history.total && history.total.changes + history.total.notes,
+      href: routes.next.loopHistory(loop.key),
+    },
   ];
 
   return (
@@ -210,8 +279,28 @@ function LoopFrame({
       }
       canEdit={canEdit}
       viewOnly={`Ask ${loop.owner.name} to ${paused ? "resume" : "change"} this loop`}
+      railClassName={panel ? PANEL_RAIL : undefined}
+      railBodyClassName={panel ? PANEL_RAIL_BODY : undefined}
       rail={
-        <LoopRail loop={loop} pause={pause} results={cycleResults} prompts={prompts(row, loop.name)} now={now} />
+        panel ? (
+          <ChangePanel
+            entry={panel}
+            canEdit={canEdit}
+            refusal={selection.refusal}
+            reason={selection.reason}
+            pending={selection.pending}
+            foldOpen={false}
+            confirming={selection.confirming}
+            now={now}
+            onReason={selection.setReason}
+            onUndo={selection.undo}
+            onDismiss={() => focusRow(panel.id)}
+            onOpen={selection.open}
+            onExpand={() => undefined}
+          />
+        ) : (
+          <LoopRail loop={loop} pause={pause} results={cycleResults} prompts={prompts(row, loop.name)} now={now} />
+        )
       }
     >
       {tab === "cycles" && (
@@ -230,7 +319,22 @@ function LoopFrame({
           onDone={finish}
         />
       )}
-      {tab === "history" && <HistoryTab loop={loop} status={status} changes={changes} now={now} />}
+      {tab === "history" && (
+        <HistoryTab
+          loop={loop}
+          status={status}
+          cycles={history.cycles}
+          entries={history.entries}
+          counts={history.counts}
+          filters={history.filters}
+          selection={selection}
+          canEdit={canEdit}
+          now={now}
+          more={history.more}
+          loadingMore={history.loadingMore}
+          onLoadMore={history.onLoadMore}
+        />
+      )}
       {tab === "overview" && (
         <LoopOverview
           loop={loop}

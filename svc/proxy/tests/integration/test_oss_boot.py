@@ -202,6 +202,7 @@ class TestNextSwitch:
             "/api/v1/loops/{loop}/edits",
             "/api/v1/loops/{loop}/edits/check",
             "/api/v1/loops/{loop}/history",
+            "/api/v1/loops/{loop}/history/counts",
             "/api/v1/loops/{loop}/notes",
             "/api/v1/loops/{loop}/results",
             "/api/v1/select",

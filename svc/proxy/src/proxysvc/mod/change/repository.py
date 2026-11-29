@@ -380,6 +380,7 @@ class ChangeRepository:
         *,
         kinds: Collection[str] = (),
         except_kinds: Collection[str] = (),
+        actor_kinds: Collection[str] = (),
         statuses: Collection[str] = HAPPENED,
     ) -> list[Change]:
         """an object's changes newest first, from just after before."""
@@ -392,9 +393,35 @@ class ChangeRepository:
         )
         if before is not None:
             stmt = stmt.where(_older_than(before))
+        if actor_kinds:
+            stmt = stmt.where(Change.actor_kind.in_(actor_kinds))
         stmt = stmt.order_by(Change.created_at.desc(), Change.id.desc()).limit(limit)
         result = await self._session.execute(stmt)
         return list(result.scalars().all())
+
+    async def count_for(
+        self,
+        target_type: str,
+        target_id: str,
+        *,
+        actor_kinds: Collection[str] = (),
+        statuses: Collection[str] = HAPPENED,
+    ) -> dict[str, int]:
+        """how many changes an object has, per kind."""
+        stmt = (
+            select(Change.kind, func.count())
+            .where(
+                Change.tenant_id == self._tenant_id,
+                Change.target_type == target_type,
+                Change.target_id == target_id,
+                Change.status.in_(statuses),
+            )
+            .group_by(Change.kind)
+        )
+        if actor_kinds:
+            stmt = stmt.where(Change.actor_kind.in_(actor_kinds))
+        result = await self._session.execute(stmt)
+        return {kind: count for kind, count in result.all()}
 
     async def page_workspace(
         self,

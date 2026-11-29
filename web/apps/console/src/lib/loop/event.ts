@@ -97,6 +97,7 @@ export function toChangeData(entry: ChangeEntry, now: number): ChangeData {
     verb: verbOf(entry),
     target: targetOf(entry),
     diff: differences(entry),
+    note: entry.note ?? undefined,
     reason: entry.reason ?? undefined,
     // the rail already says the time of a change made today
     time: isSameDay(at, now) ? "" : format(at, "HH:mm"),

@@ -170,6 +170,13 @@ class MentionRepository:
             latest.setdefault(loop.id, (loop, mention))
         return list(latest.values())
 
+    async def count_for(self, loop_id: str) -> int:
+        """how many pull requests and commits mention a loop."""
+        stmt = select(func.count()).where(
+            Mention.tenant_id == self._tenant_id, Mention.loop_id == loop_id
+        )
+        return (await self._session.execute(stmt)).scalar_one()
+
     async def counts_by_repository(self) -> dict[str, tuple[int, datetime]]:
         """how many entries each repository has, and the latest one's time."""
         stmt = (

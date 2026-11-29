@@ -296,6 +296,11 @@ export function ChangePanel({
         <h2 className="n-support font-medium leading-[1.45] text-n-text-1">{sentence(entry)}</h2>
         <p className="n-meta text-n-text-3">{panelTime(entry, now)}</p>
       </div>
+      {entry.note && (
+        <Section title="Note">
+          <p className="n-body whitespace-pre-wrap leading-[1.45] text-n-text-1">{entry.note}</p>
+        </Section>
+      )}
       <Who entry={entry} />
       {entry.reason && (
         <Section title="Why">

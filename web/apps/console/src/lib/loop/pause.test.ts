@@ -34,6 +34,7 @@ function change(overrides: Partial<ChangeEntry> = {}): ChangeEntry {
     request_id: null,
     undoable: true,
     not_undoable_reason: null,
+    note: null,
     ids: [],
     count: 1,
     first_at: AT.toISOString(),

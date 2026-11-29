@@ -71,6 +71,7 @@ function pause(id: string, loopId: string, actor: "qbrix" | "member", at = "2026
     request_id: null,
     undoable: true,
     not_undoable_reason: null,
+    note: null,
     ids: [],
     count: 1,
     first_at: at,

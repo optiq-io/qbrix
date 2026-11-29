@@ -88,6 +88,8 @@ class TestAdd:
         assert note["note"] == "checkout copy is frozen until the 20th"
         assert note["who"]["kind"] == "member"
         assert note["reason"] is None
+        assert note["undoable"] is False
+        assert note["not_undoable_reason"] is not None
 
     async def test_reads_in_the_loops_history(self, loops):
         note = await _added(loops, "frozen until the 20th")

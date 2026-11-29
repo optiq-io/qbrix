@@ -19,21 +19,27 @@ export function useChangeKeys({
   selected,
   onSelect,
   onUndo,
+  onEscape,
 }: {
   keys: string[];
   selected: string | null;
   onSelect: (key: string) => void;
   onUndo: () => void;
+  onEscape?: () => void;
 }) {
-  const latest = useRef({ keys, selected, onSelect, onUndo });
-  latest.current = { keys, selected, onSelect, onUndo };
+  const latest = useRef({ keys, selected, onSelect, onUndo, onEscape });
+  latest.current = { keys, selected, onSelect, onUndo, onEscape };
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
       if (event.target instanceof Element && event.target.closest(TYPING)) return;
-      const { keys, selected, onSelect, onUndo } = latest.current;
+      const { keys, selected, onSelect, onUndo, onEscape } = latest.current;
 
+      if (event.key === "Escape" && onEscape) {
+        onEscape();
+        return;
+      }
       if (event.key === "u") {
         event.preventDefault();
         onUndo();

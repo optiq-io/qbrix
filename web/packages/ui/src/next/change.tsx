@@ -23,6 +23,8 @@ export type ChangeData = {
   verb: string;
   target: ChangeTarget;
   diff?: ChangeDiff[];
+  /** a note's own text, read as written: never quoted, never a chip */
+  note?: string;
   reason?: string;
   consequence?: string;
   proposed?: boolean;
@@ -165,6 +167,7 @@ function HistoryRow({ change, actions, canEdit = true, selected, onSelect, fold,
         <p className="n-body leading-[1.45]">
           <Sentence change={change} />
         </p>
+        {change.note && <p className="n-body whitespace-pre-wrap leading-[1.45] text-n-text-1">{change.note}</p>}
         <Diff diff={change.diff} />
         <p className="n-meta whitespace-pre-wrap leading-4 text-n-text-3">{meta}</p>
         {change.reason && <p className="n-meta leading-[1.45] text-n-text-2">“{change.reason}”</p>}

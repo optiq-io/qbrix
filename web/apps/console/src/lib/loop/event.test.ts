@@ -31,6 +31,7 @@ function entry(overrides: Partial<ChangeEntry> = {}): ChangeEntry {
     request_id: null,
     undoable: true,
     not_undoable_reason: null,
+    note: null,
     ids: [],
     count: 1,
     first_at: AT.toISOString(),
@@ -83,6 +84,12 @@ describe("toChangeData", () => {
   it("names who undid it", () => {
     const undone = entry({ undone_by: { id: "c2", who: { kind: "member", name: "Sam" }, at: AT.toISOString() } });
     expect(toChangeData(undone, NOW).tag).toEqual({ label: "Undone by Sam" });
+  });
+
+  it("carries a note's text as its own, apart from any reason", () => {
+    const note = toChangeData(entry({ kind: "note.add", note: "Copy is frozen until the 20th", reason: null }), NOW);
+    expect(note.note).toBe("Copy is frozen until the 20th");
+    expect(note.reason).toBeUndefined();
   });
 });
 

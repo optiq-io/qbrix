@@ -24,6 +24,7 @@ function entry(overrides: Partial<ChangeEntry> = {}, actor: ChangeActorMark = { 
     diff: [],
     undoable: true,
     not_undoable_reason: null,
+    note: null,
     undone_by: null,
     count: 1,
     first_at: new Date(2026, 9, 29, 14, 2).toISOString(),

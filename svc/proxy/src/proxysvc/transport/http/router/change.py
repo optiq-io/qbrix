@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import logging
-from typing import Any
 from typing import Literal
 from typing import Optional
 
@@ -44,10 +43,9 @@ from proxysvc.transport.http.exception import InsufficientScopesException
 from proxysvc.transport.http.exception import InvalidCursorException
 from proxysvc.transport.http.exception import LoopNotFoundException
 from proxysvc.transport.http.exception import MetricNotFoundException
-from proxysvc.transport.http.router.loop import HistoryEntry
+from proxysvc.transport.http.router.loop import ChangeEntry
 from proxysvc.transport.http.router.loop import PAGE_LIMIT
 from proxysvc.transport.http.router.loop import PAGE_LIMIT_MAX
-from proxysvc.transport.http.router.loop import Who
 
 logger = logging.getLogger(__name__)
 
@@ -65,57 +63,6 @@ def get_proxy_service() -> ProxyService:
     if _proxy_service is None:
         raise RuntimeError("proxy service not initialized")
     return _proxy_service
-
-
-class ChangeTarget(BaseModel):
-    type: str
-    id: str
-    key: Optional[str] = None
-    name: Optional[str] = None
-
-
-class ActorMark(BaseModel):
-    kind: Literal["member", "connection", "qbrix"]
-    name: Optional[str] = None
-    on_behalf_of: Optional[str] = None
-    via: Optional[str] = None
-
-
-class Piece(BaseModel):
-    """one part of a change's sentence. actor carries the actor, the others a
-    text or a name."""
-
-    kind: Literal["actor", "text", "loop", "metric"]
-    actor: Optional[ActorMark] = None
-    text: Optional[str] = None
-    name: Optional[str] = None
-
-
-class Difference(BaseModel):
-    field: str
-    before: Optional[str] = None
-    after: Optional[str] = None
-
-
-class UndoneBy(BaseModel):
-    id: str
-    who: Who
-    at: str
-
-
-class ChangeEntry(HistoryEntry):
-    api_key_id: Optional[str] = None
-    target: ChangeTarget
-    before: Optional[dict[str, Any]] = None
-    after: Optional[dict[str, Any]] = None
-    pieces: list[Piece]
-    diff: list[Difference]
-    undoable: bool
-    not_undoable_reason: Optional[str] = None
-    undone_by: Optional[UndoneBy] = None
-    count: int
-    first_at: Optional[str] = None
-    ids: list[str]
 
 
 class ChangePage(BaseModel):
