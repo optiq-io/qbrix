@@ -59,7 +59,7 @@ class TestProtectedEndpointWithoutAuth:
         the response dict must have exactly the "detail" key (no "status_code" key)
         because BaseAPIException.to_dict() only includes "context" when non-empty.
         """
-        response = await non_dev_client.get("/api/v1/pools")
+        response = await non_dev_client.get("/api/v1/runtime/redis/health")
 
         assert response.status_code == 401
 
@@ -83,7 +83,7 @@ class TestProtectedEndpointWithoutAuth:
         invariant: the specific UnauthorizedException detail for a missing auth header
         is the string set in middleware._ensure_request_auth().
         """
-        response = await non_dev_client.get("/api/v1/pools")
+        response = await non_dev_client.get("/api/v1/runtime/redis/health")
 
         body = response.json()
         assert "authentication required" in body["detail"].lower()
@@ -96,7 +96,7 @@ class TestProtectedEndpointWithoutAuth:
         the middleware must catch the auth exception and return the dict shape.
         """
         response = await non_dev_client.get(
-            "/api/v1/pools",
+            "/api/v1/runtime/redis/health",
             headers={"Authorization": "Bearer not-a-real-token"},
         )
 

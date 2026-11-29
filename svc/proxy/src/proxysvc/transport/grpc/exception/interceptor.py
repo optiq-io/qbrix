@@ -5,44 +5,24 @@ import grpc
 from qbrixlog import get_logger
 
 from proxysvc.core.error import BaseAPIError
-from proxysvc.core.error import BadPolicyParamsError
-from proxysvc.core.error import ContextDimImmutableError
-from proxysvc.core.error import ContextPropertiesError
-from proxysvc.core.error import ContextSchemaImmutableError
-from proxysvc.core.error import ContextVectorError
 from proxysvc.core.error import DecisionContextError
-from proxysvc.core.error import ExperimentLimitError
 from proxysvc.core.error import ExperimentNotFoundError
-from proxysvc.core.error import GateExistsError
 from proxysvc.core.error import InvalidIdentityError
 from proxysvc.core.error import InvalidOutcomeError
-from proxysvc.core.error import LearnerExperimentDeleteError
 from proxysvc.core.error import LoopNotFoundError
-from proxysvc.core.error import PoolHasExperimentsError
-from proxysvc.core.error import ReplacedByLoopsError
 from proxysvc.core.error import SignupClosedError
 from proxysvc.core.error import TokenError
 from proxysvc.core.error import TokenExpiredError
 from proxysvc.core.error import TokenInvalidError
 from proxysvc.core.error import UsageLimitError
-from proxysvc.transport.grpc.exception.base import AlreadyExistsException
 from proxysvc.transport.grpc.exception.base import BaseGRPCException
-from proxysvc.transport.grpc.exception.base import ExperimentLimitException
 from proxysvc.transport.grpc.exception.base import ExperimentNotFoundException
 from proxysvc.transport.grpc.exception.base import UsageLimitException
 from proxysvc.transport.grpc.exception.base import InternalException
-from proxysvc.transport.grpc.exception.base import ContextDimImmutableException
-from proxysvc.transport.grpc.exception.base import ContextSchemaImmutableException
-from proxysvc.transport.grpc.exception.base import InvalidContextPropertiesException
-from proxysvc.transport.grpc.exception.base import InvalidContextVectorException
 from proxysvc.transport.grpc.exception.base import InvalidDecisionContextException
 from proxysvc.transport.grpc.exception.base import InvalidIdentityException
 from proxysvc.transport.grpc.exception.base import InvalidOutcomeException
-from proxysvc.transport.grpc.exception.base import InvalidPolicyParamsException
-from proxysvc.transport.grpc.exception.base import LearnerExperimentDeleteException
 from proxysvc.transport.grpc.exception.base import LoopNotFoundException
-from proxysvc.transport.grpc.exception.base import PoolHasExperimentsException
-from proxysvc.transport.grpc.exception.base import ReplacedByLoopsException
 from proxysvc.transport.grpc.exception.base import SignupClosedException
 from proxysvc.transport.grpc.exception.base import TokenExpiredException
 from proxysvc.transport.grpc.exception.base import TokenInvalidException
@@ -52,20 +32,10 @@ logger = get_logger(__name__)
 # maps domain errors (BaseAPIError subclasses) to their grpc counterpart.
 # fallback for unmapped errors is InternalException.
 _DOMAIN_TO_GRPC: dict[type[BaseAPIError], type[BaseGRPCException]] = {
-    PoolHasExperimentsError: PoolHasExperimentsException,
-    ReplacedByLoopsError: ReplacedByLoopsException,
-    BadPolicyParamsError: InvalidPolicyParamsException,
-    ContextVectorError: InvalidContextVectorException,
-    ContextSchemaImmutableError: ContextSchemaImmutableException,
-    ContextDimImmutableError: ContextDimImmutableException,
-    ContextPropertiesError: InvalidContextPropertiesException,
-    ExperimentLimitError: ExperimentLimitException,
     ExperimentNotFoundError: ExperimentNotFoundException,
-    GateExistsError: AlreadyExistsException,
     UsageLimitError: UsageLimitException,
     SignupClosedError: SignupClosedException,
     InvalidIdentityError: InvalidIdentityException,
-    LearnerExperimentDeleteError: LearnerExperimentDeleteException,
     TokenExpiredError: TokenExpiredException,
     TokenInvalidError: TokenInvalidException,
     TokenError: TokenInvalidException,

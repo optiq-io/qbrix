@@ -9,9 +9,7 @@ from __future__ import annotations
 
 import pytest
 
-from qbrixstore.event import AuditEvent
 from qbrixstore.event import EventDecodeError
-from qbrixstore.event import FeedbackEvent
 from qbrixstore.event import MetricEvent
 from qbrixstore.event import SelectionEvent
 
@@ -34,34 +32,6 @@ def a_selection(**overrides) -> SelectionEvent:
     )
     kwargs.update(overrides)
     return SelectionEvent(**kwargs)
-
-
-def a_feedback() -> FeedbackEvent:
-    return FeedbackEvent(
-        tenant_id="t1",
-        experiment_id="exp",
-        request_id="req",
-        arm_index=1,
-        reward=0.25,
-        context_id="ctx",
-        context_vector=[],
-        context_metadata={},
-        timestamp_ms=9,
-    )
-
-
-def an_audit(**overrides) -> AuditEvent:
-    kwargs = dict(
-        name="experiment.created",
-        tenant_id="t1",
-        actor_id="user-1",
-        resource_type="experiment",
-        resource_id="exp",
-        payload={"a": 1},
-        timestamp_ms=5,
-    )
-    kwargs.update(overrides)
-    return AuditEvent(**kwargs)
 
 
 def a_metric(**overrides) -> MetricEvent:
@@ -125,9 +95,7 @@ class TestWireFormat:
         assert decoded.context_vector == []
         assert decoded.context_metadata == {}
 
-    @pytest.mark.parametrize(
-        "event", [a_selection(), a_feedback(), an_audit(), a_metric()]
-    )
+    @pytest.mark.parametrize("event", [a_selection(), a_metric()])
     def test_round_trip_is_lossless(self, event):
         assert type(event).from_dict(event.to_dict()) == event
 
@@ -165,11 +133,11 @@ class TestDecodeTolerance:
         assert SelectionEvent.from_dict(data).event_id
 
     def test_empty_required_field_stays_empty(self):
-        """audit events legitimately carry an empty actor_id for system actions,
-        so "" must decode as a value rather than as a missing field."""
-        event = an_audit(actor_id="")
+        """a required field can legitimately be empty, so "" must decode as a
+        value rather than as a missing field."""
+        event = a_selection(arm_name="")
 
-        assert AuditEvent.from_dict(event.to_dict()).actor_id == ""
+        assert SelectionEvent.from_dict(event.to_dict()).arm_name == ""
 
     def test_missing_required_field_raises(self):
         data = a_selection().to_dict()

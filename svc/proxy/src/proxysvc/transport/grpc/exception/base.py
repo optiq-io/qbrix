@@ -2,8 +2,6 @@ from __future__ import annotations
 
 import grpc
 
-from proxysvc.core.error import REPLACED_BY_LOOPS
-
 
 class BaseGRPCException(Exception):
     """
@@ -100,34 +98,10 @@ class UnavailableException(BaseGRPCException):
 # domain-specific exceptions
 
 
-class PoolNotFoundException(NotFoundException):
-    """pool resource not found."""
-
-    detail = "pool not found"
-
-
 class ExperimentNotFoundException(NotFoundException):
     """experiment resource not found."""
 
     detail = "experiment not found"
-
-
-class GateConfigNotFoundException(NotFoundException):
-    """feature gate config not found."""
-
-    detail = "gate config not found"
-
-
-class ReplacedByLoopsException(FailedPreconditionException):
-    """today's pools, experiments and gates take no writes once next is on."""
-
-    detail = REPLACED_BY_LOOPS
-
-
-class PoolHasExperimentsException(FailedPreconditionException):
-    """pool cannot be deleted while experiments are linked to it."""
-
-    detail = "cannot delete pool: it has linked experiments"
 
 
 class SignupClosedException(PermissionDeniedException):
@@ -142,52 +116,10 @@ class InvalidIdentityException(InvalidArgumentException):
     detail = "invalid name or slug"
 
 
-class ExperimentLimitException(ResourceExhaustedException):
-    """active experiment limit reached for the current plan."""
-
-    detail = "experiment limit reached"
-
-
 class UsageLimitException(ResourceExhaustedException):
     """included selection quota exceeded for the current billing period."""
 
     detail = "usage limit exceeded"
-
-
-class InvalidContextVectorException(InvalidArgumentException):
-    """context vector width does not match the experiment's dim."""
-
-    detail = "context vector does not match the experiment's dim"
-
-
-class ContextSchemaImmutableException(FailedPreconditionException):
-    """a patch would add, drop or alter the experiment's context schema."""
-
-    detail = "context_schema is fixed when the experiment is created"
-
-
-class ContextDimImmutableException(FailedPreconditionException):
-    """a patch would add, drop or alter the experiment's context width."""
-
-    detail = "dim is fixed when the experiment is created"
-
-
-class InvalidContextPropertiesException(InvalidArgumentException):
-    """context properties cannot be encoded by the experiment's schema."""
-
-    detail = "context properties cannot be encoded by the experiment"
-
-
-class InvalidPolicyParamsException(InvalidArgumentException):
-    """policy_params do not satisfy the policy schema."""
-
-    detail = "invalid policy_params"
-
-
-class LearnerExperimentDeleteException(PermissionDeniedException):
-    """cannot delete a learner experiment managed by a meta-bandit."""
-
-    detail = "cannot delete a learner experiment"
 
 
 class TokenExpiredException(DeadlineExceededException):
@@ -200,12 +132,6 @@ class TokenInvalidException(InvalidArgumentException):
     """selection token is invalid or malformed."""
 
     detail = "invalid token"
-
-
-class MissingRequestIdException(InvalidArgumentException):
-    """request_id is required but was not provided."""
-
-    detail = "request_id is required"
 
 
 class LoopNotFoundException(NotFoundException):

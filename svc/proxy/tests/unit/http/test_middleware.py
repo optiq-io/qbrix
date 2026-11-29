@@ -14,7 +14,7 @@ from svc.proxy.tests.conftest import RecordingSender
 
 def _make_request(
     method: str = "GET",
-    path: str = "/api/v1/pools",
+    path: str = "/api/v1/loops",
     headers: dict | None = None,
     client_host: str = "127.0.0.1",
 ):
@@ -81,7 +81,7 @@ class TestMiddlewarePublicPaths:
     def test_api_path_is_not_public(self):
         app = MagicMock()
         middleware = AuthMiddleware(app)
-        assert middleware._is_public_path("/api/v1/pools") is False
+        assert middleware._is_public_path("/api/v1/loops") is False
 
     def test_verify_and_resend_are_public(self):
         app = MagicMock()
@@ -99,7 +99,7 @@ class TestMiddlewareDevMode:
         app = MagicMock()
         middleware = AuthMiddleware(app)
 
-        request = _make_request(path="/api/v1/pools")
+        request = _make_request(path="/api/v1/loops")
         expected_response = MagicMock()
         expected_response.status_code = 200
         call_next = AsyncMock(return_value=expected_response)
@@ -187,7 +187,7 @@ class TestMiddlewareAPIKeyAuth:
 
         request = _make_request(
             method="POST",
-            path="/api/v1/agent/select",
+            path="/api/v1/select",
             headers={"X-API-Key": "optiq_testkey"},
         )
         call_next = AsyncMock()
@@ -203,7 +203,7 @@ class TestMiddlewareAPIKeyAuth:
     async def test_non_agent_path_skips_rate_limit(
         self, mock_token_op, mock_auth_op, mock_settings
     ):
-        """management endpoints like /api/v1/pools should not be rate-limited."""
+        """management endpoints like /api/v1/loops should not be rate-limited."""
         mock_settings.runenv = "prod"
         mock_settings.next_enabled = False
 
@@ -309,7 +309,7 @@ class TestMiddlewareBearerAPIKey:
 
         request = _make_request(
             method="POST",
-            path="/api/v1/agent/select",
+            path="/api/v1/select",
             headers={"Authorization": "Bearer optiq_my_api_key"},
         )
         call_next = AsyncMock()
@@ -440,7 +440,7 @@ class TestMiddlewareScopeCheck:
         # hit a path that requires a scope
         request = _make_request(
             method="POST",
-            path="/api/v1/pools",
+            path="/api/v1/loops",
             headers={"Authorization": "Bearer valid.jwt.token"},
         )
         call_next = AsyncMock()
@@ -489,7 +489,7 @@ class TestMiddlewareOptions:
         app = MagicMock()
         middleware = AuthMiddleware(app)
 
-        request = _make_request(method="OPTIONS", path="/api/v1/pools")
+        request = _make_request(method="OPTIONS", path="/api/v1/loops")
         expected_response = MagicMock()
         expected_response.status_code = 200
         call_next = AsyncMock(return_value=expected_response)
@@ -504,14 +504,14 @@ class TestMiddlewareRateLimitExemptPaths:
     def test_agent_paths_are_rate_limited(self):
         app = MagicMock()
         middleware = AuthMiddleware(app)
-        assert middleware._is_rate_limited("/api/v1/agent/select") is True
-        assert middleware._is_rate_limited("/api/v1/agent/feedback") is True
+        assert middleware._is_rate_limited("/api/v1/select") is True
+        assert middleware._is_rate_limited("/api/v1/outcome") is True
 
     def test_non_agent_paths_are_not_rate_limited(self):
         app = MagicMock()
         middleware = AuthMiddleware(app)
-        assert middleware._is_rate_limited("/api/v1/pools") is False
-        assert middleware._is_rate_limited("/api/v1/experiments") is False
+        assert middleware._is_rate_limited("/api/v1/loops") is False
+        assert middleware._is_rate_limited("/api/v1/metrics") is False
         assert middleware._is_rate_limited("/api/v1/runtime/redis/health") is False
         assert middleware._is_rate_limited("/api/auth/api-keys") is False
 
@@ -611,7 +611,7 @@ class TestMiddlewareRateLimitExemptPaths:
 
         request = _make_request(
             method="POST",
-            path="/api/v1/agent/feedback",
+            path="/api/v1/outcome",
             headers={"X-API-Key": "optiq_testkey"},
         )
         call_next = AsyncMock()
@@ -726,7 +726,7 @@ class TestMiddlewareAuthEndpointRateLimit:
         middleware = AuthMiddleware(app)
 
         request = _make_request(
-            path="/api/v1/pools", headers={"X-API-Key": "optiq_testkey"}
+            path="/api/v1/loops", headers={"X-API-Key": "optiq_testkey"}
         )
         expected_response = MagicMock()
         expected_response.status_code = 200
@@ -758,7 +758,7 @@ class TestMiddlewareAuthEndpointRateLimit:
 
         request = _make_request(
             method="POST",
-            path="/api/v1/agent/select",
+            path="/api/v1/select",
             headers={"X-API-Key": "optiq_testkey"},
         )
         call_next = AsyncMock()
@@ -915,7 +915,6 @@ class TestMiddlewareWorkspaceKey:
             ("GET", "/api/v1/loops"),
             ("POST", "/api/auth/api-keys"),
             ("GET", "/api/v1/select"),
-            ("POST", "/api/v1/agent/select"),
         ],
     )
     @patch("proxysvc.transport.http.auth.middleware.settings")

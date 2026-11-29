@@ -1,22 +1,19 @@
-"""integration tests for the stripe-sourced usage endpoint + free hard-cap mapping."""
+"""integration tests for the stripe-sourced usage endpoint."""
 
 from __future__ import annotations
 
 from datetime import datetime
 from datetime import timezone
-from unittest.mock import AsyncMock
 from unittest.mock import MagicMock
 
 import qbrixstore.postgres.session as _session_module
 from qbrixstore.postgres.models import User
 
-from proxysvc.core.error import UsageLimitError
 from proxysvc.ee.billing.repository import SubscriptionRepository
 
 from svc.proxy.tests.integration.http.conftest import as_tenant
 
 USAGE_ROUTE = "/api/v1/ee/billing/usage"
-SELECT_ROUTE = "/api/v1/agent/select"
 
 
 async def _seed_subscription(
@@ -138,20 +135,3 @@ class TestUsageEndpoint:
             response = await client.get(USAGE_ROUTE)
 
         assert response.status_code == 404, response.text
-
-
-class TestFreeHardCapMapping:
-    async def test_usage_limit_maps_to_429(self, client, wired_app):
-        # the meter runs at the very top of select(); a quota breach there must
-        # surface as a 429 with a code distinct from the abuse rate limiter.
-        wired_app.svc.entitlements.on_selection = AsyncMock(
-            side_effect=UsageLimitError("over quota")
-        )
-
-        response = await client.post(
-            SELECT_ROUTE,
-            json={"experiment_id": "exp-x", "context": {"id": "ctx-1"}},
-        )
-
-        assert response.status_code == 429, response.text
-        assert response.json()["code"] == "USAGE_LIMIT_EXCEEDED"

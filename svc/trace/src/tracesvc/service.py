@@ -9,9 +9,7 @@ from typing import Sequence
 from qbrixlog import get_logger
 from qbrixstore.clickhouse.client import ClickHouseClient
 from qbrixstore.clickhouse.migrations import create_tables
-from qbrixstore.event import AuditEvent
 from qbrixstore.event import Event
-from qbrixstore.event import FeedbackEvent
 from qbrixstore.event import MetricEvent
 from qbrixstore.event import MilestoneEvent
 from qbrixstore.event import SelectionEvent
@@ -32,7 +30,7 @@ CONSUMER_GROUP = "trace"
 
 
 class TraceService:
-    """service for persisting selection, feedback, audit and metric events to
+    """service for persisting selection, metric and milestone events to
     clickhouse.
 
     every stream is consumed identically — accumulate a batch, insert it, ack
@@ -48,8 +46,6 @@ class TraceService:
         self._stats: dict[str, dict] = defaultdict(
             lambda: {
                 "selections": 0,
-                "feedback": 0,
-                "audit": 0,
                 "metric": 0,
                 "milestones": 0,
                 "last_write": 0,
@@ -117,10 +113,6 @@ class TraceService:
             topology.SELECTION, redis_settings, self._handle_selection
         )
         await self._start_worker(
-            topology.FEEDBACK, redis_settings, self._handle_feedback
-        )
-        await self._start_worker(topology.AUDIT, redis_settings, self._handle_audit)
-        await self._start_worker(
             topology.EVENT, redis_settings, self._handle_metric_event
         )
         await self._start_worker(
@@ -134,7 +126,7 @@ class TraceService:
 
         # each worker drains its buffer through its handler before returning.
         # that drain is the only thing between buffered rows and losing them: they
-        # are memory-only, and on qbrix:feedback cortex's ack may already have
+        # are memory-only, and on a single-group stream the ack has already
         # deleted them from the stream.
         #
         # concurrently, because the drains are independent and a pod's
@@ -194,26 +186,6 @@ class TraceService:
             "selection",
             lambda event: f"{event.tenant_id}:{event.experiment_id}",
             stamped=True,
-        )
-
-    async def _handle_feedback(
-        self, batch: list[tuple[str, FeedbackEvent]]
-    ) -> Sequence[str]:
-        return await self._persist(
-            batch,
-            self._clickhouse.insert_feedback_events,
-            "feedback",
-            "feedback",
-            lambda event: f"{event.tenant_id}:{event.experiment_id}",
-        )
-
-    async def _handle_audit(self, batch: list[tuple[str, AuditEvent]]) -> Sequence[str]:
-        return await self._persist(
-            batch,
-            self._clickhouse.insert_audit_events,
-            "audit",
-            "audit",
-            lambda event: f"{event.tenant_id}:audit",
         )
 
     async def _handle_milestone(

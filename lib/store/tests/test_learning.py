@@ -9,7 +9,6 @@ import pytest
 from redis.asyncio.client import Pipeline
 from redis.exceptions import WatchError
 
-from qbrixstore.event import FeedbackEvent
 from qbrixstore.event import SelectionEvent
 from qbrixstore.redis.client import Learning
 from qbrixstore.redis.client import RedisClient
@@ -23,17 +22,21 @@ TENANT = "t1"
 EXPERIMENT = "exp"
 
 
-def make_feedback() -> FeedbackEvent:
-    return FeedbackEvent(
+def make_selection() -> SelectionEvent:
+    return SelectionEvent(
         tenant_id=TENANT,
         experiment_id=EXPERIMENT,
         request_id="req",
+        event_id="evt",
+        arm_id="arm",
+        arm_name="arm",
         arm_index=0,
-        reward=1.0,
+        is_default=False,
         context_id="ctx",
         context_vector=[],
         context_metadata={},
         timestamp_ms=1_000,
+        policy="beta_ts",
     )
 
 
@@ -47,7 +50,7 @@ async def store(redis_server) -> RedisClient:
 
 @pytest.fixture
 async def cortex(redis_server) -> RedisStreamConsumer:
-    consumer = RedisStreamConsumer(topology.FEEDBACK, "cortex")
+    consumer = RedisStreamConsumer(topology.SELECTION, "trace")
     await consumer.connect()
     await consumer.ensure_group()
     yield consumer
@@ -55,10 +58,10 @@ async def cortex(redis_server) -> RedisStreamConsumer:
 
 
 async def deliver(n: int, consumer: RedisStreamConsumer) -> list[str]:
-    publisher = RedisStreamPublisher(topology.FEEDBACK)
+    publisher = RedisStreamPublisher(topology.SELECTION)
     await publisher.connect()
     for _ in range(n):
-        await publisher.publish(make_feedback())
+        await publisher.publish(make_selection())
     await publisher.close()
     return [mid for mid, _ in await consumer.consume(batch_size=n, block_ms=0)]
 
@@ -241,31 +244,6 @@ class TestReadLearning:
         assert final.params == {"n": 50}
 
 
-class TestResetAndDelete:
-    async def seed(self, store):
-        await store.set_experiment(TENANT, EXPERIMENT, {"policy": "beta_ts"})
-        await store.apply_learning(
-            TENANT, EXPERIMENT, counting(["1-0"]), lambda pipe: None
-        )
-        assert (await store.read_learning(TENANT, EXPERIMENT)).applied == 1
-
-    async def test_reset_clears_params_and_record(self, store):
-        await self.seed(store)
-
-        await store.reset_learning(TENANT, EXPERIMENT)
-
-        assert await store.read_learning(TENANT, EXPERIMENT) == Learning(params=None)
-        assert await store.get_experiment(TENANT, EXPERIMENT) is not None
-
-    async def test_delete_experiment_clears_the_record_too(self, store, control):
-        await self.seed(store)
-
-        await store.delete_experiment(TENANT, EXPERIMENT)
-
-        assert await store.read_learning(TENANT, EXPERIMENT) == Learning(params=None)
-        assert not await control.exists(store._learning_key(TENANT, EXPERIMENT))
-
-
 class TestRestoreLearning:
     async def test_writes_params_and_record_and_returns_what_it_replaced(self, store):
         await store.apply_learning(
@@ -326,23 +304,7 @@ class TestStageAck:
         await trace.ensure_group()
         publisher = RedisStreamPublisher(topology.SELECTION)
         await publisher.connect()
-        await publisher.publish(
-            SelectionEvent(
-                tenant_id=TENANT,
-                experiment_id=EXPERIMENT,
-                request_id="req",
-                event_id="evt",
-                arm_id="arm",
-                arm_name="arm",
-                arm_index=0,
-                is_default=False,
-                context_id="ctx",
-                context_vector=[],
-                context_metadata={},
-                timestamp_ms=1_000,
-                policy="beta_ts",
-            )
-        )
+        await publisher.publish(make_selection())
         ids = [mid for mid, _ in await trace.consume(batch_size=1, block_ms=0)]
 
         await trace.ack(ids)

@@ -64,7 +64,7 @@ def _make_api_key_record(**overrides):
         "key_hash": "abc123",
         "name": "Test Key",
         "rate_limit_per_minute": 100,
-        "scopes": ["pool:read"],
+        "scopes": ["loop:read"],
         "is_active": True,
         "created_at": datetime(2024, 1, 1),
         "last_used_at": None,
@@ -460,7 +460,7 @@ class TestAuthServiceAPIKey:
         mock_user_repo = AsyncMock()
         mock_user_repo.get = AsyncMock(return_value=user)
 
-        api_key = _make_api_key_record(scopes=["experiment:read", "experiment:write"])
+        api_key = _make_api_key_record(scopes=["loop:read", "loop:write"])
         mock_key_repo = AsyncMock()
         mock_key_repo.count_by_tenant = AsyncMock(return_value=0)
         mock_key_repo.create = AsyncMock(return_value=api_key)
@@ -661,7 +661,7 @@ class TestAuthServicePermissions:
         mock_repo.get = AsyncMock(return_value=user)
 
         with patch("proxysvc.mod.auth.service.UserRepository", return_value=mock_repo):
-            result = await AuthService.check_user_permission("u-1", "experiment:delete")
+            result = await AuthService.check_user_permission("u-1", "loop:write")
 
         assert result is True
 
@@ -677,7 +677,7 @@ class TestAuthServicePermissions:
         mock_repo.get = AsyncMock(return_value=user)
 
         with patch("proxysvc.mod.auth.service.UserRepository", return_value=mock_repo):
-            result = await AuthService.check_user_permission("u-1", "experiment:write")
+            result = await AuthService.check_user_permission("u-1", "loop:write")
 
         assert result is False
 
@@ -693,7 +693,7 @@ class TestAuthServicePermissions:
         mock_repo.get = AsyncMock(return_value=user)
 
         with patch("proxysvc.mod.auth.service.UserRepository", return_value=mock_repo):
-            result = await AuthService.check_user_permission("u-1", "experiment:read")
+            result = await AuthService.check_user_permission("u-1", "loop:read")
 
         assert result is True
 
@@ -708,7 +708,7 @@ class TestAuthServicePermissions:
         mock_repo.get = AsyncMock(return_value=None)
 
         with patch("proxysvc.mod.auth.service.UserRepository", return_value=mock_repo):
-            result = await AuthService.check_user_permission("u-missing", "pool:read")
+            result = await AuthService.check_user_permission("u-missing", "loop:read")
 
         assert result is False
 

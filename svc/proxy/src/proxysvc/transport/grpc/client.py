@@ -3,7 +3,6 @@ import logging
 from typing import List, Union, Any, Sequence, Tuple
 import grpc
 
-from qbrixproto import cortex_pb2
 from qbrixproto import cortex_pb2_grpc
 from qbrixproto import common_pb2
 from qbrixproto import motor_pb2
@@ -63,15 +62,6 @@ class CortexClient:
         request = common_pb2.HealthCheckRequest()
         response = await self._stub.Health(request)
         return response.status == common_pb2.HealthCheckResponse.SERVING
-
-    async def flush_batch(self, experiment_id: str) -> int:
-        """drain pending feedback for an experiment, returning events processed."""
-        if self._stub is None:
-            raise RuntimeError("CortexClient not connected. Call connect() first.")
-
-        request = cortex_pb2.FlushBatchRequest(experiment_id=experiment_id)
-        response = await self._stub.FlushBatch(request)
-        return response.events_processed
 
 
 class MotorClient:

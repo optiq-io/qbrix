@@ -34,10 +34,6 @@ def get_proxy_service() -> ProxyService:
     return _proxy_service
 
 
-class StreamLengthResponse(BaseModel):
-    len: int
-
-
 class StreamHealthResponse(BaseModel):
     healthy: bool
 
@@ -77,21 +73,6 @@ async def get_workspace_status(
     learning trails the ledger, in one read."""
     current = await get_proxy_service().status()
     return WorkspaceStatusResponse.model_validate(current, from_attributes=True)
-
-
-@router.get(
-    "/redis/stream/size",
-    status_code=status.HTTP_200_OK,
-    response_model=StreamLengthResponse,
-)
-async def get_cortex_stream_length(
-    tenant_id: str = Depends(get_current_tenant_id),  # noqa
-    user_id: str = Depends(get_current_user_id),  # noqa
-    _user=Depends(require_scopes(["runtime:read"])),
-):
-    svc = get_proxy_service()
-    size = await svc.get_cortex_stream_len()
-    return StreamLengthResponse(len=size)
 
 
 @router.get(

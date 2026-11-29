@@ -15,15 +15,6 @@ data:
   CORTEX_REDIS_PORT: {{ .Values.global.redis.port | quote }}
   CORTEX_REDIS_DB: {{ .Values.global.redis.db | quote }}
 
-  # this replica's consumer identity; the stream and group it joins are fixed
-  # topology, declared in qbrixstore.stream.topology
-  CORTEX_CONSUMER_NAME: {{ .Values.config.stream.consumerName | quote }}
-
-  # batch processing settings
-  CORTEX_BATCH_SIZE: {{ .Values.config.batch.size | quote }}
-  CORTEX_BATCH_TIMEOUT_MS: {{ .Values.config.batch.timeoutMs | quote }}
-  CORTEX_NUM_WORKERS: {{ .Values.config.batch.numWorkers | quote }}
-
   # the ledger the sealer reads
   CORTEX_CLICKHOUSE_HOST: {{ include "cortex.clickhouseHost" . | quote }}
   CORTEX_CLICKHOUSE_PORT: {{ .Values.global.clickhouse.port | quote }}

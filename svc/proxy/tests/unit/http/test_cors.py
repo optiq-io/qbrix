@@ -13,7 +13,6 @@ from httpx import ASGITransport
 from httpx import AsyncClient
 
 from proxysvc.config import ProxySettings
-from proxysvc.transport.http.constant import AGENT_PATH_PREFIX
 from proxysvc.transport.http.cors import AGENT_CORS_POLICY
 from proxysvc.transport.http.cors import AGENT_CORS_PREFIXES
 from proxysvc.transport.http.cors import DEFAULT_CORS_POLICY
@@ -24,9 +23,9 @@ from proxysvc.transport.http.cors import ScopedCORSMiddleware
 FOREIGN_ORIGIN = "https://shop.customer.example"
 CONSOLE_ORIGIN = "http://localhost:3001"
 
-AGENT_SELECT = "/api/v1/agent/select"
-AGENT_FEEDBACK = "/api/v1/agent/feedback"
-MANAGEMENT = "/api/v1/experiments"
+AGENT_SELECT = "/api/v1/select"
+AGENT_FEEDBACK = "/api/v1/outcome"
+MANAGEMENT = "/api/v1/loops"
 
 
 def _preflight_headers(origin: str, method: str = "POST", request_headers: str = ""):
@@ -56,11 +55,7 @@ def scoped_app():
         return {"ok": True}
 
     @app.post(MANAGEMENT)
-    async def experiments() -> dict:
-        return {"ok": True}
-
-    @app.post("/api/v1/agentless")
-    async def agentless() -> dict:
+    async def loops() -> dict:
         return {"ok": True}
 
     app.add_middleware(
@@ -177,27 +172,6 @@ async def test_management_response_withholds_a_foreign_origin(scoped_app):
 
 
 @pytest.mark.unit
-async def test_a_path_merely_prefixed_by_agent_keeps_the_strict_policy(scoped_app):
-    """/api/v1/agentless must not inherit the wildcard — the prefix ends in a slash."""
-    async with await _client(scoped_app) as client:
-        response = await client.post(
-            "/api/v1/agentless", headers={"Origin": FOREIGN_ORIGIN}
-        )
-
-    assert "access-control-allow-origin" not in response.headers
-
-
-@pytest.mark.unit
-def test_the_agent_prefix_matches_the_mounted_router():
-    assert AGENT_SELECT.startswith(AGENT_PATH_PREFIX)
-    assert AGENT_FEEDBACK.startswith(AGENT_PATH_PREFIX)
-    assert not MANAGEMENT.startswith(AGENT_PATH_PREFIX)
-
-
-# ── configurable console origins ──────────────────────────────────────────────
-
-
-@pytest.mark.unit
 @pytest.mark.parametrize(
     "configured,expected",
     [
@@ -227,7 +201,7 @@ async def test_a_configured_origin_gets_credentialed_headers_and_others_do_not()
     app = FastAPI()
 
     @app.post(MANAGEMENT)
-    async def experiments() -> dict:
+    async def loops() -> dict:
         return {"ok": True}
 
     app.add_middleware(

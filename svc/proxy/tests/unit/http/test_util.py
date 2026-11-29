@@ -50,7 +50,7 @@ class TestIpBucketFor:
         )
 
     def test_unknown_path_returns_none(self):
-        assert util.ip_bucket_for("/api/v1/pools") is None
+        assert util.ip_bucket_for("/api/v1/loops") is None
         assert util.ip_bucket_for("/api/auth/profile") is None
 
 

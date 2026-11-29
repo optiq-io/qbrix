@@ -8,7 +8,7 @@ import pytest
 import redis.asyncio as redis
 
 from qbrixstore.config import RedisSettings
-from qbrixstore.event import AuditEvent
+from qbrixstore.event import MilestoneEvent
 from qbrixstore.event import SelectionEvent
 from qbrixstore.redis.streams import RedisStreamConsumer
 from qbrixstore.stream import topology
@@ -36,15 +36,15 @@ def make_selection(tenant_id: str = "t1") -> SelectionEvent:
     )
 
 
-def make_audit() -> AuditEvent:
-    return AuditEvent(
-        name="experiment.created",
+def make_milestone() -> MilestoneEvent:
+    return MilestoneEvent(
+        event_id="m-1",
         tenant_id="t1",
-        actor_id="",
-        resource_type="experiment",
-        resource_id="exp",
+        loop_id="loop",
+        cycle_id="cycle",
+        kind="first_call",
         payload={},
-        timestamp_ms=1_000,
+        at_ms=1_000,
     )
 
 
@@ -219,15 +219,16 @@ class TestAckContract:
         assert pending["pending"] == 2
 
     async def test_delete_on_ack_follows_the_registry(self, redis_server, control):
-        """audit has one group, so an ack deletes; selection has two, so it does not."""
+        """milestone has one group, so an ack deletes; selection has two, so it
+        does not."""
         worker, handler = await make_worker(
-            spec=topology.AUDIT, group="trace", flush_interval_sec=0
+            spec=topology.MILESTONE, group="trace", flush_interval_sec=0
         )
-        await control.xadd(topology.AUDIT.name, make_audit().to_dict())
+        await control.xadd(topology.MILESTONE.name, make_milestone().to_dict())
 
         await run_until(worker, lambda: handler.calls >= 1)
 
-        assert await control.xlen(topology.AUDIT.name) == 0
+        assert await control.xlen(topology.MILESTONE.name) == 0
 
     async def test_fanned_out_stream_keeps_the_entry(self, redis_server, control):
         worker, handler = await make_worker(flush_interval_sec=0)

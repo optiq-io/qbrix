@@ -9,10 +9,21 @@ from google.protobuf.json_format import MessageToDict
 from qbrixproto import loop_pb2
 from qbrixproto import loop_pb2_grpc
 
-from proxysvc.server import unstruct
 from proxysvc.service import ProxyService
 from proxysvc.transport.grpc.auth.context import get_grpc_auth_context
 from proxysvc.transport.grpc.exception.base import UnauthenticatedException
+
+
+def unstruct(value):
+    """undo Struct's one number type, so a property arrives as it would over
+    http: Struct stores every number as a double, json.loads gives an int."""
+    if isinstance(value, float) and value.is_integer():
+        return int(value)
+    if isinstance(value, dict):
+        return {k: unstruct(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [unstruct(v) for v in value]
+    return value
 
 
 def _struct(value: dict) -> struct_pb2.Struct:

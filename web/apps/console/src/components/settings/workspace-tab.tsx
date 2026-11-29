@@ -145,11 +145,6 @@ export function WorkspaceTab() {
           value={user?.usage?.seats ?? "—"}
           sub={capLabel(user?.limits?.max_seats)}
         />
-        <Fact
-          label="Active experiments"
-          value={user?.usage?.active_experiments ?? "—"}
-          sub={capLabel(user?.limits?.max_active_experiments)}
-        />
         <Fact label="Created" value={formatDay(workspace.created_at)} />
       </FactStrip>
 

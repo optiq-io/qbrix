@@ -1,7 +1,6 @@
 """unit tests for the proxysvc openapi schema customizations.
 
 invariants verified:
-  - agent select/feedback routes expose typed response models
   - the {code, detail, context} error envelope is a registered component schema
   - the ErrorCode enum covers every BaseAPIException subclass code
   - standard 4xx/5xx error responses are attached app-wide without clobbering
@@ -37,28 +36,6 @@ def _all_exception_codes() -> set[str]:
     return codes
 
 
-def test_agent_routes_expose_typed_responses(schema: dict) -> None:
-    schemas = schema["components"]["schemas"]
-    assert "AgentSelectResponse" in schemas
-    assert "AgentFeedbackResponse" in schemas
-
-    select = schema["paths"]["/api/v1/agent/select"]["post"]
-    feedback = schema["paths"]["/api/v1/agent/feedback"]["post"]
-
-    assert select["responses"]["200"]["content"]["application/json"]["schema"] == {
-        "$ref": "#/components/schemas/AgentSelectResponse"
-    }
-    assert feedback["responses"]["201"]["content"]["application/json"]["schema"] == {
-        "$ref": "#/components/schemas/AgentFeedbackResponse"
-    }
-
-
-def test_agent_select_response_shape(schema: dict) -> None:
-    """select response is exactly {arm, request_id, is_default} — no learner_* leak."""
-    model = schema["components"]["schemas"]["AgentSelectResponse"]
-    assert set(model["properties"]) == {"arm", "request_id", "is_default"}
-
-
 def test_error_response_schema_registered(schema: dict) -> None:
     schemas = schema["components"]["schemas"]
     assert "ErrorResponse" in schemas
@@ -75,8 +52,8 @@ def test_error_code_enum_covers_all_exception_codes(schema: dict) -> None:
 
 
 def test_standard_errors_attached_without_clobbering(schema: dict) -> None:
-    select = schema["paths"]["/api/v1/agent/select"]["post"]
-    responses = select["responses"]
+    login = schema["paths"]["/api/auth/login"]["post"]
+    responses = login["responses"]
 
     # all standard error codes present and referencing ErrorResponse
     assert _STANDARD_ERROR_CODES <= set(responses)

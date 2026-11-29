@@ -23,8 +23,6 @@ logger = get_logger(__name__)
 # rpc methods that skip authentication
 PUBLIC_METHODS = frozenset(
     {
-        "/qbrix.proxy.ProxyService/Health",
-        "/qbrix.proxy.ProxyService/ListPolicies",
         "/qbrix.auth.AuthService/RegisterUser",
         "/qbrix.auth.AuthService/AuthenticateUser",
     }
@@ -33,8 +31,6 @@ PUBLIC_METHODS = frozenset(
 # only operational (hot-path) rpc methods are rate-limited
 RATE_LIMITED_METHODS = frozenset(
     {
-        "/qbrix.proxy.ProxyService/Select",
-        "/qbrix.proxy.ProxyService/Feedback",
         "/qbrix.loop.LoopService/Select",
         "/qbrix.loop.LoopService/Outcome",
     }

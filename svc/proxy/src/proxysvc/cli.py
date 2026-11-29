@@ -6,8 +6,8 @@ import uvicorn
 
 from qbrixlog import configure_logging
 from qbrixlog import get_logger
-from qbrixproto import proxy_pb2, proxy_pb2_grpc, auth_pb2_grpc
 from qbrixproto import auth_pb2
+from qbrixproto import auth_pb2_grpc
 from qbrixruntime.grpc import bind
 from qbrixruntime.grpc import build_server
 from qbrixruntime.grpc import enable_reflection
@@ -18,7 +18,6 @@ from qbrixruntime.task import drain
 from proxysvc.config import ProxySettings
 from proxysvc.next import next_servicers
 from proxysvc.runtime import ProxyRuntime
-from proxysvc.server import ProxyGRPCServicer
 from proxysvc.transport.grpc.auth.server import AuthGRPCServicer
 from proxysvc.transport.grpc.auth.interceptor import AuthInterceptor
 from proxysvc.transport.grpc.exception.interceptor import ExceptionInterceptor
@@ -34,16 +33,12 @@ def build_grpc_server(
         settings, interceptors=[ExceptionInterceptor(), AuthInterceptor(settings)]
     )
 
-    proxy_pb2_grpc.add_ProxyServiceServicer_to_server(
-        ProxyGRPCServicer(runtime.proxy_service), server
-    )
     auth_pb2_grpc.add_AuthServiceServicer_to_server(
         AuthGRPCServicer(runtime.auth_service), server
     )
 
     enable_reflection(
         server,
-        proxy_pb2.DESCRIPTOR.services_by_name["ProxyService"].full_name,
         auth_pb2.DESCRIPTOR.services_by_name["AuthService"].full_name,
         *next_servicers(server, settings, runtime.proxy_service),
     )
@@ -60,16 +55,11 @@ def build_http_server(settings: ProxySettings, runtime: ProxyRuntime) -> uvicorn
     reason to pay for.
     """
     from proxysvc.transport.http.app import app
-    from proxysvc.transport.http.router.agent import set_proxy_service as set_agent
     from proxysvc.transport.http.router.alert import set_proxy_service as set_alert
     from proxysvc.transport.http.router.change import set_proxy_service as set_change
     from proxysvc.transport.http.router.connection import (
         set_proxy_service as set_connection,
     )
-    from proxysvc.transport.http.router.experiment import (
-        set_proxy_service as set_experiment,
-    )
-    from proxysvc.transport.http.router.gate import set_proxy_service as set_gate
     from proxysvc.transport.http.router.loop import set_proxy_service as set_loop
     from proxysvc.transport.http.router.metric import set_proxy_service as set_metric
     from proxysvc.transport.http.router.milestone import (
@@ -80,7 +70,6 @@ def build_http_server(settings: ProxySettings, runtime: ProxyRuntime) -> uvicorn
         set_proxy_service as set_outcome,
     )
     from proxysvc.transport.http.router.pin import set_proxy_service as set_pin
-    from proxysvc.transport.http.router.pool import set_proxy_service as set_pool
     from proxysvc.transport.http.router.runtime import set_proxy_service as set_runtime
     from proxysvc.transport.http.router.select import set_proxy_service as set_select
     from proxysvc.transport.http.router.inbox import set_proxy_service as set_inbox
@@ -94,10 +83,6 @@ def build_http_server(settings: ProxySettings, runtime: ProxyRuntime) -> uvicorn
     from proxysvc.transport.mcp.server import set_proxy_service as set_mcp
 
     for wire in (
-        set_pool,
-        set_experiment,
-        set_gate,
-        set_agent,
         set_runtime,
         set_metric,
         set_loop,

@@ -1,5 +1,3 @@
-import grpc
-
 from qbrixlog import get_logger
 from qbrixproto import common_pb2, cortex_pb2_grpc
 from qbrixproto import cortex_pb2
@@ -21,34 +19,6 @@ class CortexGRPCServicer(cortex_pb2_grpc.CortexServiceServicer):
 
     def __init__(self, service: CortexService):
         self._service = service
-
-    async def FlushBatch(self, request, context):
-        try:
-            count = await self._service.flush_batch(
-                experiment_id=request.experiment_id or None
-            )
-            return cortex_pb2.FlushBatchResponse(events_processed=count)
-        except Exception as e:
-            logger.error("flush batch failed: %s", e)
-            context.set_code(grpc.StatusCode.INTERNAL)
-            context.set_details(str(e))
-            return cortex_pb2.FlushBatchResponse(events_processed=0)
-
-    async def GetStats(self, request, context):
-        stats_list = self._service.get_stats(
-            experiment_id=request.experiment_id or None
-        )
-        return cortex_pb2.GetStatsResponse(
-            stats=[
-                cortex_pb2.ExperimentStats(
-                    experiment_id=s["experiment_id"],
-                    total_events=s.get("total", 0),
-                    pending_events=s.get("pending", 0),
-                    last_train_timestamp_ms=s.get("last_train", 0),
-                )
-                for s in stats_list
-            ]
-        )
 
     async def Health(self, request, context):
         healthy = await self._service.health()

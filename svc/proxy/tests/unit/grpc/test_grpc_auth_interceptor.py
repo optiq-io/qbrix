@@ -57,10 +57,10 @@ def _make_api_key(user_id="u-1", scopes=None, rate_limit=1000):
     api_key = MagicMock()
     api_key.user_id = user_id
     api_key.scopes = scopes or [
-        "pool:read",
-        "pool:write",
-        "experiment:read",
-        "experiment:write",
+        "agent:read",
+        "agent:write",
+        "loop:read",
+        "loop:write",
     ]
     api_key.rate_limit_per_minute = rate_limit
     return api_key
@@ -68,19 +68,6 @@ def _make_api_key(user_id="u-1", scopes=None, rate_limit=1000):
 
 class TestAuthInterceptorPublicMethods:
     """test that public methods skip authentication."""
-
-    @pytest.mark.asyncio
-    async def test_health_skips_auth(self):
-        settings = ProxySettings(runenv="production")
-        interceptor = AuthInterceptor(settings)
-
-        handler = _make_handler()
-        continuation = AsyncMock(return_value=handler)
-        details = _make_handler_call_details("/qbrix.proxy.ProxyService/Health")
-
-        result = await interceptor.intercept_service(continuation, details)
-        # should return the original handler unchanged
-        assert result is handler
 
     @pytest.mark.asyncio
     async def test_register_user_skips_auth(self):
@@ -108,7 +95,6 @@ class TestAuthInterceptorPublicMethods:
 
     @pytest.mark.asyncio
     async def test_public_methods_list(self):
-        assert "/qbrix.proxy.ProxyService/Health" in PUBLIC_METHODS
         assert "/qbrix.auth.AuthService/RegisterUser" in PUBLIC_METHODS
         assert "/qbrix.auth.AuthService/AuthenticateUser" in PUBLIC_METHODS
 
@@ -123,7 +109,7 @@ class TestAuthInterceptorDevMode:
 
         handler = _make_handler()
         continuation = AsyncMock(return_value=handler)
-        details = _make_handler_call_details("/qbrix.proxy.ProxyService/CreatePool")
+        details = _make_handler_call_details("/qbrix.loop.LoopService/Outcome")
 
         result = await interceptor.intercept_service(continuation, details)
 
@@ -156,7 +142,7 @@ class TestAuthInterceptorDevMode:
         handler = _make_handler()
         continuation = AsyncMock(return_value=handler)
         details = _make_handler_call_details(
-            "/qbrix.proxy.ProxyService/CreatePool",
+            "/qbrix.loop.LoopService/Outcome",
             metadata={},  # empty metadata
         )
 
@@ -172,7 +158,7 @@ class TestAuthInterceptorIdentity:
         handler = _make_handler()
         continuation = AsyncMock(return_value=handler)
         details = _make_handler_call_details(
-            "/qbrix.proxy.ProxyService/CreatePool", metadata=metadata
+            "/qbrix.loop.LoopService/Outcome", metadata=metadata
         )
         result = await interceptor.intercept_service(continuation, details)
         set_grpc_auth_context(None)
@@ -223,7 +209,7 @@ class TestAuthInterceptorAPIKey:
     @patch("proxysvc.mod.auth.operator.auth_operator")
     async def test_valid_api_key_via_metadata(self, mock_auth_operator):
         user = _make_user(tenant_id="t-123", user_id="u-456", role="member")
-        api_key = _make_api_key(user_id="u-456", scopes=["pool:write"])
+        api_key = _make_api_key(user_id="u-456", scopes=["agent:write"])
 
         mock_auth_operator.validate_api_key = AsyncMock(return_value=api_key)
         mock_auth_operator.get_user = AsyncMock(return_value=user)
@@ -235,7 +221,7 @@ class TestAuthInterceptorAPIKey:
         handler = _make_handler()
         continuation = AsyncMock(return_value=handler)
         details = _make_handler_call_details(
-            "/qbrix.proxy.ProxyService/CreatePool",
+            "/qbrix.loop.LoopService/Outcome",
             metadata={"x-api-key": "optiq_testkey123"},
         )
 
@@ -250,7 +236,7 @@ class TestAuthInterceptorAPIKey:
         ctx = get_grpc_auth_context()
         assert ctx.tenant_id == "t-123"
         assert ctx.user_id == "u-456"
-        assert ctx.scopes == ["pool:write"]
+        assert ctx.scopes == ["agent:write"]
 
         mock_auth_operator.validate_api_key.assert_awaited_once_with("optiq_testkey123")
         set_grpc_auth_context(None)
@@ -260,7 +246,7 @@ class TestAuthInterceptorAPIKey:
     async def test_valid_api_key_via_bearer(self, mock_auth_operator):
         """api key passed via authorization: Bearer optiq_... should work."""
         user = _make_user(tenant_id="t-123")
-        api_key = _make_api_key(scopes=["pool:write"])
+        api_key = _make_api_key(scopes=["agent:write"])
 
         mock_auth_operator.validate_api_key = AsyncMock(return_value=api_key)
         mock_auth_operator.get_user = AsyncMock(return_value=user)
@@ -272,7 +258,7 @@ class TestAuthInterceptorAPIKey:
         handler = _make_handler()
         continuation = AsyncMock(return_value=handler)
         details = _make_handler_call_details(
-            "/qbrix.proxy.ProxyService/CreatePool",
+            "/qbrix.loop.LoopService/Outcome",
             metadata={"authorization": "Bearer optiq_testkey123"},
         )
 
@@ -296,7 +282,7 @@ class TestAuthInterceptorAPIKey:
         handler = _make_handler()
         continuation = AsyncMock(return_value=handler)
         details = _make_handler_call_details(
-            "/qbrix.proxy.ProxyService/CreatePool",
+            "/qbrix.loop.LoopService/Outcome",
             metadata={"x-api-key": "optiq_invalid"},
         )
 
@@ -326,7 +312,7 @@ class TestAuthInterceptorAPIKey:
         handler = _make_handler()
         continuation = AsyncMock(return_value=handler)
         details = _make_handler_call_details(
-            "/qbrix.proxy.ProxyService/CreatePool",
+            "/qbrix.loop.LoopService/Outcome",
             metadata={"x-api-key": "optiq_testkey"},
         )
 
@@ -355,7 +341,7 @@ class TestAuthInterceptorAPIKey:
         handler = _make_handler()
         continuation = AsyncMock(return_value=handler)
         details = _make_handler_call_details(
-            "/qbrix.proxy.ProxyService/Select",
+            "/qbrix.loop.LoopService/Select",
             metadata={"x-api-key": "optiq_testkey"},
         )
 
@@ -372,7 +358,7 @@ class TestAuthInterceptorAPIKey:
     @pytest.mark.asyncio
     @patch("proxysvc.mod.auth.operator.auth_operator")
     async def test_management_path_skips_rate_limit(self, mock_auth_operator):
-        """non-agent rpc methods should not be rate-limited."""
+        """rpc methods off the request path should not be rate-limited."""
         api_key = _make_api_key(rate_limit=100)
         user = _make_user()
 
@@ -387,7 +373,7 @@ class TestAuthInterceptorAPIKey:
         handler = _make_handler()
         continuation = AsyncMock(return_value=handler)
         details = _make_handler_call_details(
-            "/qbrix.proxy.ProxyService/CreatePool",
+            "/qbrix.auth.AuthService/GetUser",
             metadata={"x-api-key": "optiq_testkey"},
         )
 
@@ -415,7 +401,7 @@ class TestAuthInterceptorJWT:
         handler = _make_handler()
         continuation = AsyncMock(return_value=handler)
         details = _make_handler_call_details(
-            "/qbrix.proxy.ProxyService/GetPool",
+            "/qbrix.loop.LoopService/Select",
             metadata={"authorization": "Bearer eyJhbGciOiJIUzI1NiJ9.fake"},
         )
 
@@ -443,7 +429,7 @@ class TestAuthInterceptorJWT:
         handler = _make_handler()
         continuation = AsyncMock(return_value=handler)
         details = _make_handler_call_details(
-            "/qbrix.proxy.ProxyService/GetPool",
+            "/qbrix.loop.LoopService/Select",
             metadata={"authorization": "Bearer invalid.jwt.token"},
         )
 
@@ -470,7 +456,7 @@ class TestAuthInterceptorJWT:
         handler = _make_handler()
         continuation = AsyncMock(return_value=handler)
         details = _make_handler_call_details(
-            "/qbrix.proxy.ProxyService/GetPool",
+            "/qbrix.loop.LoopService/Select",
             metadata={"authorization": "Bearer some.jwt.token"},
         )
 
@@ -500,7 +486,7 @@ class TestAuthInterceptorJWT:
         handler = _make_handler()
         continuation = AsyncMock(return_value=handler)
         details = _make_handler_call_details(
-            "/qbrix.proxy.ProxyService/Feedback",
+            "/qbrix.loop.LoopService/Outcome",
             metadata={"authorization": "Bearer some.jwt.token"},
         )
 
@@ -525,7 +511,7 @@ class TestAuthInterceptorMissingCredentials:
         handler = _make_handler()
         continuation = AsyncMock(return_value=handler)
         details = _make_handler_call_details(
-            "/qbrix.proxy.ProxyService/CreatePool",
+            "/qbrix.loop.LoopService/Outcome",
             metadata={},
         )
 
@@ -546,7 +532,7 @@ class TestAuthInterceptorMissingCredentials:
         handler = _make_handler()
         continuation = AsyncMock(return_value=handler)
         details = _make_handler_call_details(
-            "/qbrix.proxy.ProxyService/CreatePool",
+            "/qbrix.loop.LoopService/Outcome",
             metadata={"authorization": "Basic dXNlcjpwYXNz"},
         )
 
@@ -567,7 +553,7 @@ class TestAuthInterceptorScopeAuthorization:
     @patch("proxysvc.mod.auth.operator.auth_operator")
     async def test_sufficient_scope_allowed(self, mock_auth_operator):
         user = _make_user()
-        api_key = _make_api_key(scopes=["pool:write", "pool:read"])
+        api_key = _make_api_key(scopes=["agent:write", "agent:read"])
 
         mock_auth_operator.validate_api_key = AsyncMock(return_value=api_key)
         mock_auth_operator.get_user = AsyncMock(return_value=user)
@@ -579,7 +565,7 @@ class TestAuthInterceptorScopeAuthorization:
         handler = _make_handler()
         continuation = AsyncMock(return_value=handler)
         details = _make_handler_call_details(
-            "/qbrix.proxy.ProxyService/CreatePool",  # requires pool:write
+            "/qbrix.loop.LoopService/Outcome",  # requires agent:write
             metadata={"x-api-key": "optiq_testkey"},
         )
 
@@ -597,7 +583,7 @@ class TestAuthInterceptorScopeAuthorization:
     @patch("proxysvc.mod.auth.operator.auth_operator")
     async def test_insufficient_scope_denied(self, mock_auth_operator):
         user = _make_user()
-        api_key = _make_api_key(scopes=["pool:read"])  # only read, not write
+        api_key = _make_api_key(scopes=["agent:read"])  # only read, not write
 
         mock_auth_operator.validate_api_key = AsyncMock(return_value=api_key)
         mock_auth_operator.get_user = AsyncMock(return_value=user)
@@ -609,7 +595,7 @@ class TestAuthInterceptorScopeAuthorization:
         handler = _make_handler()
         continuation = AsyncMock(return_value=handler)
         details = _make_handler_call_details(
-            "/qbrix.proxy.ProxyService/CreatePool",  # requires pool:write
+            "/qbrix.loop.LoopService/Outcome",  # requires agent:write
             metadata={"x-api-key": "optiq_testkey"},
         )
 
@@ -621,7 +607,7 @@ class TestAuthInterceptorScopeAuthorization:
 
         mock_context.abort.assert_awaited_once()
         assert mock_context.abort.call_args[0][0] == grpc.StatusCode.PERMISSION_DENIED
-        assert "pool:write" in mock_context.abort.call_args[0][1]
+        assert "agent:write" in mock_context.abort.call_args[0][1]
 
     @pytest.mark.asyncio
     @patch("proxysvc.mod.auth.operator.auth_operator")
@@ -639,13 +625,13 @@ class TestAuthInterceptorScopeAuthorization:
         handler = _make_handler()
         continuation = AsyncMock(return_value=handler)
         details = _make_handler_call_details(
-            "/qbrix.proxy.ProxyService/DeleteExperiment",  # requires experiment:delete
+            "/qbrix.loop.LoopService/Outcome",  # requires agent:write
             metadata={"x-api-key": "optiq_adminkey"},
         )
 
         result = await interceptor.intercept_service(continuation, details)
 
-        # admin should pass even without explicit experiment:delete scope
+        # admin should pass even without explicit agent:write scope
         set_grpc_auth_context(None)
         await result.unary_unary(MagicMock(), MagicMock())
         ctx = get_grpc_auth_context()
@@ -691,11 +677,10 @@ class TestErrorHandler:
 def _every_method() -> list[str]:
     from qbrixproto import auth_pb2
     from qbrixproto import loop_pb2
-    from qbrixproto import proxy_pb2
 
     return sorted(
         f"/{service.full_name}/{method.name}"
-        for module in (proxy_pb2, auth_pb2, loop_pb2)
+        for module in (auth_pb2, loop_pb2)
         for service in module.DESCRIPTOR.services_by_name.values()
         for method in service.methods
     )

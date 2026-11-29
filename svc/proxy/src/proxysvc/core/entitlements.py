@@ -5,13 +5,12 @@ from typing import Protocol
 
 Edition = Literal["oss", "cloud"]
 
-FEATURES = frozenset({"insights", "event_log", "rbac", "sso"})
+FEATURES = frozenset({"rbac", "sso"})
 
 LIMITS = (
     "included_selections_per_month",
     "max_api_keys",
     "max_seats",
-    "max_active_experiments",
 )
 
 

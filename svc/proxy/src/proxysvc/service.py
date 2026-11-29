@@ -11,9 +11,7 @@ from qbrixstore.postgres.session import init_db
 from qbrixstore.clickhouse.client import ClickHouseClient
 from qbrixstore.redis import LoopSelectReason
 from qbrixstore.redis.client import RedisClient
-from qbrixstore.redis.streams import consumer_group_backlog
 from qbrixstore.config import ClickHouseSettings, PostgresSettings, RedisSettings
-from qbrixstore.stream import topology
 
 from proxysvc import edition
 from proxysvc.config import ProxySettings
@@ -21,20 +19,13 @@ from proxysvc.transport.grpc.client import MotorClient
 from proxysvc.transport.grpc.client import CortexClient
 from proxysvc.core.actor import Actor
 from proxysvc.core.entitlements import Entitlements
-from proxysvc.core.error import ReplacedByLoopsError
 from proxysvc.core.events import EventEmitter
-from proxysvc.mod.agent import AgentService
 from proxysvc.mod.change.applied import Applied
 from proxysvc.mod.change.proposal import HAPPENED
 from proxysvc.mod.change.proposal import Waiting
 from proxysvc.mod.change.note import HistoryShow
 from proxysvc.mod.change.service import ChangeService
 from proxysvc.mod.connection.service import ConnectionService
-from proxysvc.mod.experiment.service import ExperimentService
-from proxysvc.mod.gate import GateService
-from proxysvc.mod.gate.config import FeatureGateConfig
-from proxysvc.mod.gate.schema import GateConfigPatchRequest
-from proxysvc.mod.gate.schema import GateConfigRequest
 from proxysvc.mod.pin.service import PinService
 from proxysvc.mod.loop.edit import UNSET
 from proxysvc.mod.loop.edit import StagedContext
@@ -64,7 +55,6 @@ from proxysvc.mod.metric.service import MetricService
 from proxysvc.mod.metric.service import SemanticChange
 from proxysvc.mod.oauth.cimd import CIMDFetcher
 from proxysvc.mod.oauth.service import OAuthService
-from proxysvc.mod.pool.service import PoolService
 from proxysvc.mod.status import Services
 from proxysvc.mod.status import WorkspaceStatus
 from proxysvc.mod.status import workspace_status
@@ -76,8 +66,7 @@ class ProxyService:
     """thin facade over the per-domain services.
 
     builds the collaborators in start() and forwards each public method to
-    the pool / experiment / gate / agent sub-service that owns it. gate-config
-    crud and runtime health checks remain inline.
+    the sub-service that owns it. runtime health checks remain inline.
     """
 
     def __init__(
@@ -90,9 +79,6 @@ class ProxyService:
         self._events: EventEmitter | None = None
         self._motor_client: MotorClient | None = None
         self._cortex_client: CortexClient | None = None
-        self._gate_service: GateService | None = None
-        self._agent_service: AgentService | None = None
-        self._pool_service: PoolService | None = None
         self._change_service: ChangeService | None = None
         self._metric_service: MetricService | None = None
         self._loop_service: LoopService | None = None
@@ -103,7 +89,6 @@ class ProxyService:
         self._milestone_service: MilestoneService | None = None
         self._alert_read_service = AlertReadService()
         self._summary_service: SummaryService | None = None
-        self._experiment_service: ExperimentService | None = None
         self._connection_service: ConnectionService | None = None
         self._oauth_service: OAuthService | None = None
         self._pin_service: PinService | None = None
@@ -156,12 +141,6 @@ class ProxyService:
         )
         await self._cortex_client.connect()
 
-        self._gate_service = GateService(
-            self._redis,
-            self._settings,
-            events=self._events,
-        )
-
         self._build_services()
 
     def _build_services(self) -> None:
@@ -172,15 +151,6 @@ class ProxyService:
         """
         if self._entitlements is None:
             self._entitlements = edition.entitlements(self._settings, self._redis)
-        self._pool_service = PoolService(events=self._events)
-        self._experiment_service = ExperimentService(
-            redis=self._redis,
-            gate_service=self._gate_service,
-            cortex_client=self._cortex_client,
-            events=self._events,
-            settings=self._settings,
-            entitlements=self._entitlements,
-        )
         metric_routes = MetricRouteCache(self._redis.client, self._settings)
         loop_routes = LoopRouteCache(self._redis.client, self._settings)
         self._loop_service = LoopService(redis=self._redis, routes=loop_routes)
@@ -225,15 +195,6 @@ class ProxyService:
             metrics=self._metric_service,
             loops=self._loop_service,
             connections=self._connection_service,
-        )
-        self._agent_service = AgentService(
-            redis=self._redis,
-            gate_service=self._gate_service,
-            motor_client=self._motor_client,
-            events=self._events,
-            settings=self._settings,
-            experiment_service=self._experiment_service,
-            entitlements=self._entitlements,
         )
         self._oauth_service = OAuthService(
             redis=self._redis,
@@ -316,212 +277,6 @@ class ProxyService:
             await self._redis.close()
         if self._clickhouse:
             self._clickhouse.close()
-
-    def _before_loops(self) -> None:
-        if self._settings.next_enabled:
-            raise ReplacedByLoopsError()
-
-    # pool
-
-    async def create_pool(
-        self, tenant_id: str, name: str, arms: list[dict], *, actor: Actor
-    ) -> dict:
-        self._before_loops()
-        return await self._pool_service.create_pool(tenant_id, name, arms, actor=actor)
-
-    async def get_pool(self, tenant_id: str, pool_id: str) -> dict | None:
-        return await self._pool_service.get_pool(tenant_id, pool_id)
-
-    async def list_pools(
-        self, tenant_id: str, limit: int = 100, offset: int = 0
-    ) -> list[dict]:
-        return await self._pool_service.list_pools(tenant_id, limit, offset)
-
-    async def update_pool(
-        self, tenant_id: str, pool_id: str, *, actor: Actor, **kwargs
-    ) -> dict | None:
-        self._before_loops()
-        return await self._pool_service.update_pool(
-            tenant_id, pool_id, actor=actor, **kwargs
-        )
-
-    async def delete_pool(self, tenant_id: str, pool_id: str, *, actor: Actor) -> bool:
-        self._before_loops()
-        return await self._pool_service.delete_pool(tenant_id, pool_id, actor=actor)
-
-    # experiment
-
-    async def list_pool_experiments(self, tenant_id: str, pool_id: str) -> list[dict]:
-        return await self._experiment_service.list_pool_experiments(tenant_id, pool_id)
-
-    async def create_experiment(
-        self,
-        tenant_id: str,
-        name: str,
-        pool_id: str,
-        policy: str = "",
-        policy_params: dict | None = None,
-        enabled: bool = True,
-        feature_gate_config: GateConfigRequest | None = None,
-        *,
-        actor: Actor,
-        plan_tier: str = "free",
-    ) -> dict:
-        self._before_loops()
-        return await self._experiment_service.create_experiment(
-            tenant_id=tenant_id,
-            name=name,
-            pool_id=pool_id,
-            policy=policy,
-            policy_params=policy_params,
-            enabled=enabled,
-            feature_gate_config=feature_gate_config,
-            actor=actor,
-            plan_tier=plan_tier,
-        )
-
-    async def create_meta_experiment(
-        self,
-        tenant_id: str,
-        name: str,
-        pool_id: str,
-        policy_params: dict,
-        enabled: bool = True,
-        feature_gate_config: GateConfigRequest | None = None,
-        *,
-        actor: Actor,
-        plan_tier: str = "free",
-    ) -> dict:
-        self._before_loops()
-        return await self._experiment_service.create_meta_experiment(
-            tenant_id=tenant_id,
-            name=name,
-            pool_id=pool_id,
-            policy_params=policy_params,
-            enabled=enabled,
-            feature_gate_config=feature_gate_config,
-            actor=actor,
-            plan_tier=plan_tier,
-        )
-
-    async def get_experiment(self, tenant_id: str, experiment_id: str) -> dict | None:
-        return await self._experiment_service.get_experiment(tenant_id, experiment_id)
-
-    async def list_experiments(
-        self,
-        tenant_id: str,
-        limit: int = 100,
-        offset: int = 0,
-        search: str | None = None,
-        enabled: bool | None = None,
-    ) -> list[dict]:
-        return await self._experiment_service.list_experiments(
-            tenant_id=tenant_id,
-            limit=limit,
-            offset=offset,
-            search=search,
-            enabled=enabled,
-        )
-
-    async def update_experiment(
-        self,
-        tenant_id: str,
-        experiment_id: str,
-        *,
-        actor: Actor,
-        plan_tier: str = "free",
-        **kwargs,
-    ) -> dict | None:
-        self._before_loops()
-        return await self._experiment_service.update_experiment(
-            tenant_id,
-            experiment_id,
-            actor=actor,
-            plan_tier=plan_tier,
-            **kwargs,
-        )
-
-    async def delete_experiment(
-        self, tenant_id: str, experiment_id: str, *, actor: Actor
-    ) -> bool:
-        self._before_loops()
-        return await self._experiment_service.delete_experiment(
-            tenant_id, experiment_id, actor=actor
-        )
-
-    async def reset_experiment(
-        self, tenant_id: str, experiment_id: str, *, actor: Actor
-    ) -> dict | None:
-        self._before_loops()
-        return await self._experiment_service.reset_experiment(
-            tenant_id, experiment_id, actor=actor
-        )
-
-    # gate config
-
-    async def create_gate_config(
-        self,
-        tenant_id: str,
-        experiment_id: str,
-        config: GateConfigRequest,
-        *,
-        actor: Actor,
-    ) -> FeatureGateConfig | None:
-        self._before_loops()
-        return await self._gate_service.create_gate_config(
-            tenant_id, experiment_id, config, actor=actor
-        )
-
-    async def get_gate_config(
-        self, tenant_id: str, experiment_id: str
-    ) -> FeatureGateConfig | None:
-        return await self._gate_service.get_config(tenant_id, experiment_id)
-
-    async def update_gate_config(
-        self,
-        tenant_id: str,
-        experiment_id: str,
-        config: GateConfigRequest,
-        *,
-        actor: Actor,
-    ) -> FeatureGateConfig | None:
-        self._before_loops()
-        return await self._gate_service.update_gate_config(
-            tenant_id, experiment_id, config, actor=actor
-        )
-
-    async def patch_gate_config(
-        self,
-        tenant_id: str,
-        experiment_id: str,
-        patch: GateConfigPatchRequest,
-        *,
-        actor: Actor,
-    ) -> FeatureGateConfig | None:
-        self._before_loops()
-        return await self._gate_service.patch_gate_config(
-            tenant_id, experiment_id, patch, actor=actor
-        )
-
-    async def evaluate_gate_config(
-        self,
-        tenant_id: str,
-        experiment_id: str,
-        context_id: str,
-        metadata: dict,
-    ):
-        """dry-run the gate for a sample context; None if no gate is configured."""
-        return await self._gate_service.evaluate_trace(
-            tenant_id, experiment_id, context_id, metadata
-        )
-
-    async def delete_gate_config(
-        self, tenant_id: str, experiment_id: str, *, actor: Actor
-    ) -> bool:
-        self._before_loops()
-        return await self._gate_service.delete_gate_config(
-            tenant_id, experiment_id, actor=actor
-        )
 
     # changes
 
@@ -1048,38 +803,6 @@ class ProxyService:
         self, tenant_id: str, events: list[TrackEvent]
     ) -> list[dict | Exception]:
         return await self._loop_track_service.track_batch(tenant_id, events)
-
-    # agent
-
-    async def select(
-        self,
-        tenant_id: str,
-        experiment_id: str,
-        context_id: str,
-        context_vector: list[float] | None = None,
-        context_metadata: dict | None = None,
-        context_properties: dict | None = None,
-    ) -> dict:
-        self._before_loops()
-        return await self._agent_service.select(
-            tenant_id=tenant_id,
-            experiment_id=experiment_id,
-            context_id=context_id,
-            context_vector=context_vector,
-            context_metadata=context_metadata,
-            context_properties=context_properties,
-        )
-
-    async def feed(self, tenant_id: str, request_id: str, reward: float) -> bool:
-        self._before_loops()
-        return await self._agent_service.feed(tenant_id, request_id, reward)
-
-    # runtime
-
-    async def get_cortex_stream_len(self) -> int | None:
-        return await consumer_group_backlog(
-            self._redis.client, topology.FEEDBACK, "cortex"
-        )
 
     async def health(self) -> bool:
         try:

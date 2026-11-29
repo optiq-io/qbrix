@@ -12,7 +12,6 @@ from proxysvc.mod.auth.scope import ENDPOINT_SCOPES
 from proxysvc.mod.auth.scope import KEY_REFUSED
 from proxysvc.mod.auth.scope import KEY_ROUTES
 from proxysvc.transport.http.auth import util
-from proxysvc.transport.http.constant import AGENT_PATH_PREFIX
 from proxysvc.transport.http.constant import OUTCOME_PATH
 from proxysvc.transport.http.constant import SELECT_PATH
 from proxysvc.transport.http.constant import TRACK_PATH
@@ -59,7 +58,6 @@ class AuthMiddleware(BaseHTTPMiddleware):
         # only operational (hot-path) endpoints are rate-limited;
         # everything else is low-frequency management traffic
         self.rate_limited_paths = {
-            AGENT_PATH_PREFIX,
             SELECT_PATH,
             OUTCOME_PATH,
             TRACK_PATH,

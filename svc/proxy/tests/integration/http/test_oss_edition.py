@@ -18,9 +18,8 @@ import proxysvc.config as _config_module
 import proxysvc.mod.auth.operator as _op_module
 from proxysvc import edition
 from proxysvc.config import ProxySettings
+from proxysvc.core.actor import Actor
 from proxysvc.core.entitlements import Entitlements
-
-from svc.proxy.tests.integration.http.conftest import as_tenant
 
 
 @pytest.fixture
@@ -80,28 +79,6 @@ async def _invite(client: AsyncClient, admin: dict, email: str):
     )
 
 
-async def _create_experiment(client: AsyncClient, pool_id: str, name: str):
-    return await client.post(
-        "/api/v1/experiments",
-        json={
-            "name": name,
-            "pool_id": pool_id,
-            "policy": "RandomPolicy",
-            "policy_params": {},
-            "enabled": True,
-        },
-    )
-
-
-async def _create_pool(client: AsyncClient) -> tuple[str, list[dict]]:
-    resp = await client.post(
-        "/api/v1/pools",
-        json={"name": "pool", "arms": [{"name": "a"}, {"name": "b"}]},
-    )
-    assert resp.status_code == 201, resp.text
-    return resp.json()["id"], resp.json()["arms"]
-
-
 async def _usage_keys(wired_app) -> list[str]:
     return await wired_app.fake_redis.keys("qbrix:tenant:*:usage:*")
 
@@ -119,19 +96,34 @@ async def _demote_a_member(client: AsyncClient, admin: dict):
     )
 
 
-async def _select_once(client: AsyncClient, wired_app, tenant_id: str) -> None:
-    with as_tenant(wired_app.app, tenant_id=tenant_id, plan_tier="free"):
-        pool_id, arms = await _create_pool(client)
-        exp = (await _create_experiment(client, pool_id, "exp")).json()
-        wired_app.motor_mock.select.return_value = {
-            "arm": {k: arms[0][k] for k in ("id", "name", "index")},
-            "policy": "RandomPolicy",
-        }
-        resp = await client.post(
-            "/api/v1/agent/select",
-            json={"experiment_id": exp["id"], "context": {"id": "ctx-1"}},
+async def _select_once(wired_app, tenant_id: str) -> None:
+    svc = wired_app.svc
+    actor = Actor.member("user-ada")
+    await svc.create_metric(
+        tenant_id,
+        name="purchase",
+        semantic="a completed checkout",
+        metric_type="conversion",
+        actor=actor,
+    )
+    draft = (
+        await svc.create_loop(
+            tenant_id,
+            name="Checkout headline",
+            metric="purchase",
+            options=[{"name": "Control"}, {"name": "Urgency"}],
+            actor=actor,
         )
-    assert resp.status_code == 200, resp.text
+    ).value
+    loop = (await svc.launch_loop(tenant_id, draft["key"], actor=actor)).value
+    wired_app.motor_mock.select.return_value = {
+        "arm": {"id": "ignored", "name": "ignored", "index": 0},
+        "policy": "BetaTSPolicy",
+    }
+
+    answer = await svc.select_loop(tenant_id, loop["key"], "unit-1")
+
+    assert answer["reason"] == "live"
 
 
 class TestProfile:
@@ -146,18 +138,11 @@ class TestProfile:
         assert profile["edition"] == "oss"
         assert set(profile["limits"].values()) == {-1}
         assert profile["locked_features"] == []
-        assert profile["features"] == ["event_log", "insights", "rbac"]
+        assert profile["features"] == ["rbac"]
         assert profile["usage"]["selections_this_period"] is None
 
 
 class TestNoCaps:
-    async def test_fourth_active_experiment(self, client, wired_app, tenant_a, oss):
-        with as_tenant(wired_app.app, tenant_id=tenant_a.id, plan_tier="free"):
-            pool_id, _ = await _create_pool(client)
-            for i in range(4):
-                resp = await _create_experiment(client, pool_id, f"exp-{i}")
-                assert resp.status_code == 201, resp.text
-
     async def test_third_api_key(self, auth_client, app_with_db, oss):
         admin = await _founding_admin(auth_client)
 
@@ -183,7 +168,7 @@ class TestNoCaps:
 
 
 class TestSelectionIsNotMetered:
-    async def test_oss_writes_no_usage_counter(self, client, wired_app, tenant_a, oss):
-        await _select_once(client, wired_app, tenant_a.id)
+    async def test_oss_writes_no_usage_counter(self, wired_app, tenant_a, oss):
+        await _select_once(wired_app, tenant_a.id)
 
         assert await _usage_keys(wired_app) == []

@@ -58,7 +58,7 @@ class TestPlan:
         assert _plan().limits(tier) == PLAN_LIMITS[tier]
 
     def test_upgrade_tiers_are_the_granting_tiers_in_order(self):
-        assert _plan().upgrade_tiers("insights") == ["growth", "scale", "enterprise"]
+        assert _plan().upgrade_tiers("rbac") == ["scale", "enterprise"]
         assert _plan().upgrade_tiers("rbac") == ["scale", "enterprise"]
 
     async def test_usage_reads_the_period_counter(self):

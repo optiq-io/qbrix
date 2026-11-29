@@ -1,5 +1,5 @@
 """a decision's request_id: short enough to carry, signed for its workspace,
-spelled one way only, and never mistaken for today's selection token."""
+and spelled one way only."""
 
 from __future__ import annotations
 
@@ -8,7 +8,6 @@ import uuid
 import pytest
 
 from proxysvc.core.error import TokenInvalidError
-from proxysvc.mod.agent.token import SelectionToken
 from proxysvc.mod.loop.token import Decision
 from proxysvc.mod.loop.token import DecisionToken
 from proxysvc.mod.loop.token import DecisionsToken
@@ -94,17 +93,3 @@ def test_an_id_that_is_not_hex_fails_at_encode():
         DecisionToken.encode(
             SECRET, TENANT, Decision(**{**DECISION.__dict__, "loop_id": "loop-1"})
         )
-
-
-def test_a_selection_token_is_not_a_decision():
-    token = SelectionToken.encode(SECRET, TENANT, "exp", 0, "ctx", [], {})
-
-    with pytest.raises(TokenInvalidError, match="not a decision"):
-        DecisionToken.decode(SECRET, token, TENANT)
-
-
-def test_a_decision_is_not_a_selection_token():
-    token = DecisionToken.encode(SECRET, TENANT, DECISION)
-
-    with pytest.raises(TokenInvalidError):
-        SelectionToken.decode(SECRET, token, TENANT)

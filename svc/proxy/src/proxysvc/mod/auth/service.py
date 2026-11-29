@@ -37,7 +37,6 @@ from proxysvc.mod.auth.redirect import safe_redirect
 from proxysvc.mod.auth.scope import ROLE_SCOPES
 from proxysvc.mod.auth.scope import ABUSE_RATE_LIMIT_PER_MINUTE
 from proxysvc.mod.auth.scope import INVITES_PER_TENANT_PER_DAY
-from proxysvc.mod.experiment.repository import ExperimentRepository
 
 logger = logging.getLogger(__name__)
 
@@ -512,13 +511,11 @@ class AuthService:
             api_keys = await APIKeyRepository(session).count_by_tenant(tenant_id)
             members = await UserRepository(session).count_by_tenant(tenant_id)
             pending = await InviteRepository(session).count_pending_by_tenant(tenant_id)
-            experiments = await ExperimentRepository(session, tenant_id).count_active()
 
         return {
             "api_keys": api_keys,
             # create_invite checks members + pending against max_seats
             "seats": members + pending,
-            "active_experiments": experiments,
             **await self._entitlements.usage(tenant_id),
         }
 

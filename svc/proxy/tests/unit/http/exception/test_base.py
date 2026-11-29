@@ -8,7 +8,7 @@ import pytest
 
 from proxysvc.transport.http import exception as exc_module
 from proxysvc.transport.http.exception import BaseAPIException
-from proxysvc.transport.http.exception import PoolHasExperimentsException
+from proxysvc.transport.http.exception import LoopKeyTakenException
 
 
 def _all_exception_classes() -> list[type[BaseAPIException]]:
@@ -40,34 +40,31 @@ def test_codes_are_unique_across_subclasses():
 
 
 def test_to_dict_includes_code_and_detail():
-    exc = PoolHasExperimentsException()
+    exc = LoopKeyTakenException()
     body = exc.to_dict()
-    assert body["code"] == "POOL_HAS_EXPERIMENTS"
-    assert body["detail"] == PoolHasExperimentsException.detail
+    assert body["code"] == "LOOP_KEY_TAKEN"
+    assert body["detail"] == LoopKeyTakenException.detail
     assert "context" not in body
 
 
 def test_to_dict_includes_context_when_provided():
-    exc = PoolHasExperimentsException(context={"pool_id": "p-1", "count": 2})
+    exc = LoopKeyTakenException(context={"key": "checkout"})
     body = exc.to_dict()
-    assert body["code"] == "POOL_HAS_EXPERIMENTS"
-    assert body["context"] == {"pool_id": "p-1", "count": 2}
+    assert body["code"] == "LOOP_KEY_TAKEN"
+    assert body["context"] == {"key": "checkout"}
 
 
 def test_custom_detail_overrides_default():
-    exc = PoolHasExperimentsException(detail="custom message")
+    exc = LoopKeyTakenException(detail="custom message")
     assert exc.to_dict()["detail"] == "custom message"
-    assert exc.to_dict()["code"] == "POOL_HAS_EXPERIMENTS"
+    assert exc.to_dict()["code"] == "LOOP_KEY_TAKEN"
 
 
 @pytest.mark.parametrize(
     "name,expected_code",
     [
-        ("PoolNotFoundException", "POOL_NOT_FOUND"),
-        ("ExperimentLimitException", "EXPERIMENT_LIMIT_REACHED"),
+        ("LoopNotFoundException", "LOOP_NOT_FOUND"),
         ("APIKeyLimitException", "API_KEY_LIMIT_REACHED"),
-        ("InvalidPolicyParamsException", "INVALID_POLICY_PARAMS"),
-        ("LearnerExperimentDeleteException", "LEARNER_EXPERIMENT_DELETE_FORBIDDEN"),
         ("RateLimitedException", "RATE_LIMITED"),
         ("InsufficientScopesException", "INSUFFICIENT_SCOPES"),
         ("InvalidTokenException", "INVALID_TOKEN"),

@@ -6,6 +6,10 @@ from datetime import datetime
 from datetime import timezone
 from typing import Any
 
+import grpc
+from pydantic import ValidationError
+from redis.exceptions import RedisError
+
 from qbrixlog import get_logger
 from qbrixstore.event import MilestoneEvent
 from qbrixstore.event import SelectionEvent
@@ -17,11 +21,11 @@ from qbrixstore.redis import SelectOutcome
 
 from proxysvc.config import ProxySettings
 from proxysvc.core.entitlements import Entitlements
+from proxysvc.core.error import BaseAPIError
 from proxysvc.core.error import DecisionContextError
 from proxysvc.core.error import ExperimentNotFoundError
 from proxysvc.core.error import LoopNotFoundError
 from proxysvc.core.events import EventEmitter
-from proxysvc.mod.agent.service import classify_select_error
 from proxysvc.mod.loop.delivery import Exclusion
 from proxysvc.mod.loop.route import LoopRoute
 from proxysvc.mod.loop.route import LoopRouteCache
@@ -53,12 +57,26 @@ def _check_context(unit: Any, properties: Any) -> dict:
     return properties
 
 
+_MOTOR_REASONS = {
+    grpc.StatusCode.DEADLINE_EXCEEDED: SelectErrorReason.MOTOR_TIMEOUT,
+    grpc.StatusCode.UNAVAILABLE: SelectErrorReason.MOTOR_UNAVAILABLE,
+}
+
+
 def _classify(error: Exception) -> tuple[SelectOutcome, SelectErrorReason | None]:
-    """a live loop's cycle that motor can't find is qbrix's misconfiguration,
-    never the caller's unknown id."""
+    """whose failure a select error is: the caller's, or qbrix's and why. a
+    live loop's cycle that motor can't find is qbrix's misconfiguration, never
+    the caller's unknown id."""
     if isinstance(error, ExperimentNotFoundError):
         return SelectOutcome.ERROR, SelectErrorReason.CONFIG
-    return classify_select_error(error)
+    if isinstance(error, BaseAPIError):
+        return SelectOutcome.CLIENT, None
+    if isinstance(error, grpc.aio.AioRpcError):
+        reason = _MOTOR_REASONS.get(error.code(), SelectErrorReason.MOTOR_INTERNAL)
+        return SelectOutcome.ERROR, reason
+    if isinstance(error, (RedisError, ValidationError)):
+        return SelectOutcome.ERROR, SelectErrorReason.STORE
+    return SelectOutcome.ERROR, SelectErrorReason.INTERNAL
 
 
 def _answer(

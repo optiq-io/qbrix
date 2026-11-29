@@ -31,10 +31,8 @@ def _make_user(plan_tier: str):
 
 # feature -> minimum tier
 EXPECTED_MATRIX = {
-    "insights": "growth",
     "sso": "scale",
     "rbac": "scale",
-    "event_log": "scale",
 }
 
 
@@ -59,20 +57,14 @@ class TestFeatureMatrix:
     def test_enterprise_grants_everything(self):
         assert features_for("enterprise") == sorted(FEATURE_MIN_TIER)
 
-    def test_growth_grants_insights_not_event_log(self):
-        granted = features_for("growth")
-        assert "insights" in granted
-        assert "event_log" not in granted
-        assert "rbac" not in granted
+    def test_growth_grants_nothing(self):
+        assert features_for("growth") == []
 
-    def test_scale_grants_rbac_event_log_sso(self):
-        granted = features_for("scale")
-        assert "rbac" in granted
-        assert "event_log" in granted
-        assert "sso" in granted
+    def test_scale_grants_rbac_and_sso(self):
+        assert features_for("scale") == ["rbac", "sso"]
 
     def test_unknown_tier_grants_nothing(self):
-        assert has_feature("pro", "insights") is False
+        assert has_feature("pro", "rbac") is False
         assert features_for("pro") == []
 
     def test_unknown_feature_raises(self):
@@ -80,8 +72,8 @@ class TestFeatureMatrix:
             has_feature("enterprise", "no_such_feature")
 
     def test_accepts_plan_tier_enum(self):
-        assert has_feature(PlanTier.ENTERPRISE, "event_log") is True
-        assert has_feature(PlanTier.FREE, "insights") is False
+        assert has_feature(PlanTier.ENTERPRISE, "rbac") is True
+        assert has_feature(PlanTier.FREE, "rbac") is False
 
 
 class TestRequireFeature:
@@ -92,18 +84,18 @@ class TestRequireFeature:
             _op_module, "auth_operator", SimpleNamespace(entitlements=entitlements)
         )
 
-    @pytest.mark.parametrize("tier", ["growth", "scale", "enterprise"])
+    @pytest.mark.parametrize("tier", ["scale", "enterprise"])
     async def test_allowed_tiers_pass(self, tier):
-        dependency = require_feature("insights")
+        dependency = require_feature("rbac")
         user = _make_user(tier)
 
         result = await dependency(user=user)
 
         assert result is user
 
-    @pytest.mark.parametrize("tier", ["free", "starter"])
+    @pytest.mark.parametrize("tier", ["free", "starter", "growth"])
     async def test_denied_tiers_raise(self, tier):
-        dependency = require_feature("insights")
+        dependency = require_feature("rbac")
         user = _make_user(tier)
 
         with pytest.raises(PlanTierRequiredException) as exc_info:
@@ -113,14 +105,14 @@ class TestRequireFeature:
         assert exc_info.value.status_code == 403
 
     async def test_denied_response_carries_context(self):
-        dependency = require_feature("event_log")
+        dependency = require_feature("sso")
         user = _make_user("growth")
 
         with pytest.raises(PlanTierRequiredException) as exc_info:
             await dependency(user=user)
 
         body = exc_info.value.to_dict()
-        assert body["context"]["feature"] == "event_log"
+        assert body["context"]["feature"] == "sso"
         assert body["context"]["current_tier"] == "growth"
         assert body["context"]["required_tiers"] == ["scale", "enterprise"]
 

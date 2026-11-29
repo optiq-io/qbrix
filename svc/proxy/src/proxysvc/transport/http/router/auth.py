@@ -86,7 +86,6 @@ class PlanLimitsResponse(BaseModel):
     included_selections_per_month: int
     max_api_keys: int
     max_seats: int
-    max_active_experiments: int
 
 
 class TenantUsageResponse(BaseModel):
@@ -94,7 +93,6 @@ class TenantUsageResponse(BaseModel):
 
     api_keys: int
     seats: int
-    active_experiments: int
     selections_this_period: Optional[int] = None
     period_start: Optional[float] = None
     period_end: Optional[float] = None

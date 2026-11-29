@@ -138,10 +138,6 @@ class RedisClient:
         return f"qbrix:tenant:{tenant_id}:experiment:{experiment_id}"
 
     @staticmethod
-    def _gate_key(tenant_id: str, experiment_id: str) -> str:
-        return f"qbrix:tenant:{tenant_id}:gate:{experiment_id}"
-
-    @staticmethod
     def _usage_key(tenant_id: str, period_key: str) -> str:
         return f"qbrix:tenant:{tenant_id}:usage:selections:{period_key}"
 
@@ -243,12 +239,6 @@ class RedisClient:
         raise WatchError(
             f"learning for {tenant_id}/{experiment_id} kept changing during "
             f"{_LEARNING_ATTEMPTS} attempts"
-        )
-
-    async def reset_learning(self, tenant_id: str, experiment_id: str) -> None:
-        await self.client.delete(
-            self._param_key(tenant_id, experiment_id),
-            self._learning_key(tenant_id, experiment_id),
         )
 
     async def server_time_ms(self) -> int:
@@ -381,28 +371,6 @@ class RedisClient:
     ) -> None:
         key = self._experiment_key(tenant_id, experiment_id)
         await self.client.set(key, json.dumps(experiment), ex=ttl)
-
-    async def delete_experiment(self, tenant_id: str, experiment_id: str) -> None:
-        await self.client.delete(
-            self._experiment_key(tenant_id, experiment_id),
-            self._param_key(tenant_id, experiment_id),
-            self._learning_key(tenant_id, experiment_id),
-        )
-
-    async def get_gate_config(self, tenant_id: str, experiment_id: str) -> dict | None:
-        data = await self.client.get(self._gate_key(tenant_id, experiment_id))
-        if data is None:
-            return None
-        return json.loads(data)
-
-    async def set_gate_config(
-        self, tenant_id: str, experiment_id: str, config: dict, ttl: int | None = None
-    ) -> None:
-        key = self._gate_key(tenant_id, experiment_id)
-        await self.client.set(key, json.dumps(config), ex=ttl)
-
-    async def delete_gate_config(self, tenant_id: str, experiment_id: str) -> None:
-        await self.client.delete(self._gate_key(tenant_id, experiment_id))
 
     async def incr_selection_usage(
         self, tenant_id: str, period_key: str, ttl: int

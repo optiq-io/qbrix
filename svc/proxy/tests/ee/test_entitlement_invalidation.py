@@ -214,12 +214,7 @@ class TestFeatureEntitlements:
         await a.bus.publish(TENANT_ID)
         await _settle()
 
-        assert set(features_for(await b.tier_of(user_id))) == {
-            "event_log",
-            "insights",
-            "rbac",
-            "sso",
-        }
+        assert set(features_for(await b.tier_of(user_id))) == {"rbac", "sso"}
 
 
 @pytest.mark.parametrize("tier", ["starter", "growth", "scale", "enterprise"])

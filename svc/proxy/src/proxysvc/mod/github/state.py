@@ -5,8 +5,8 @@ from typing import Literal
 
 from proxysvc.core.error import GitHubStateError
 from proxysvc.core.error import TokenInvalidError
-from proxysvc.mod.agent.token import sign
-from proxysvc.mod.agent.token import verify
+from proxysvc.core.signing import sign
+from proxysvc.core.signing import verify
 
 Step = Literal["created", "installed"]
 
