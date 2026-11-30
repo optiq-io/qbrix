@@ -30,7 +30,7 @@ from proxysvc.config import ProxySettings
 from proxysvc.core import autonomy
 from proxysvc.core.actor import Actor
 from proxysvc.core.console import change_url
-from proxysvc.core.console import changes_url
+from proxysvc.core.console import change_page_url
 from proxysvc.core.console import history_url
 from proxysvc.core.error import ChangeAnsweredError
 from proxysvc.core.error import ChangeNoLongerAppliesError
@@ -1023,7 +1023,7 @@ def register(
                 entry["id"],
             )
         else:
-            url = changes_url(settings.console_origin, entry["id"])
+            url = change_page_url(settings.console_origin, entry["id"])
         change = {
             "id": entry["id"],
             "kind": entry["kind"],
@@ -1134,7 +1134,7 @@ def register(
         result: Callable[[dict, dict], BaseModel],
     ) -> CallToolResult:
         """a change that waits for its person, and where they answer it."""
-        url = changes_url(settings.console_origin, waiting["id"])
+        url = change_page_url(settings.console_origin, waiting["id"])
         change = {**waiting, "url": url}
         entry = await service().get_change_entry(principal.tenant_id, change["id"])
         return _result(waiting_text(entry, url), result(change, entry))
@@ -1517,7 +1517,7 @@ def register(
                 raise error.unknown_change(change)
         except Refusal as refusal:
             return _refused(refusal)
-        url = changes_url(settings.console_origin, entry["id"])
+        url = change_page_url(settings.console_origin, entry["id"])
         return _result(
             f"{_change_line(entry)}\nIn the console: {url}",
             ChangeView(**entry, url=url),
@@ -2739,7 +2739,7 @@ def register(
                     reason=reason,
                 )
             entry = await service().get_change_entry(principal.tenant_id, undo["id"])
-            url = changes_url(settings.console_origin, undo["id"])
+            url = change_page_url(settings.console_origin, undo["id"])
             if undo["status"] == "waiting":
                 return await asked(
                     principal,

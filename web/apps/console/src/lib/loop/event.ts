@@ -89,9 +89,19 @@ function verbOf(entry: ChangeEntry): string {
   return entry.pieces.find((piece) => piece.kind === "text")?.text?.trim() ?? "";
 }
 
+function askedOf(entry: ChangeEntry): ChangeData["asked"] {
+  if (entry.status === "waiting" || entry.status === "declined") return entry.status;
+  return undefined;
+}
+
+function tagOf(entry: ChangeEntry): ChangeData["tag"] {
+  if (entry.undone_by) return { label: `Undone by ${entry.undone_by.who.name ?? "qbrix"}` };
+  if (entry.decision?.answer === "declined") return { label: `Declined by ${entry.decision.who.name ?? "someone"}` };
+  return undefined;
+}
+
 export function toChangeData(entry: ChangeEntry, now: number): ChangeData {
   const at = atMs(entry);
-  const undoer = entry.undone_by;
   return {
     actor: actorOf(entry),
     verb: verbOf(entry),
@@ -100,8 +110,10 @@ export function toChangeData(entry: ChangeEntry, now: number): ChangeData {
     note: entry.note ?? undefined,
     reason: entry.reason ?? undefined,
     // the rail already says the time of a change made today
+    asked: askedOf(entry),
+    declineReason: entry.decision?.answer === "declined" ? (entry.decision.reason ?? undefined) : undefined,
     time: isSameDay(at, now) ? "" : format(at, "HH:mm"),
-    tag: undoer ? { label: `Undone by ${undoer.who.name ?? "qbrix"}` } : undefined,
+    tag: tagOf(entry),
   };
 }
 

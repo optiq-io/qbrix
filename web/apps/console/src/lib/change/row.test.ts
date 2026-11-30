@@ -11,6 +11,14 @@ function entry(overrides: Partial<ChangeEntry> = {}, actor: ChangeActorMark = { 
     verb: "renamed",
     at: new Date(2026, 9, 29, 14, 2).toISOString(),
     status: "applied",
+    who: { kind: "member", user_id: "u1", name: "Ada" },
+    via: null,
+    undoes_id: null,
+    level: null,
+    asked_at: null,
+    decision: null,
+    before: null,
+    after: null,
     reason: null,
     evidence: null,
     request_id: null,
@@ -36,6 +44,28 @@ function entry(overrides: Partial<ChangeEntry> = {}, actor: ChangeActorMark = { 
 describe("toHistoryRow", () => {
   it("always says the time, since the day is the group's", () => {
     expect(toHistoryRow(entry(), NOW).time).toBe("14:02");
+  });
+
+  it("keeps a declined ask with who declined it and why", () => {
+    const row = toHistoryRow(
+      entry({
+        status: "declined",
+        decision: { answer: "declined", who: { kind: "member", user_id: "u1", name: "Mustafa" }, at: null, where: "qbrix", reason: "Not this quarter." },
+      }),
+      NOW,
+    );
+    expect(row.asked).toBe("declined");
+    expect(row.tag).toEqual({ label: "Declined by Mustafa" });
+    expect(row.declineReason).toBe("Not this quarter.");
+  });
+
+  it("leaves an approved change undoable from its row", () => {
+    const row = toHistoryRow(
+      entry({ decision: { answer: "approved", who: { kind: "member", user_id: "u1", name: "Mustafa" }, at: null, where: "qbrix", reason: null } }),
+      NOW,
+    );
+    expect(row.tag).toBeUndefined();
+    expect(row.asked).toBeUndefined();
   });
 
   it("gives a fold its range", () => {

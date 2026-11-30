@@ -30,21 +30,22 @@ const TABS: ObjectTab[] = [
 
 const PROPOSAL: ChangeData = {
   actor: CLAUDE,
-  verb: "proposes a change to",
+  verb: "asks to start a new cycle of",
   target: { kind: "loop", name: "Pricing page CTA", href: "#" },
-  diff: [{ field: "options", after: "Annual first" }],
+  diff: [
+    { field: "option", after: "Annual first" },
+    { field: "cycle", before: "2", after: "3" },
+  ],
   reason:
-    "Annual plans closed 2.4× better from the pricing page in last quarter's sales data. Worth letting the loop test it against the two current options.",
-  consequence: "Options are fixed within a cycle, so this starts cycle 3. Cycle 2 seals and keeps its history.",
-  proposed: true,
+    "Annual plans closed 2.4× better from the pricing page in last quarter's sales data. Worth letting the loop try it beside the two current options.",
+  asked: "waiting",
   status: { state: "new", label: "Waiting on you" },
-  context: "proposed change",
-  time: "2 hours ago",
+  context: "asked at 10:14",
+  time: "",
 };
 
 const PROPOSAL_ACTIONS: ChangeActions = {
   approve: { label: "Approve and start cycle 3", onSelect: () => undefined },
-  askForChanges: () => undefined,
   decline: () => undefined,
 };
 

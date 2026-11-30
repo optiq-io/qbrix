@@ -123,6 +123,21 @@ export const errorRegistry: Record<string, ErrorEntry> = {
     title: "Feature gate not found",
     description: () => "No gate is configured for this experiment yet.",
   },
+  CHANGE_ANSWERED: {
+    title: "Already answered",
+    description: () => "Someone answered this change since the page loaded. Refresh to see how.",
+  },
+  CHANGE_ANSWER_FORBIDDEN: {
+    title: "Only its person can answer this",
+    description: () => "A connection's changes are approved or declined by the person it acts for.",
+  },
+  CONNECTION_NOT_FOUND: {
+    title: "That connection is gone",
+    description: (detail) =>
+      detail.includes("raise_level")
+        ? "It was revoked since it asked, so its level can't be raised. Approve without raising it."
+        : "It may have been revoked. Refresh to see the connections there are now.",
+  },
   GATE_ALREADY_EXISTS: {
     title: "This experiment already has a gate",
     description: () =>

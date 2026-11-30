@@ -36,7 +36,7 @@ LINKS = {
     "history": console.history_url(ORIGIN, "checkout-headline"),
     "loop change": console.change_url(ORIGIN, "loop", "checkout-headline", "c1"),
     "metric change": console.change_url(ORIGIN, "metric", "purchase", "c1"),
-    "changes": console.changes_url(ORIGIN, "c1"),
+    "change": console.change_page_url(ORIGIN, "c1"),
 }
 
 

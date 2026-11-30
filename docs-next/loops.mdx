@@ -501,6 +501,8 @@ curl "$QBRIX_BASE_URL/api/v1/loops/checkout-headline/history?limit=2" \
 | Query | Description |
 |---|---|
 | `show` | `all` (default), `changes`, `notes` or `github` |
+| `who` | `member`, `connection` or `qbrix`, repeatable: only changes by those, without mentions. |
+| `status` | `applied`, `undone`, `waiting` or `declined`, repeatable. Without it, the changes that happened: applied and undone. Add `declined` to read what was asked and turned down, with its `decision.reason`. `GET .../history/counts` takes the same. |
 | `limit` | Entries per page, 50 by default and 200 at most. |
 | `cursor` | The `next_cursor` of the page before. |
 

@@ -956,19 +956,44 @@ export interface LoopServing {
   serving_within_seconds: number;
 }
 
+export type ChangeStatus = "applied" | "undone" | "waiting" | "declined";
+
+export interface ChangeWho {
+  kind: string;
+  user_id: string | null;
+  name: string | null;
+}
+
+export interface ChangeDecision {
+  answer: "approved" | "declined";
+  who: ChangeWho;
+  at: string | null;
+  where: string | null;
+  reason: string | null;
+}
+
 /** one row of GET /v1/changes */
 export interface ChangeEntry {
   id: string;
   kind: string;
   verb: string;
   at: string | null;
-  status: string;
+  status: ChangeStatus;
+  who: ChangeWho;
+  via: { connection_id: string; client: string | null } | null;
+  undoes_id: string | null;
+  level: AutonomyLevel | null;
+  asked_at: string | null;
+  decision: ChangeDecision | null;
   reason: string | null;
   /** a note's own text; null for every other kind */
   note: string | null;
   evidence: DecisionErrorEvidence | { signal?: string } | null;
   request_id: string | null;
   target: { type: string; id: string; key: string | null; name: string | null };
+  /** the target as it was, and as it is or would be: a waiting change's after is its preview */
+  before: Record<string, unknown> | null;
+  after: Record<string, unknown> | null;
   pieces: ChangePiece[];
   diff: { field: string; before: string | null; after: string | null }[];
   undoable: boolean;
@@ -1020,4 +1045,29 @@ export interface ChangeCounts {
   undone: number;
   who: { member: number; connection: number; qbrix: number };
   clients: { name: string; count: number }[];
+}
+
+/** how often a connection asked for a kind of change in the last 30 days, and how many applied */
+export interface InboxAsked {
+  kind: string;
+  count: number;
+  approved: number;
+  since: string;
+}
+
+export interface InboxItem {
+  kind: "change" | "safety_pause" | "warning" | "launch";
+  at: string;
+  change: ChangeEntry | null;
+  asked: InboxAsked | null;
+  loop: { id: string; key: string; name: string } | null;
+}
+
+/** GET /v1/inbox: one person's inbox */
+export interface Inbox {
+  waiting: InboxItem[];
+  notified: InboxItem[];
+  alerts: InboxItem[];
+  suggestions: InboxItem[];
+  webhook: { configured: boolean };
 }

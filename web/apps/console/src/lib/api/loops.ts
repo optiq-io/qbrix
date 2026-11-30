@@ -1,3 +1,4 @@
+import { withListed } from "@/lib/change/filter";
 import { historyParams, type HistoryFilters } from "@/lib/loop/history";
 import { apiFetch } from "./client";
 import type {
@@ -158,7 +159,7 @@ export const loops = {
 
   /** changes and notes newest first; mentions wait for the GitHub filter */
   async history(key: string, filters: HistoryFilters, cursor?: string): Promise<{ entries: ChangeEntry[]; next_cursor: string | null }> {
-    const params = historyParams(filters);
+    const params = withListed(historyParams(filters));
     params.set("limit", String(HISTORY_PAGE));
     if (cursor) params.set("cursor", cursor);
     const page = await apiFetch<LoopHistoryPage>(`${path(key)}/history?${params}`);
@@ -169,7 +170,7 @@ export const loops = {
   },
 
   async historyCounts(key: string, who: HistoryFilters["who"]): Promise<HistoryCounts> {
-    const params = historyParams({ show: "all", who });
+    const params = withListed(historyParams({ show: "all", who }));
     return apiFetch<HistoryCounts>(`${path(key)}/history/counts?${params}`);
   },
 

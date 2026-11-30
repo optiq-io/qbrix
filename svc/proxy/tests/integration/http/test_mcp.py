@@ -807,7 +807,7 @@ class TestChangesAndUndo:
         assert undone["via"]["client"]
         change = result.structured_content["change"]
         assert change["url"] == (
-            f"{proxysvc.config.settings.console_origin}/next/changes?change={change['id']}"
+            f"{proxysvc.config.settings.console_origin}/next/changes/{change['id']}"
         )
 
     async def test_a_repeated_undo_applies_once(self, mcp, wired_app):
@@ -2133,8 +2133,8 @@ class TestAskingFirst:
         assert structured["loop"]["state"] == "draft"
         assert structured["change"]["kind"] == "loop.launch"
         assert structured["change"]["url"] == (
-            f"{proxysvc.config.settings.console_origin}/next/changes"
-            f"?change={structured['change']['id']}"
+            f"{proxysvc.config.settings.console_origin}/next/changes/"
+            f"{structured['change']['id']}"
         )
         text = launched.content[0].text
         assert text.startswith(
@@ -2366,7 +2366,7 @@ class TestAskingInChat:
 
         assert asked == []
         assert launched.structured_content["status"] == "waiting"
-        assert "/changes?change=" in launched.content[0].text
+        assert "/next/changes/" in launched.content[0].text
 
     async def test_an_answer_is_taken_once(self, mcp, wired_app):
         async with _session(
@@ -2544,7 +2544,7 @@ class TestChangeGetAndRename:
         assert entry["via"] is None
         assert entry["reason"] == "support calls it the title"
         assert entry["url"] == (
-            f"{proxysvc.config.settings.console_origin}/next/changes?change={change_id}"
+            f"{proxysvc.config.settings.console_origin}/next/changes/{change_id}"
         )
         text = result.content[0].text
         assert "Mustafa renamed" in text
