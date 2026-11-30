@@ -67,11 +67,13 @@ export function StagedPanel({
   title,
   field,
   action,
+  stacked,
   children,
 }: {
   title: string;
   field?: React.ReactNode;
   action: React.ReactNode;
+  stacked?: boolean;
   children: React.ReactNode;
 }) {
   const panel = useRef<HTMLDivElement>(null);
@@ -83,7 +85,7 @@ export function StagedPanel({
 
   return (
     <div ref={panel} tabIndex={-1} className="rounded-n-panel outline-none">
-      <Consequence title={title} field={field} action={action}>
+      <Consequence title={title} field={field} action={action} stacked={stacked}>
         {children}
       </Consequence>
     </div>

@@ -171,6 +171,7 @@ export const queryKeys = {
 
   inbox: {
     all: ["inbox"] as const,
+    count: ["inbox", "count"] as const,
   },
 
   changes: {

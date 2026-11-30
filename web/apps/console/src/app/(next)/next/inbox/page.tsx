@@ -1,5 +1,11 @@
-import { NextPage } from "@/components/next/shell/page";
+import { Suspense } from "react";
+import { InboxPage } from "@/components/next/inbox/inbox-page";
+import { InboxLoading } from "@/components/next/inbox/loading";
 
-export default function InboxPage() {
-  return <NextPage title="Inbox" />;
+export default function Inbox() {
+  return (
+    <Suspense fallback={<InboxLoading />}>
+      <InboxPage />
+    </Suspense>
+  );
 }

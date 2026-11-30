@@ -240,25 +240,17 @@ function DeclineStep({
   );
 }
 
-export function ChangePageView({ id }: { id: string }) {
+export function ChangeBody({ entry, now }: { entry: ChangeEntry; now: number }) {
   const { user } = useAuth();
   const frozen = useFrozen();
-  const [now] = useState(() => Date.now());
   const [declining, setDeclining] = useState(false);
   const [raise, setRaise] = useState(false);
   const { approve, decline, pending, refusalFor } = useAnswer();
 
-  const detail = useQuery({
-    queryKey: queryKeys.changes.detail(id),
-    queryFn: () => changes.get(id),
-    staleTime: 0,
-    retry: (count, error) => !isMissing(error) && count < 1,
-  });
-  const entry = detail.data;
-  const answerable = entry ? canAnswer(entry, user) : false;
+  const answerable = canAnswer(entry, user);
   const mine = answerable && !frozen;
-  const loopKey = entry?.target.type === "loop" ? entry.target.key : null;
-  const startsCycle = entry?.status === "waiting" && entry.diff.some((difference) => difference.field === "cycle");
+  const loopKey = entry.target.type === "loop" ? entry.target.key : null;
+  const startsCycle = entry.status === "waiting" && entry.diff.some((difference) => difference.field === "cycle");
 
   const results = useQuery({
     queryKey: queryKeys.loops.results(loopKey ?? "", "cycle"),
@@ -270,8 +262,58 @@ export function ChangePageView({ id }: { id: string }) {
     queryFn: () => inbox.get(),
     enabled: mine,
     staleTime: 0,
-    select: (read) => read.waiting.find((item) => item.change?.id === id)?.asked ?? null,
+    select: (read) => read.waiting.find((item) => item.change?.id === entry.id)?.asked ?? null,
   });
+
+  const page = toChangePage(entry, user, now);
+  const data = loopKey ? { ...page, target: { ...page.target, href: routes.next.loop(loopKey) } } : page;
+  const refusal = refusalFor(entry.id);
+  const shift = startsCycle ? cycleShift(entry, results.data) : null;
+  const raised = mine && asked.data && entry.via?.client ? raiseLine(entry.via.client, asked.data.kind) : null;
+
+  return (
+    <Change
+      layout="inbox"
+      change={data}
+      canEdit={mine}
+      actions={
+        declining
+          ? undefined
+          : {
+              approve: refusal ? undefined : { label: approveLabel(entry), onSelect: () => approve(entry.id, raise) },
+              decline: () => setDeclining(true),
+            }
+      }
+      after={
+        !mine ? undefined : declining ? (
+          <DeclineStep
+            pending={pending}
+            onKeep={() => setDeclining(false)}
+            onDecline={(reason) => decline(entry.id, reason)}
+          />
+        ) : raised && asked.data && !refusal ? (
+          <RaiseLevel line={raised} hint={askedHint(asked.data)} checked={raise} onChange={setRaise} />
+        ) : undefined
+      }
+    >
+      {shift && <WhatChanges shift={shift} />}
+      {entry.status !== "declined" && <NewOptions entry={entry} />}
+      {refusal && <BlockedBy refusal={refusal} now={now} />}
+    </Change>
+  );
+}
+
+export function ChangePageView({ id }: { id: string }) {
+  const { user } = useAuth();
+  const [now] = useState(() => Date.now());
+
+  const detail = useQuery({
+    queryKey: queryKeys.changes.detail(id),
+    queryFn: () => changes.get(id),
+    staleTime: 0,
+    retry: (count, error) => !isMissing(error) && count < 1,
+  });
+  const entry = detail.data;
 
   if (isMissing(detail.error)) notFound();
   if (detail.isError && !entry) {
@@ -285,12 +327,7 @@ export function ChangePageView({ id }: { id: string }) {
   }
   if (!entry) return <Loading />;
 
-  const page = toChangePage(entry, user, now);
-  const data = loopKey ? { ...page, target: { ...page.target, href: routes.next.loop(loopKey) } } : page;
-  const refusal = refusalFor(entry.id);
-  const shift = startsCycle ? cycleShift(entry, results.data) : null;
-  const raised = mine && asked.data && entry.via?.client ? raiseLine(entry.via.client, asked.data.kind) : null;
-  const waitingOnSomeone = entry.status === "waiting" && !answerable;
+  const waitingOnSomeone = entry.status === "waiting" && !canAnswer(entry, user);
 
   return (
     <ObjectPage
@@ -299,34 +336,7 @@ export function ChangePageView({ id }: { id: string }) {
       viewOnly={waitingOnSomeone ? `asked by ${entry.who.name ?? "someone"}'s connection` : undefined}
       bodyClassName={BODY}
     >
-      <Change
-        layout="inbox"
-        change={data}
-        canEdit={mine}
-        actions={
-          declining
-            ? undefined
-            : {
-                approve: refusal ? undefined : { label: approveLabel(entry), onSelect: () => approve(entry.id, raise) },
-                decline: () => setDeclining(true),
-              }
-        }
-        after={
-          !mine ? undefined : declining ? (
-            <DeclineStep
-              pending={pending}
-              onKeep={() => setDeclining(false)}
-              onDecline={(reason) => decline(entry.id, reason)}
-            />
-          ) : raised && asked.data && !refusal ? (
-            <RaiseLevel line={raised} hint={askedHint(asked.data)} checked={raise} onChange={setRaise} />
-          ) : undefined
-        }
-      >
-        {shift && <WhatChanges shift={shift} />}
-        {entry.status !== "declined" && <NewOptions entry={entry} />}
-        {refusal && <BlockedBy refusal={refusal} now={now} />}
-      </Change>
+      <ChangeBody key={entry.id} entry={entry} now={now} />
     </ObjectPage>
   );
 }
