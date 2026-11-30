@@ -158,6 +158,7 @@ export const queryKeys = {
     results: (key: string, range: string, cycle?: number) =>
       cycle === undefined ? (["loops", "results", key, range] as const) : (["loops", "results", key, range, cycle] as const),
     cycles: (key: string) => ["loops", "cycles", key] as const,
+    context: (key: string) => ["loops", "context", key] as const,
     editsCheck: (key: string, body: object) => ["loops", "edits-check", key, body] as const,
     changes: (key: string) => ["loops", "changes", key] as const,
     unfoldedChanges: (key: string) => ["loops", "changes", key, "unfolded"] as const,

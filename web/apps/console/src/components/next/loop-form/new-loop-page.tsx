@@ -27,6 +27,7 @@ import {
   type RowErrors,
 } from "@/lib/loop/new-loop";
 import { AfterCreate } from "./after-create";
+import { EngineContextSection } from "./engine-context-section";
 import { MetricSection } from "./metric-section";
 import { OptionsTable } from "./options-table";
 import { Section } from "./section";
@@ -44,6 +45,8 @@ const BLANK: LoopDraft = {
   options: [blankRow("0"), blankRow("1")],
   fallback: null,
   metric: null,
+  engine: null,
+  context: [],
 };
 
 export function NewLoopPage() {
@@ -74,6 +77,7 @@ function NewLoopForm({ ownerName }: { ownerName: string }) {
   const [errors, setErrors] = useState<DraftErrors>({});
   const [refusals, setRefusals] = useState(0);
   const nextRow = useRef(BLANK.options.length);
+  const nextProperty = useRef(0);
   const formRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -222,6 +226,19 @@ function NewLoopForm({ ownerName }: { ownerName: string }) {
           value={draft.metric}
           error={errors.metric}
           onChange={(metric) => edit({ metric }, "metric")}
+        />
+
+        <EngineContextSection
+          engine={draft.engine}
+          context={draft.context}
+          errors={errors.contextRows}
+          error={errors.context}
+          newRowId={() => `property-${(nextProperty.current += 1)}`}
+          onEngine={(engine) => setDraft((current) => ({ ...current, engine }))}
+          onContext={(context) => {
+            setDraft((current) => ({ ...current, context }));
+            setErrors(({ context: _, contextRows: __, ...rest }) => rest);
+          }}
         />
 
         <section className="flex items-center gap-6">

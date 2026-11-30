@@ -9,6 +9,8 @@ import {
   type ConditionRow,
   type Schedule,
 } from "./delivery";
+import { contextDiff, schemaOf, type ContextRow, type ContextRowErrors } from "./context";
+import { engineChip, isVersionSwitch, versionLine } from "./engine";
 import { isFilled, isKey, KEY_RULE, optionKeys, parseConfig, type OptionRow, type RowErrors } from "./new-loop";
 
 export type EditTab = "brief" | "delivery";
@@ -23,7 +25,11 @@ export type StagedEdit =
   | { kind: "fallback"; option: string }
   | { kind: "audience"; conditions: ConditionRow[] }
   | { kind: "rollout"; rollout: number }
-  | { kind: "schedule"; schedule: Schedule };
+  | { kind: "schedule"; schedule: Schedule }
+  /** an engine spec, and the version it resolves to now */
+  | { kind: "engine"; engine: string; version: string }
+  /** the properties ticked, in order */
+  | { kind: "context"; rows: ContextRow[] };
 
 export type EditChoice = "apply" | "keep" | "discard";
 
@@ -35,7 +41,8 @@ export function editId(edit: StagedEdit): string {
 
 export function editPart(edit: StagedEdit): LoopEditPart {
   if (edit.kind === "purpose" || edit.kind === "owner") return "brief";
-  if (edit.kind === "metric" || edit.kind === "option.add" || edit.kind === "option.remove") return "cycle";
+  if (edit.kind === "metric" || edit.kind === "option.add" || edit.kind === "option.remove" || edit.kind === "engine") return "cycle";
+  if (edit.kind === "context") return "context";
   return "delivery";
 }
 
@@ -45,6 +52,8 @@ const TAB: Record<StagedEdit["kind"], EditTab> = {
   metric: "brief",
   "option.add": "brief",
   "option.remove": "brief",
+  engine: "brief",
+  context: "brief",
   fallback: "delivery",
   audience: "delivery",
   rollout: "delivery",
@@ -80,7 +89,7 @@ export function stagedKeys(loop: Pick<Loop, "options">, edits: StagedEdit[]): Ma
   return optionKeys([...existing, ...addedRows(edits).filter(isFilled)]);
 }
 
-export type EditErrors = Record<string, RowErrors & ConditionErrors>;
+export type EditErrors = Record<string, RowErrors & ConditionErrors & ContextRowErrors>;
 
 export type BuiltEdits = { body: LoopEditsBody; errors?: undefined } | { body?: undefined; errors: EditErrors };
 
@@ -94,6 +103,12 @@ export function editsBody(loop: Pick<Loop, "options" | "context">, edits: Staged
     if (edit.kind === "purpose") body.brief = { ...body.brief, purpose: edit.purpose.trim() };
     if (edit.kind === "owner") body.brief = { ...body.brief, owner: edit.owner.id };
     if (edit.kind === "metric") body.cycle = { ...body.cycle, metric: edit.metric.id };
+    if (edit.kind === "engine") body.cycle = { ...body.cycle, engine: edit.engine };
+    if (edit.kind === "context") {
+      const built = schemaOf(edit.rows);
+      if (built.errors) Object.assign(errors, built.errors);
+      else body.context = { context: built.context };
+    }
     if (edit.kind === "fallback") body.delivery = { ...body.delivery, fallback: keys.get(edit.option) ?? edit.option };
     if (edit.kind === "rollout") body.delivery = { ...body.delivery, rollout: edit.rollout };
     if (edit.kind === "schedule") body.delivery = { ...body.delivery, schedule: edit.schedule };
@@ -140,7 +155,7 @@ function optionName(loop: Pick<Loop, "options">, edits: StagedEdit[], option: st
 
 /** what a staged edit changes, read as a change does: verb, target, and its fields before → after */
 export function editLine(
-  loop: Pick<Loop, "purpose" | "owner" | "metric" | "options" | "fallback" | "delivery" | "context">,
+  loop: Pick<Loop, "purpose" | "owner" | "metric" | "options" | "fallback" | "delivery" | "context" | "engine" | "cycle">,
   edits: StagedEdit[],
   edit: StagedEdit,
 ): EditLine {
@@ -181,6 +196,33 @@ export function editLine(
         verb: "Change schedule",
         diff: [{ field: "schedule", before: scheduleLine(loop.delivery.schedule), after: scheduleLine(edit.schedule) }],
       };
+    case "engine": {
+      const cycle = loop.cycle;
+      if (cycle && isVersionSwitch(cycle, edit.engine)) {
+        return {
+          verb: "Change engine version",
+          diff: [
+            {
+              field: "engine version",
+              before: versionLine(cycle.engine, cycle.engine_version),
+              after: versionLine(edit.engine, cycle.engine_version),
+            },
+          ],
+        };
+      }
+      return {
+        verb: "Change engine",
+        diff: [
+          {
+            field: "engine",
+            before: engineChip(cycle?.engine ?? loop.engine, cycle?.engine_version),
+            after: engineChip(edit.engine, edit.version),
+          },
+        ],
+      };
+    }
+    case "context":
+      return { verb: "Change context", diff: contextDiff(loop.context, schemaOf(edit.rows).context ?? null) };
   }
 }
 
@@ -188,6 +230,7 @@ const KIND_WORDS: Record<string, string> = {
   "brief.update": "changes the brief",
   "delivery.update": "changes the delivery",
   "context.update": "changes the context",
+  "engine.version": "changes the engine version",
 };
 
 export function capital(text: string): string {
@@ -225,9 +268,22 @@ export function groupOf(
   // of the delivery, only the fallback rides in a cycle that starts
   if (edit.kind === "audience" || edit.kind === "rollout" || edit.kind === "schedule") return "now";
   const part = editPart(edit);
-  if (plan) return plan.changes.find((change) => change.parts.includes(part))?.kind === "cycle.start" ? "cycle" : "now";
-  const cycleStarts = activeEdits(edits).some((candidate) => editPart(candidate) === "cycle");
-  return part === "cycle" || (cycleStarts && edit.kind === "fallback") ? "cycle" : "now";
+  if (plan) {
+    const change = plan.changes.find((candidate) => candidate.parts.includes(part));
+    // on an engine that learns from context, a context change starts a cycle of its own and can't be undone
+    const starts = change?.kind === "cycle.start" || (change?.kind === "context.update" && !change.undoable);
+    return starts ? "cycle" : "now";
+  }
+  if (edit.kind === "context") return loop.cycle?.context ? "cycle" : "now";
+  const cycleEdits = activeEdits(edits).filter((candidate) => editPart(candidate) === "cycle");
+  const switchesVersion = cycleEdits.length === 1 && versionSwitch(loop, cycleEdits[0]);
+  if (part === "cycle") return switchesVersion ? "now" : "cycle";
+  return edit.kind === "fallback" && cycleEdits.length > 0 && !switchesVersion ? "cycle" : "now";
+}
+
+/** an engine edit that only switches between following the major and staying on the minor the cycle runs */
+function versionSwitch(loop: Pick<Loop, "cycle">, edit: StagedEdit): boolean {
+  return edit.kind === "engine" && loop.cycle !== null && isVersionSwitch(loop.cycle, edit.engine);
 }
 
 export function editGroup(

@@ -3,7 +3,8 @@ import { StateBadge } from "@qbrix/ui/next/state";
 import { RailLine } from "@qbrix/ui/next/time-rail";
 import { cn } from "@qbrix/ui/lib/utils";
 import type { ChangeEntry, Loop, LoopCycleDetail, LoopResults } from "@/lib/api/types";
-import { cycleDates, cycleFacts, cycleOptions, engineLabel, type CycleOptionRow } from "@/lib/loop/cycle";
+import { cycleDates, cycleFacts, cycleOptions, type CycleOptionRow } from "@/lib/loop/cycle";
+import { engineLabel } from "@/lib/loop/engine";
 import { actorOf, sentence } from "@/lib/loop/event";
 import { LOOP_STATE } from "@/lib/loop/status";
 

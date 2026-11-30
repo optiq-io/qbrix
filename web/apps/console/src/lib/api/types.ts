@@ -663,6 +663,8 @@ export interface Engine {
   latest: string;
   versions: string[];
   suits: string;
+  learns_from: string;
+  needs: string;
   needs_context: boolean;
 }
 
@@ -756,6 +758,9 @@ export interface CreateLoopBody {
   options: { name: string; key: string; config: Record<string, unknown> }[];
   /** an option's key */
   fallback: string;
+  /** an engine spec; left out, the default engine's latest major */
+  engine?: string;
+  context?: ContextSchema | null;
 }
 
 export type LoopEditPart = "brief" | "cycle" | "delivery" | "context";

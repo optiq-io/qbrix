@@ -16,7 +16,8 @@ import type { ChangeEntry, HistoryCounts, Loop, LoopCycleDetail } from "@/lib/ap
 import type { ChangeWho } from "@/lib/change/filter";
 import { canUndo } from "@/lib/change/row";
 import type { LoopStatus } from "@/lib/header/status";
-import { cycleDates, engineLabel } from "@/lib/loop/cycle";
+import { cycleDates } from "@/lib/loop/cycle";
+import { engineLabel } from "@/lib/loop/engine";
 import { toChangeData } from "@/lib/loop/event";
 import { nowLine } from "@/lib/loop/fact";
 import {

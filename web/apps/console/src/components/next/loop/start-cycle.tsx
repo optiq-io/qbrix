@@ -14,7 +14,6 @@ import { queryKeys } from "@/lib/api/query-keys";
 import type { ApiError, CycleStartBody, Loop, LoopResults } from "@/lib/api/types";
 import {
   droppedFallback,
-  engineLabel,
   nextCycleRows,
   nextFallback,
   startConsequence,
@@ -23,6 +22,7 @@ import {
   type StartDraft,
   type StartErrors,
 } from "@/lib/loop/cycle";
+import { engineLabel } from "@/lib/loop/engine";
 import { fallbackName, percent } from "@/lib/loop/fact";
 import { isFilled, optionKeys, type RowErrors } from "@/lib/loop/new-loop";
 import { useNewCycle } from "./new-cycle";

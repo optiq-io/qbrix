@@ -6,6 +6,7 @@ import type {
   CreateLoopBody,
   HistoryCounts,
   Loop,
+  LoopContextRead,
   LoopCycleDetail,
   LoopEdited,
   LoopEditsBody,
@@ -125,6 +126,11 @@ export const loops = {
   /** what applying these edits would do; refuses what the apply would refuse */
   async checkEdits(key: string, body: LoopEditsBody): Promise<LoopEditsPlan> {
     return apiFetch<LoopEditsPlan>(`${path(key)}/edits/check`, { method: "POST", body: JSON.stringify(body) });
+  },
+
+  /** what the last day's decisions carried, per declared property and for the ones sent but not declared */
+  async context(key: string): Promise<LoopContextRead> {
+    return apiFetch<LoopContextRead>(`${path(key)}/context`);
   },
 
   /** the current cycle unless a cycle's number is given */

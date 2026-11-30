@@ -53,14 +53,6 @@ export function MetricSection({
         )}
       </Section>
 
-      <Section title="Engine and context" note="engines have no settings">
-        <div className="flex flex-wrap gap-x-6 gap-y-1">
-          <Fact label="Engine" value="Spinoza" />
-          {picked && <Fact label="Chosen from" value={`${picked.type}, the metric's type`} />}
-          <Fact label="Context" value="none" quiet />
-        </div>
-      </Section>
-
       <CreateMetricDialog
         open={creating}
         onClose={() => setCreating(false)}
