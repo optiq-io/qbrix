@@ -307,8 +307,17 @@ export function ChangePanel({
           <p className="n-body leading-[1.45] text-n-text-1">{entry.reason}</p>
         </Section>
       )}
+      {entry.decision && (
+        <Section title={entry.decision.answer === "declined" ? "Declined" : "Approved"}>
+          <p className="n-body leading-[1.45] text-n-text-1">
+            By {entry.decision.who.name ?? "someone"}
+            {entry.decision.where && ` in ${entry.decision.where}`}.
+          </p>
+          {entry.decision.reason && <p className="n-body leading-[1.45] text-n-text-2">{entry.decision.reason}</p>}
+        </Section>
+      )}
       <WhatChanged entry={entry} />
-      {canEdit && (
+      {canEdit && entry.status !== "declined" && (
         <UndoSection
           entry={entry}
           refusal={refusal}

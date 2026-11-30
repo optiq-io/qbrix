@@ -1,3 +1,5 @@
+import type { ChangeStatus } from "@/lib/api/types";
+
 export type ChangeWho = "member" | "connection" | "qbrix";
 
 export type ChangeFilters = {
@@ -23,6 +25,14 @@ export const CHANGE_KINDS = [
   "metric.create",
   "metric.delete",
 ];
+
+/** what lists of changes show: what happened, and what was asked and declined; waiting ones live in the inbox */
+const LISTED: ChangeStatus[] = ["applied", "undone", "declined"];
+
+export function withListed(params: URLSearchParams): URLSearchParams {
+  for (const status of LISTED) params.append("status", status);
+  return params;
+}
 
 export const WHO_WORDS: Record<ChangeWho, string> = {
   member: "people",

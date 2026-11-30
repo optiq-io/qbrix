@@ -30,6 +30,6 @@ def history_url(console_origin: str, loop: str) -> str:
     return f"{console_origin}{BASE}/loops/{quote(loop, safe='')}/history"
 
 
-def changes_url(console_origin: str, change_id: str) -> str:
-    """the workspace's changes, opened at one."""
-    return f"{console_origin}{BASE}/changes?change={change_id}"
+def change_page_url(console_origin: str, change_id: str) -> str:
+    """a change on its own page, where its person approves or declines it."""
+    return f"{console_origin}{BASE}/changes/{quote(change_id, safe='')}"

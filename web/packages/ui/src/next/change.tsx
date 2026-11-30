@@ -27,20 +27,23 @@ export type ChangeData = {
   note?: string;
   reason?: string;
   consequence?: string;
-  proposed?: boolean;
-  status?: { state: State; label: string };
+  /** a change that asked first: still waiting on its person, or declined */
+  asked?: "waiting" | "declined";
+  /** who a waiting change waits on, when it isn't the reader */
+  waitingOn?: string;
+  declineReason?: string;
+  status?: { state?: State; label: string };
   /** where it came from when no connection says so: "safety pause" */
   context?: string;
   /** already formatted, a time or a range: "14:02", "11:20 to 11:28" */
   time: string;
-  /** why it can no longer be undone: "Undone by Mustafa", "Moved since" with a link to the later change */
+  /** who answered or undid it: "Approved by Mustafa in qbrix · 10:31", "Undone by Mustafa" */
   tag?: { label: string; href?: string };
 };
 
 export type ChangeActions = {
   /** the label names the consequence: "Approve and start cycle 3" */
   approve?: { label: string; onSelect: () => void };
-  askForChanges?: () => void;
   decline?: () => void;
   undo?: () => void;
 };
@@ -58,7 +61,7 @@ export type ChangeProps = {
   fold?: ChangeFold;
   /** the screen's own evidence, between the reason and the consequence: now and after, the new option */
   children?: React.ReactNode;
-  /** below the actions: the thread, raising the connection's level */
+  /** below the actions: raising the connection's level, or the decline step */
   after?: React.ReactNode;
   className?: string;
 };
@@ -131,7 +134,7 @@ function Diff({ diff }: { diff?: ChangeDiff[] }) {
 
 function Tag({ label, href }: { label: string; href?: string }) {
   const className =
-    "n-label inline-flex h-[22px] shrink-0 items-center rounded-n-chip bg-n-fill-2 px-1.5 font-normal text-n-text-2";
+    "n-label inline-flex h-[22px] w-fit shrink-0 items-center rounded-n-chip bg-n-fill-2 px-1.5 font-normal text-n-text-2";
   if (!href) return <span className={className}>{label}</span>;
   return (
     <Link href={href} className={cn(className, "relative z-10 hover:text-n-text-1")}>
@@ -171,6 +174,7 @@ function HistoryRow({ change, actions, canEdit = true, selected, onSelect, fold,
         <Diff diff={change.diff} />
         <p className="n-meta whitespace-pre-wrap leading-4 text-n-text-3">{meta}</p>
         {change.reason && <p className="n-meta leading-[1.45] text-n-text-2">“{change.reason}”</p>}
+        {change.declineReason && <p className="n-meta leading-[1.45] text-n-text-3">Reason for declining: {change.declineReason}</p>}
         {change.consequence && <p className="n-meta text-n-text-3">{change.consequence}</p>}
         {fold && (
           <button
@@ -219,7 +223,8 @@ function ChangePage({
         </h2>
         <Diff diff={change.diff} />
         <Who change={change} phone={phone} />
-        {change.reason && <Reason change={change} phone={phone} />}
+        {change.reason && <Reason text={change.reason} cite="Reason" phone={phone} />}
+        {change.declineReason && <Reason text={change.declineReason} cite="Reason for declining" phone={phone} />}
         {children}
         {change.consequence && <p className="n-body text-n-text-3">{change.consequence}</p>}
         {change.tag && <Tag {...change.tag} />}
@@ -231,30 +236,36 @@ function ChangePage({
   );
 }
 
+function waitingLine({ asked, waitingOn }: ChangeData): string | undefined {
+  if (asked !== "waiting") return undefined;
+  return waitingOn ? `Only ${waitingOn} can approve or decline it.` : "Nothing changes until you approve.";
+}
+
 function Who({ change, phone }: { change: ChangeData; phone: boolean }) {
-  const { actor, proposed } = change;
+  const { actor, asked } = change;
   const size = phone ? "n-body" : "n-support";
+  const waiting = waitingLine(change);
 
   if (actor.kind === "connection") {
     const person: Actor = { kind: "member", name: actor.onBehalfOf };
     return (
       <p className={cn(size, "text-n-text-2")}>
-        {proposed ? "Asked by" : "For"}{" "}
+        {asked ? "Asked by" : "For"}{" "}
         <ActorMark actor={person} size={16} className="mr-1 align-[2px]" />
-        <span className="font-medium text-n-text-1">{actor.onBehalfOf}</span> {proposed ? "in" : "through"} {actor.name}.
-        {proposed && " Nothing changes until you approve."}
+        <span className="font-medium text-n-text-1">{actor.onBehalfOf}</span> {asked ? "in" : "through"} {actor.name}.
+        {waiting && ` ${waiting}`}
       </p>
     );
   }
-  if (proposed) return <p className={cn(size, "text-n-text-2")}>Nothing changes until you approve.</p>;
+  if (waiting) return <p className={cn(size, "text-n-text-2")}>{waiting}</p>;
   return null;
 }
 
-function Reason({ change, phone }: { change: ChangeData; phone: boolean }) {
+function Reason({ text, cite, phone }: { text: string; cite: string; phone: boolean }) {
   return (
     <blockquote className="flex flex-col gap-1 border-l border-n-line pl-3">
-      <p className={phone ? "text-[14px] leading-[1.5] text-n-text-2" : "n-body text-n-text-2"}>{change.reason}</p>
-      {!phone && <cite className="n-label font-normal not-italic text-n-text-3">{actorName(change.actor)}&apos;s reason</cite>}
+      <p className={phone ? "text-[14px] leading-[1.5] text-n-text-2" : "n-body text-n-text-2"}>{text}</p>
+      {!phone && <cite className="n-label font-normal not-italic text-n-text-3">{cite}</cite>}
     </blockquote>
   );
 }
@@ -266,11 +277,6 @@ function DeskActions({ actions }: { actions: ChangeActions }) {
         <Button onClick={actions.approve.onSelect}>
           <Check size={13} />
           {actions.approve.label}
-        </Button>
-      )}
-      {actions.askForChanges && (
-        <Button variant="secondary" onClick={actions.askForChanges}>
-          Ask for changes
         </Button>
       )}
       {actions.decline && (
@@ -297,19 +303,10 @@ function PhoneActions({ actions }: { actions: ChangeActions }) {
           {actions.approve.label}
         </Button>
       )}
-      {(actions.askForChanges || actions.decline) && (
-        <div className="flex gap-2.5 *:flex-1">
-          {actions.askForChanges && (
-            <Button variant="secondary" size="lg" onClick={actions.askForChanges}>
-              Ask for changes
-            </Button>
-          )}
-          {actions.decline && (
-            <Button variant="secondary" size="lg" onClick={actions.decline}>
-              Decline
-            </Button>
-          )}
-        </div>
+      {actions.decline && (
+        <Button variant="secondary" size="lg" onClick={actions.decline}>
+          Decline
+        </Button>
       )}
       {actions.undo && (
         <Button variant="secondary" size="lg" onClick={actions.undo}>

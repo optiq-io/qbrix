@@ -29,6 +29,7 @@ from proxysvc.core.error import LoopRetiredError
 from proxysvc.core.error import LoopStateError
 from proxysvc.mod.change.note import NOTE_MAX_LENGTH
 from proxysvc.mod.change.note import HistoryShow
+from proxysvc.mod.change.proposal import HAPPENED
 from proxysvc.mod.loop.delivery import Delivery
 from proxysvc.mod.loop.edit import UNSET
 from proxysvc.mod.loop.edit import BriefEdit
@@ -410,13 +411,16 @@ class Decision(BaseModel):
     reason: Optional[str] = None
 
 
+ChangeStatus = Literal["applied", "undone", "waiting", "declined"]
+
+
 class HistoryEntry(BaseModel):
     type: Literal["change"] = "change"
     id: str
     kind: str
     verb: str
     at: Optional[str] = None
-    status: Literal["applied", "undone", "waiting", "declined"]
+    status: ChangeStatus
     who: Who
     via: Optional[Via] = None
     reason: Optional[str] = None
@@ -782,6 +786,7 @@ async def loop_history(
     loop: str,
     show: HistoryShow = "all",
     who: Optional[list[Literal["member", "connection", "qbrix"]]] = Query(default=None),
+    status: Optional[list[ChangeStatus]] = Query(default=None),
     cursor: Optional[str] = None,
     limit: int = Query(default=PAGE_LIMIT, ge=1, le=PAGE_LIMIT_MAX),
     tenant_id: str = Depends(get_current_tenant_id),
@@ -790,10 +795,17 @@ async def loop_history(
     """a loop's history, newest first: its changes and notes (what, when,
     who, via and why), and the pull requests and commits that mention it.
     show narrows it to changes, notes or github; who to changes made by
-    people, agents or qbrix, which leaves mentions out."""
+    people, agents or qbrix, which leaves mentions out. changes that
+    happened, applied or undone, unless status names others."""
     try:
         history = await get_proxy_service().loop_history(
-            tenant_id, loop, show=show, who=who or (), cursor=cursor, limit=limit
+            tenant_id,
+            loop,
+            show=show,
+            who=who or (),
+            statuses=status or HAPPENED,
+            cursor=cursor,
+            limit=limit,
         )
     except InvalidCursorError as e:
         raise InvalidCursorException(str(e))
@@ -810,12 +822,14 @@ async def loop_history(
 async def loop_history_counts(
     loop: str,
     who: Optional[list[Literal["member", "connection", "qbrix"]]] = Query(default=None),
+    status: Optional[list[ChangeStatus]] = Query(default=None),
     tenant_id: str = Depends(get_current_tenant_id),
     _scoped=Depends(require_scopes(["loop:read"])),
 ):
-    """how many entries a loop's history holds, in all and per show."""
+    """how many entries a loop's history holds, in all and per show, under
+    the same statuses as the history."""
     counts = await get_proxy_service().loop_history_counts(
-        tenant_id, loop, who=who or ()
+        tenant_id, loop, who=who or (), statuses=status or HAPPENED
     )
     if counts is None:
         raise _not_found(loop)

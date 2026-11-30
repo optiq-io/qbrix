@@ -179,7 +179,11 @@ class LoopReadService:
 
     @staticmethod
     async def history_counts(
-        tenant_id: str, ref: str, *, who: Collection[str] = ()
+        tenant_id: str,
+        ref: str,
+        *,
+        who: Collection[str] = (),
+        statuses: Collection[str] = HAPPENED,
     ) -> dict | None:
         """how many entries a loop's history holds, per show: its changes,
         its notes, and the mentions, which who leaves out as history does."""
@@ -188,7 +192,7 @@ class LoopReadService:
             if loop is None:
                 return None
             by_kind = await ChangeRepository(session, tenant_id).count_for(
-                "loop", loop.id, actor_kinds=who, statuses=HAPPENED
+                "loop", loop.id, actor_kinds=who, statuses=statuses
             )
             github = (
                 0

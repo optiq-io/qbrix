@@ -404,6 +404,28 @@ class TestReading:
         )
         assert [c["id"] for c in asked.json()["changes"]] == [waiting, declined]
 
+    async def test_a_loops_history_holds_declines_when_status_names_them(
+        self, wired_app, api
+    ):
+        loop = await _draft(api)
+        declined = await _ask(wired_app, "loop.launch", loop)
+        await api.post(
+            f"/api/v1/changes/{declined}/decline", json={"reason": "not yet"}
+        )
+        history = f"/api/v1/loops/{loop['key']}/history"
+        statuses = [("status", "applied"), ("status", "undone"), ("status", "declined")]
+
+        default = await api.get(history)
+        asked = await api.get(history, params=statuses)
+        counts = await api.get(f"{history}/counts")
+        asked_counts = await api.get(f"{history}/counts", params=statuses)
+
+        assert declined not in {entry["id"] for entry in default.json()["entries"]}
+        newest = asked.json()["entries"][0]
+        assert newest["id"] == declined
+        assert newest["decision"]["reason"] == "not yet"
+        assert asked_counts.json()["changes"] == counts.json()["changes"] + 1
+
     async def test_waiting_and_declined_arent_counted_or_undoable(self, wired_app, api):
         loop = await _draft(api)
         declined = await _ask(wired_app, "loop.launch", loop)

@@ -169,6 +169,10 @@ export const queryKeys = {
     historyCountsAll: (key: string) => ["loops", "history-counts", key] as const,
   },
 
+  inbox: {
+    all: ["inbox"] as const,
+  },
+
   changes: {
     all: ["changes"] as const,
     list: (filters: object) => ["changes", "list", filters] as const,

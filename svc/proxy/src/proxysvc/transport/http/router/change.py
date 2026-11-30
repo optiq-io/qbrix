@@ -44,6 +44,7 @@ from proxysvc.transport.http.exception import InvalidCursorException
 from proxysvc.transport.http.exception import LoopNotFoundException
 from proxysvc.transport.http.exception import MetricNotFoundException
 from proxysvc.transport.http.router.loop import ChangeEntry
+from proxysvc.transport.http.router.loop import ChangeStatus
 from proxysvc.transport.http.router.loop import PAGE_LIMIT
 from proxysvc.transport.http.router.loop import PAGE_LIMIT_MAX
 
@@ -99,9 +100,6 @@ class ApproveRequest(BaseModel):
 
 class DeclineRequest(BaseModel):
     reason: Optional[str] = None
-
-
-ChangeStatus = Literal["applied", "undone", "waiting", "declined"]
 
 
 @router.get(
