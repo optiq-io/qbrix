@@ -18,6 +18,7 @@ const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visi
 
 export function ObjectPage({
   crumbs,
+  reads,
   actions,
   menu,
   viewOnly,
@@ -33,6 +34,8 @@ export function ObjectPage({
   children,
 }: {
   crumbs: Crumb[];
+  /** what everyone can do, viewers included; a popover it opens anchors to the header */
+  reads?: React.ReactNode;
   actions?: React.ReactNode;
   /** the ⋯ menu; its items carry their own canEdit, so it stays for a viewer */
   menu?: React.ReactNode;
@@ -53,7 +56,7 @@ export function ObjectPage({
 }) {
   return (
     <div className={cn("flex min-w-0 flex-1 flex-col bg-n-surface", className)}>
-      <header className="flex h-[52px] shrink-0 items-center gap-2 border-b border-n-line-2 px-6">
+      <header className="relative flex h-[52px] shrink-0 items-center gap-2 border-b border-n-line-2 px-6">
         <nav aria-label="Breadcrumb" className="n-body flex min-w-0 items-center gap-2">
           {crumbs.map((crumb, at) => {
             const last = at === crumbs.length - 1;
@@ -74,7 +77,9 @@ export function ObjectPage({
           })}
         </nav>
         <div className="ml-auto flex shrink-0 items-center gap-2">
-          {canEdit ? actions : viewOnly && <ViewOnly who={viewOnly} />}
+          {!canEdit && viewOnly && <ViewOnly who={viewOnly} />}
+          {reads}
+          {canEdit && actions}
           {menu}
         </div>
       </header>

@@ -14,6 +14,8 @@ import type {
   LoopHistoryPage,
   LoopListPage,
   LoopMilestone,
+  LoopPreview,
+  LoopPreviewBody,
   LoopResults,
   LoopServing,
   ResultsRange,
@@ -131,6 +133,11 @@ export const loops = {
   /** what the last day's decisions carried, per declared property and for the ones sent but not declared */
   async context(key: string): Promise<LoopContextRead> {
     return apiFetch<LoopContextRead>(`${path(key)}/context`);
+  },
+
+  /** what select would answer for this unit and its properties; records nothing */
+  async preview(key: string, body: LoopPreviewBody): Promise<LoopPreview> {
+    return apiFetch<LoopPreview>(`${path(key)}/preview`, { method: "POST", body: JSON.stringify(body) });
   },
 
   /** the current cycle unless a cycle's number is given */

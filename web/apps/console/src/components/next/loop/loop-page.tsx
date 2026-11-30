@@ -39,6 +39,7 @@ import { useHistorySelection } from "./history-selection";
 import { HistoryTab, useHistory } from "./history-tab";
 import { LoopLoading } from "./loading";
 import { LoopOverview } from "./overview";
+import { Preview } from "./preview";
 import { LoopRail } from "./rail";
 import { useStagedAction } from "./staged-action";
 import { LoopStagedBar } from "./staged-bar";
@@ -252,6 +253,7 @@ function LoopFrame({
   const pause = pauseOf(loop, changes);
   const row = statusRow({ kind: "loop", status, alert: pause?.byQbrix, pausedByPerson: pause ? !pause.byQbrix : false });
   const paused = loop.state === "paused";
+  const retired = loop.state === "retired";
   const draft = loop.state === "draft";
   const retirable = loop.state === "live" || loop.state === "committed" || paused;
   const menu = [
@@ -300,6 +302,7 @@ function LoopFrame({
       tabs={tabs}
       activeTab={tab}
       staged={<LoopStagedBar loop={loop} check={check} canEdit={canEdit} />}
+      reads={retired ? undefined : <Preview loop={loop} />}
       actions={
         staging || tab !== "overview" ? undefined : draft ? (
           <Button ref={triggerRef("launch", "delete")} size="sm" onClick={() => open("launch")}>
