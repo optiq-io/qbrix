@@ -16,7 +16,7 @@ import { metrics } from "@/lib/api/metrics";
 import { queryKeys } from "@/lib/api/query-keys";
 import type { Loop, LoopResults, MetricType } from "@/lib/api/types";
 import { engineLabel } from "@/lib/loop/cycle";
-import { activeEdits, editId, editsBody, editTab, refusalPart, refusalText, stagedKeys, type StagedEdit } from "@/lib/loop/edits";
+import { editId, editsBody, refusalPart, refusalText, stagedKeys, type StagedEdit } from "@/lib/loop/edits";
 import { percent, windowLabel } from "@/lib/loop/fact";
 import { metricTypeLabel, usedBy } from "@/lib/metric/new-metric";
 import type { OptionRow, RowErrors } from "@/lib/loop/new-loop";
@@ -475,8 +475,4 @@ function Owner({
 
 function shareNow(share: number | null | undefined): string {
   return share === null || share === undefined ? "—" : percent(share);
-}
-
-export function stagedOnBrief(edits: StagedEdit[]): boolean {
-  return activeEdits(edits).some((edit) => editTab(edit) === "brief");
 }

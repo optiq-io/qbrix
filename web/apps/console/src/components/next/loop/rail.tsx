@@ -5,6 +5,8 @@ import { Property, RailSection } from "@qbrix/ui/next/object-page";
 import { Wire } from "@qbrix/ui/next/wire";
 import type { Loop, LoopResults } from "@/lib/api/types";
 import { engineLabel } from "@/lib/loop/cycle";
+import { audienceLine, rolloutLine, scheduleLine } from "@/lib/loop/delivery";
+import { capital } from "@/lib/loop/edits";
 import { committedName, DRAFT_SIGNALS, fallbackName, healthSignals, windowLabel } from "@/lib/loop/fact";
 import { pausedErrors, type Pause } from "@/lib/loop/pause";
 import { LOOP_STATE } from "@/lib/loop/status";
@@ -45,8 +47,9 @@ export function LoopRail({
         <Property label="Window" value={windowLabel(loop.metric.window_seconds)} />
       </RailSection>
       <RailSection title="Delivery">
-        <Property label="Audience" value="Everyone" />
-        <Property label="Rollout" value="100%" />
+        <Property label="Audience" value={<span title={audienceLine(loop.delivery.audience)}>{capital(audienceLine(loop.delivery.audience))}</span>} />
+        <Property label="Rollout" value={rolloutLine(loop.delivery.rollout)} />
+        <Property label="Schedule" value={<span title={scheduleLine(loop.delivery.schedule)}>{capital(scheduleLine(loop.delivery.schedule))}</span>} />
         <Property label="Fallback" value={fallbackName(loop)} />
       </RailSection>
       {signals.length > 0 && <Health signals={signals} />}

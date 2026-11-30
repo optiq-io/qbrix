@@ -1,8 +1,17 @@
 import type { ChangeDiff } from "@qbrix/ui/next/change";
 import type { Loop, LoopEditPart, LoopEditsBody, LoopEditsPlan } from "@/lib/api/types";
+import {
+  audienceLine,
+  conditionsOf,
+  rolloutLine,
+  scheduleLine,
+  type ConditionErrors,
+  type ConditionRow,
+  type Schedule,
+} from "./delivery";
 import { isFilled, isKey, KEY_RULE, optionKeys, parseConfig, type OptionRow, type RowErrors } from "./new-loop";
 
-export type EditTab = "brief";
+export type EditTab = "brief" | "delivery";
 
 export type StagedEdit =
   | { kind: "purpose"; purpose: string }
@@ -11,7 +20,10 @@ export type StagedEdit =
   | { kind: "option.add"; row: OptionRow }
   | { kind: "option.remove"; key: string; name: string }
   /** an existing option's key, or a staged new option's row id */
-  | { kind: "fallback"; option: string };
+  | { kind: "fallback"; option: string }
+  | { kind: "audience"; conditions: ConditionRow[] }
+  | { kind: "rollout"; rollout: number }
+  | { kind: "schedule"; schedule: Schedule };
 
 export type EditChoice = "apply" | "keep" | "discard";
 
@@ -23,8 +35,8 @@ export function editId(edit: StagedEdit): string {
 
 export function editPart(edit: StagedEdit): LoopEditPart {
   if (edit.kind === "purpose" || edit.kind === "owner") return "brief";
-  if (edit.kind === "fallback") return "delivery";
-  return "cycle";
+  if (edit.kind === "metric" || edit.kind === "option.add" || edit.kind === "option.remove") return "cycle";
+  return "delivery";
 }
 
 const TAB: Record<StagedEdit["kind"], EditTab> = {
@@ -33,12 +45,19 @@ const TAB: Record<StagedEdit["kind"], EditTab> = {
   metric: "brief",
   "option.add": "brief",
   "option.remove": "brief",
-  fallback: "brief",
+  fallback: "delivery",
+  audience: "delivery",
+  rollout: "delivery",
+  schedule: "delivery",
 };
 
-/** the tab an edit was made on: the fallback is the delivery's, but it is chosen among the options */
 export function editTab(edit: StagedEdit): EditTab {
   return TAB[edit.kind];
+}
+
+/** whether a tab shows staged edits: the fallback is the delivery's, but the brief chooses it among the options too */
+export function stagedOn(tab: EditTab, edits: StagedEdit[]): boolean {
+  return activeEdits(edits).some((edit) => editTab(edit) === tab || (tab === "brief" && edit.kind === "fallback"));
 }
 
 /** a new option row nobody has typed into yet isn't an edit */
@@ -61,11 +80,11 @@ export function stagedKeys(loop: Pick<Loop, "options">, edits: StagedEdit[]): Ma
   return optionKeys([...existing, ...addedRows(edits).filter(isFilled)]);
 }
 
-export type EditErrors = Record<string, RowErrors>;
+export type EditErrors = Record<string, RowErrors & ConditionErrors>;
 
 export type BuiltEdits = { body: LoopEditsBody; errors?: undefined } | { body?: undefined; errors: EditErrors };
 
-export function editsBody(loop: Pick<Loop, "options">, edits: StagedEdit[], reason?: string): BuiltEdits {
+export function editsBody(loop: Pick<Loop, "options" | "context">, edits: StagedEdit[], reason?: string): BuiltEdits {
   const active = activeEdits(edits);
   const body: LoopEditsBody = {};
   const errors: EditErrors = {};
@@ -75,7 +94,14 @@ export function editsBody(loop: Pick<Loop, "options">, edits: StagedEdit[], reas
     if (edit.kind === "purpose") body.brief = { ...body.brief, purpose: edit.purpose.trim() };
     if (edit.kind === "owner") body.brief = { ...body.brief, owner: edit.owner.id };
     if (edit.kind === "metric") body.cycle = { ...body.cycle, metric: edit.metric.id };
-    if (edit.kind === "fallback") body.delivery = { fallback: keys.get(edit.option) ?? edit.option };
+    if (edit.kind === "fallback") body.delivery = { ...body.delivery, fallback: keys.get(edit.option) ?? edit.option };
+    if (edit.kind === "rollout") body.delivery = { ...body.delivery, rollout: edit.rollout };
+    if (edit.kind === "schedule") body.delivery = { ...body.delivery, schedule: edit.schedule };
+    if (edit.kind === "audience") {
+      const built = conditionsOf(edit.conditions, loop.context);
+      if (built.audience) body.delivery = { ...body.delivery, audience: built.audience };
+      else Object.assign(errors, built.errors);
+    }
   }
 
   if (active.some((edit) => edit.kind === "option.add" || edit.kind === "option.remove")) {
@@ -114,7 +140,7 @@ function optionName(loop: Pick<Loop, "options">, edits: StagedEdit[], option: st
 
 /** what a staged edit changes, read as a change does: verb, target, and its fields before → after */
 export function editLine(
-  loop: Pick<Loop, "purpose" | "owner" | "metric" | "options" | "fallback">,
+  loop: Pick<Loop, "purpose" | "owner" | "metric" | "options" | "fallback" | "delivery" | "context">,
   edits: StagedEdit[],
   edit: StagedEdit,
 ): EditLine {
@@ -138,6 +164,23 @@ export function editLine(
         verb: "Change fallback",
         diff: [{ field: "fallback", before: optionName(loop, edits, loop.fallback), after: optionName(loop, edits, edit.option) }],
       };
+    case "audience": {
+      const built = conditionsOf(edit.conditions, loop.context);
+      return {
+        verb: "Change audience",
+        diff: [{ field: "audience", before: audienceLine(loop.delivery.audience), after: built.audience ? audienceLine(built.audience) : "—" }],
+      };
+    }
+    case "rollout":
+      return {
+        verb: "Change rollout",
+        diff: [{ field: "rollout", before: rolloutLine(loop.delivery.rollout), after: rolloutLine(edit.rollout) }],
+      };
+    case "schedule":
+      return {
+        verb: "Change schedule",
+        diff: [{ field: "schedule", before: scheduleLine(loop.delivery.schedule), after: scheduleLine(edit.schedule) }],
+      };
   }
 }
 
@@ -147,7 +190,7 @@ const KIND_WORDS: Record<string, string> = {
   "context.update": "changes the context",
 };
 
-function capital(text: string): string {
+export function capital(text: string): string {
   return `${text.charAt(0).toUpperCase()}${text.slice(1)}`;
 }
 
@@ -179,6 +222,8 @@ export function groupOf(
   edit: StagedEdit,
 ): EditGroup["key"] {
   if (loop.state === "draft") return "now";
+  // of the delivery, only the fallback rides in a cycle that starts
+  if (edit.kind === "audience" || edit.kind === "rollout" || edit.kind === "schedule") return "now";
   const part = editPart(edit);
   if (plan) return plan.changes.find((change) => change.parts.includes(part))?.kind === "cycle.start" ? "cycle" : "now";
   const cycleStarts = activeEdits(edits).some((candidate) => editPart(candidate) === "cycle");

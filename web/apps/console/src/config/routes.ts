@@ -52,6 +52,7 @@ export const routes = {
     newLoop: "/next/loops/new",
     loop: (key: string) => `/next/loops/${key}`,
     loopBrief: (key: string) => `/next/loops/${key}/brief`,
+    loopDelivery: (key: string) => `/next/loops/${key}/delivery`,
     loopCycles: (key: string) => `/next/loops/${key}/cycles`,
     loopHistory: (key: string) => `/next/loops/${key}/history`,
     metric: (name: string) => `/next/metrics/${name}`,

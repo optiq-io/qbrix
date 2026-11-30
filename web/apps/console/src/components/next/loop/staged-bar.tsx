@@ -15,7 +15,7 @@ export function LoopStagedBar({ loop, check, canEdit }: { loop: Loop; check: Edi
   const [reviewing, setReviewing] = useState(false);
 
   const refused = check.errors
-    ? "Fix the new options before applying."
+    ? "Fix the staged edits before applying."
     : check.refusal
       ? refusalText(check.refusal)
       : undefined;
