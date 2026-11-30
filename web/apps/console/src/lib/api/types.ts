@@ -684,6 +684,25 @@ export interface LoopContextRead {
   undeclared: { name: string; arrived: number }[];
 }
 
+export type LoopPreviewReason = "live" | "committed" | "outside_delivery" | "draft" | "paused" | "retired";
+
+export interface LoopPreviewBody {
+  unit: string;
+  properties?: Record<string, string | number | boolean>;
+}
+
+/** POST /v1/loops/{loop}/preview: what select would answer, recording nothing */
+export interface LoopPreview {
+  reason: LoopPreviewReason;
+  /** null only while live: the engine decides */
+  option: { key: string; name: string; config: Record<string, unknown> } | null;
+  excluded_by: { part: "schedule" | "audience" | "rollout"; condition: DeliveryCondition | null } | null;
+  /** declared properties the engine would learn as their default; null when the cycle learns no context */
+  defaults: string[] | null;
+  /** the loop's share of decisions over the last day, set only while live */
+  share: { at: string; cycle: number; options: { key: string; name: string; share: number | null }[] } | null;
+}
+
 /** GET /v1/loops/{loop} */
 export interface Loop {
   id: string;

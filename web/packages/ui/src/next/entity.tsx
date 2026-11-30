@@ -21,7 +21,7 @@ export function LoopRef({ name, href, className }: { name: string; href?: string
 
 export type OptionTone = "ink" | "viz-2" | "viz-3" | "viz-track";
 
-const TONE: Record<OptionTone, string> = {
+export const OPTION_FILL: Record<OptionTone, string> = {
   ink: "bg-n-ink",
   "viz-2": "bg-n-viz-2",
   "viz-3": "bg-n-viz-3",
@@ -43,7 +43,7 @@ export function OptionPill({ name, rank, className }: { name: string; rank?: num
         className,
       )}
     >
-      <span aria-hidden className={cn("size-1.5 shrink-0 rounded-[2px]", TONE[optionTone(rank)])} />
+      <span aria-hidden className={cn("size-1.5 shrink-0 rounded-[2px]", OPTION_FILL[optionTone(rank)])} />
       {name}
     </span>
   );
