@@ -1,0 +1,191 @@
+import { describe, expect, it } from "vitest";
+import type { Loop, LoopEditsPlan } from "@/lib/api/types";
+import {
+  activeEdits,
+  editGroup,
+  editId,
+  editLine,
+  editsBody,
+  groupOf,
+  planLine,
+  refusalPart,
+  refusalText,
+  type StagedEdit,
+} from "./edits";
+
+const PAY = { id: "o1", key: "pay", name: "Pay in one tap", config: { headline: "Pay in one tap" } };
+const RETURNS = { id: "o2", key: "returns", name: "Fewer returns", config: { headline: "Fewer returns" } };
+
+const LOOP = {
+  key: "checkout-headline",
+  name: "Checkout headline",
+  purpose: "Help mobile visitors finish checkout.",
+  state: "live",
+  owner: { id: "u1", name: "Mustafa" },
+  metric: { id: "m1", name: "checkout_completed", type: "conversion", version: "3.0", semantic: "", window_seconds: 86400 },
+  options: [PAY, RETURNS],
+  fallback: "pay",
+  cycle: { id: "c2", number: 2 },
+} as unknown as Loop;
+
+const DRAFT = { ...LOOP, state: "draft", cycle: null } as Loop;
+
+const add = (id: string, name: string, config = "{}", key: string | null = null): StagedEdit => ({
+  kind: "option.add",
+  row: { id, name, key, config },
+});
+
+describe("editsBody", () => {
+  it("sends the whole option list, with removals and additions", () => {
+    const built = editsBody(LOOP, [add("new-1", "Free returns, 60 days", '{ "headline": "Free returns" }'), { kind: "option.remove", key: "returns", name: "Fewer returns" }]);
+    expect(built.body?.cycle?.options).toEqual([
+      { name: "Pay in one tap", key: "pay", config: { headline: "Pay in one tap" } },
+      { name: "Free returns, 60 days", key: "free-returns-60-days", config: { headline: "Free returns" } },
+    ]);
+  });
+
+  it("generates a new key past the loop's own", () => {
+    const built = editsBody(LOOP, [add("new-1", "Pay")]);
+    expect(built.body?.cycle?.options?.at(-1)?.key).toBe("pay-2");
+  });
+
+  it("puts each edit in its part", () => {
+    const built = editsBody(
+      LOOP,
+      [
+        { kind: "purpose", purpose: "  Shorter.  " },
+        { kind: "owner", owner: { id: "u2", name: "Ada" } },
+        { kind: "metric", metric: { id: "m2", name: "order_paid" } },
+        { kind: "fallback", option: "returns" },
+      ],
+      " because ",
+    );
+    expect(built.body).toEqual({
+      brief: { purpose: "Shorter.", owner: "u2" },
+      cycle: { metric: "m2" },
+      delivery: { fallback: "returns" },
+      reason: "because",
+    });
+  });
+
+  it("names a new option's key as the fallback", () => {
+    const built = editsBody(LOOP, [add("new-1", "Ships today"), { kind: "fallback", option: "new-1" }]);
+    expect(built.body?.delivery).toEqual({ fallback: "ships-today" });
+  });
+
+  it("refuses a new option it can't send", () => {
+    const built = editsBody(LOOP, [add("new-1", "", "not json", "pay")]);
+    expect(built.errors?.["new-1"]).toEqual({
+      name: "Every option needs a name.",
+      key: "Another option has this key.",
+      config: 'Use a JSON object, like { "headline": "Pay in one tap" }.',
+    });
+  });
+
+  it("ignores a new row nobody typed into", () => {
+    expect(editsBody(LOOP, [add("new-1", "", "")]).body).toEqual({});
+    expect(activeEdits([add("new-1", "", "")])).toEqual([]);
+  });
+});
+
+describe("editId", () => {
+  it("is one per field, and one per option", () => {
+    expect(editId({ kind: "purpose", purpose: "x" })).toBe("purpose");
+    expect(editId(add("new-1", "a"))).toBe("option.add:new-1");
+    expect(editId({ kind: "option.remove", key: "pay", name: "Pay" })).toBe("option.remove:pay");
+  });
+});
+
+describe("editLine", () => {
+  it("reads as a change: verb, target, before and after", () => {
+    expect(editLine(LOOP, [], { kind: "metric", metric: { id: "m2", name: "order_paid" } })).toEqual({
+      verb: "Change metric",
+      diff: [{ field: "metric", before: "checkout_completed", after: "order_paid" }],
+    });
+    const edits = [add("new-1", "Free returns, 60 days")];
+    expect(editLine(LOOP, edits, edits[0])).toEqual({
+      verb: "Add option",
+      target: "Free returns, 60 days",
+      diff: [{ field: "options", after: "free-returns-60-days" }],
+    });
+    expect(editLine(LOOP, [], { kind: "option.remove", key: "returns", name: "Fewer returns" }).diff).toEqual([
+      { field: "options", before: "returns" },
+    ]);
+  });
+
+  it("names the fallback's options", () => {
+    const edits: StagedEdit[] = [add("new-1", "Ships today"), { kind: "fallback", option: "new-1" }];
+    expect(editLine(LOOP, edits, edits[1]).diff).toEqual([{ field: "fallback", before: "Pay in one tap", after: "Ships today" }]);
+  });
+});
+
+const plan = (changes: [string, LoopEditsPlan["changes"][number]["parts"], boolean][], cycle: number | null): LoopEditsPlan => ({
+  changes: changes.map(([kind, parts, undoable]) => ({ id: null, kind, parts, undoable })),
+  cycle,
+});
+
+describe("planLine", () => {
+  it("says the cycle alone, or with what else changes", () => {
+    expect(planLine(plan([["cycle.start", ["cycle"], false]], 3), false)).toBe("Starts cycle 3, which learns from scratch");
+    expect(
+      planLine(plan([["cycle.start", ["cycle"], false], ["delivery.update", ["delivery"], true]], 3), false),
+    ).toBe("Starts cycle 3 · changes the delivery");
+  });
+
+  it("says learning carries on when no cycle starts", () => {
+    expect(planLine(plan([["delivery.update", ["delivery"], true]], null), false)).toBe(
+      "Changes the delivery, and learning carries on",
+    );
+  });
+
+  it("says a draft changes", () => {
+    expect(planLine(plan([["brief.update", ["brief", "cycle"], true]], null), true)).toBe("Changes the draft");
+  });
+});
+
+describe("groupOf", () => {
+  const metric: StagedEdit = { kind: "metric", metric: { id: "m2", name: "order_paid" } };
+  const purpose: StagedEdit = { kind: "purpose", purpose: "x" };
+  const fallback: StagedEdit = { kind: "fallback", option: "returns" };
+
+  it("follows the plan: the fallback rides in the cycle that starts", () => {
+    const planned = plan([["brief.update", ["brief"], true], ["cycle.start", ["cycle", "delivery"], false]], 3);
+    expect(groupOf(LOOP, planned, [], metric)).toBe("cycle");
+    expect(groupOf(LOOP, planned, [], fallback)).toBe("cycle");
+    expect(groupOf(LOOP, planned, [], purpose)).toBe("now");
+  });
+
+  it("works it out without a plan, as when the check refuses", () => {
+    expect(groupOf(LOOP, undefined, [metric, fallback], fallback)).toBe("cycle");
+    expect(groupOf(LOOP, undefined, [fallback], fallback)).toBe("now");
+  });
+
+  it("starts no cycle on a draft", () => {
+    expect(groupOf(DRAFT, undefined, [metric], metric)).toBe("now");
+  });
+});
+
+describe("editGroup", () => {
+  it("names the cycle that starts and the one that stays readable", () => {
+    expect(editGroup(LOOP, plan([["cycle.start", ["cycle"], false]], 3), "cycle")).toEqual({
+      key: "cycle",
+      mark: "cycle",
+      title: "Cycle 3 starts",
+      caption: "Learns from scratch; cycle 2 stays readable. Can't be undone.",
+    });
+  });
+
+  it("says what applies now can be undone, from the plan", () => {
+    expect(editGroup(LOOP, plan([["brief.update", ["brief"], true]], null), "now").caption).toBe("Can be undone from History.");
+    expect(editGroup(DRAFT, undefined, "now").title).toBe("Applies to the draft");
+  });
+});
+
+describe("refusalPart", () => {
+  it("reads the part the detail starts with", () => {
+    expect(refusalPart("cycle: Fewer returns is the fallback")).toBe("cycle");
+    expect(refusalPart("delivery: rollout: must be 0 to 100")).toBe("delivery");
+    expect(refusalPart("loop is retired")).toBeNull();
+    expect(refusalText("cycle: a cycle needs two options")).toBe("Cycle: a cycle needs two options.");
+  });
+});

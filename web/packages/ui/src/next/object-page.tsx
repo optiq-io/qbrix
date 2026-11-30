@@ -5,7 +5,14 @@ import { cn } from "../lib/utils";
 import { StateDot, type State } from "./state";
 
 export type Crumb = { label: string; href?: string };
-export type ObjectTab = { key: string; label: string; count?: number; href: string };
+export type ObjectTab = {
+  key: string;
+  label: string;
+  count?: number;
+  href: string;
+  /** it holds edits waiting on the staged bar's Apply */
+  staged?: boolean;
+};
 
 const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-n-ink";
 
@@ -91,6 +98,9 @@ export function ObjectPage({
               >
                 {tab.label}
                 {tab.count !== undefined && <span className="n-label font-normal tabular-nums text-n-text-3">{tab.count}</span>}
+                {tab.staged && (
+                  <span role="img" aria-label="has staged edits" className="ml-0.5 size-1.5 shrink-0 rounded-full bg-n-new-fg" />
+                )}
               </Link>
             );
           })}

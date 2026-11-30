@@ -7,6 +7,9 @@ import type {
   HistoryCounts,
   Loop,
   LoopCycleDetail,
+  LoopEdited,
+  LoopEditsBody,
+  LoopEditsPlan,
   LoopHistoryPage,
   LoopListPage,
   LoopMilestone,
@@ -112,6 +115,16 @@ export const loops = {
       method: "POST",
       body: JSON.stringify({ reason }),
     });
+  },
+
+  /** edits staged across a loop's tabs, applied together */
+  async edits(key: string, body: LoopEditsBody): Promise<LoopEdited> {
+    return apiFetch<LoopEdited>(`${path(key)}/edits`, { method: "POST", body: JSON.stringify(body) });
+  },
+
+  /** what applying these edits would do; refuses what the apply would refuse */
+  async checkEdits(key: string, body: LoopEditsBody): Promise<LoopEditsPlan> {
+    return apiFetch<LoopEditsPlan>(`${path(key)}/edits/check`, { method: "POST", body: JSON.stringify(body) });
   },
 
   /** the current cycle unless a cycle's number is given */

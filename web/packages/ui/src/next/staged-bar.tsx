@@ -2,20 +2,14 @@ import { Layers } from "lucide-react";
 import { cn } from "../lib/utils";
 import { Button } from "./button";
 
-export type StagedChange = {
-  summary: string;
-  /** one change shows this alone, so it reads as a full sentence; several show "summary → consequence" */
-  consequence: string;
-};
-
 export function applyLabel(count: number) {
-  if (count === 1) return "Apply";
-  if (count === 2) return "Apply both";
-  return `Apply all ${count}`;
+  return count === 1 ? "Apply" : "Apply all";
 }
 
 export function StagedBar({
-  changes,
+  count,
+  line,
+  refused,
   onReview,
   onDiscard,
   onApply,
@@ -25,12 +19,17 @@ export function StagedBar({
   canEdit = true,
   className,
 }: {
-  changes: StagedChange[];
+  count: number;
+  /** what applying does, in one short line built from the kinds of change: "Starts cycle 3 · changes the delivery" */
+  line: string;
+  /** why nothing can apply yet; replaces the line, and Apply waits on it */
+  refused?: string;
   /** replaces the count, for what isn't a change to something that exists: "New loop" */
   label?: string;
   /** replaces the apply label: "Create draft" */
   action?: string;
-  onReview: () => void;
+  /** absent where there is nothing to review: creating something new */
+  onReview?: () => void;
   onDiscard: () => void;
   onApply: () => void;
   applying?: boolean;
@@ -38,7 +37,6 @@ export function StagedBar({
   canEdit?: boolean;
   className?: string;
 }) {
-  const count = changes.length;
   if (count === 0 || !canEdit) return null;
 
   return (
@@ -52,12 +50,8 @@ export function StagedBar({
         {label ?? `${count} staged ${count === 1 ? "change" : "changes"}`}
       </span>
       <span aria-hidden className="h-4 w-px shrink-0 bg-n-new-fg/30" />
-      <p className="n-body min-w-0 flex-1 whitespace-pre-wrap text-n-text-1">
-        {count === 1
-          ? changes[0].consequence
-          : changes.map((change) => `${change.summary} → ${change.consequence}`).join("   ·   ")}
-      </p>
-      {count > 1 && (
+      <p className={cn("n-body min-w-0 flex-1", refused ? "text-n-part-fg" : "text-n-text-1")}>{refused ?? line}</p>
+      {onReview && (
         <Button variant="quiet" size="sm" onClick={onReview} disabled={applying} className="text-n-text-2">
           Review
         </Button>
@@ -65,7 +59,7 @@ export function StagedBar({
       <Button variant="quiet" size="sm" onClick={onDiscard} disabled={applying} className="text-n-text-2">
         Discard
       </Button>
-      <Button size="sm" onClick={onApply} disabled={applying}>
+      <Button size="sm" onClick={onApply} disabled={applying || Boolean(refused)}>
         {applying ? "Applying…" : (action ?? applyLabel(count))}
       </Button>
     </section>

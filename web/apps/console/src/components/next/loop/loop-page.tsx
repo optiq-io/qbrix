@@ -29,8 +29,10 @@ import { useAuth } from "@/lib/auth/context";
 import { prompts, statusRow } from "@/lib/header/status";
 import { parseHistoryFilters, type HistoryFilters } from "@/lib/loop/history";
 import { pauseOf } from "@/lib/loop/pause";
+import { activeEdits } from "@/lib/loop/edits";
 import { committedName } from "@/lib/loop/fact";
 import { loopStatus } from "@/lib/loop/status";
+import { BriefTab, stagedOnBrief } from "./brief-tab";
 import { CyclesTab, useCycles } from "./cycles-tab";
 import { useHistorySelection } from "./history-selection";
 import { HistoryTab, useHistory } from "./history-tab";
@@ -38,6 +40,8 @@ import { LoopLoading } from "./loading";
 import { LoopOverview } from "./overview";
 import { LoopRail } from "./rail";
 import { useStagedAction } from "./staged-action";
+import { LoopStagedBar } from "./staged-bar";
+import { useEditsCheck, useStagedEdits } from "./staged-edits";
 
 const RESULTS_POLL_MS = 10_000;
 const DETAIL_POLL_MS = 30_000;
@@ -62,7 +66,7 @@ function useResults(key: string, range: ResultsRange, enabled: boolean, keepPrev
   });
 }
 
-export type LoopTab = "overview" | "cycles" | "history";
+export type LoopTab = "overview" | "brief" | "cycles" | "history";
 
 export function LoopPage({ loopKey, tab }: { loopKey: string; tab: LoopTab }) {
   const [range, setRange] = useState<ResultsRange>("cycle");
@@ -232,6 +236,9 @@ function LoopFrame({
   const { user } = useAuth();
   const { staging, actionRef, triggerRef, open, cancel, finish } = useStagedAction(loop.state);
   const canEdit = user?.role !== "viewer";
+  const { edits: staged } = useStagedEdits();
+  const edits = useMemo(() => activeEdits(staged), [staged]);
+  const check = useEditsCheck(loop, edits, canEdit);
   const selection = useHistorySelection({
     loop,
     entries: history.entries,
@@ -269,6 +276,7 @@ function LoopFrame({
 
   const tabs = [
     { key: "overview", label: "Overview", href: routes.next.loop(loop.key) },
+    { key: "brief", label: "Brief", href: routes.next.loopBrief(loop.key), staged: canEdit && stagedOnBrief(edits) },
     { key: "cycles", label: "Cycles", count: loop.cycle?.number, href: routes.next.loopCycles(loop.key) },
     {
       key: "history",
@@ -284,6 +292,7 @@ function LoopFrame({
       menu={<Menu items={menu} />}
       tabs={tabs}
       activeTab={tab}
+      staged={<LoopStagedBar loop={loop} check={check} canEdit={canEdit} />}
       actions={
         staging || tab !== "overview" ? undefined : draft ? (
           <Button ref={triggerRef("launch", "delete")} size="sm" onClick={() => open("launch")}>
@@ -341,6 +350,7 @@ function LoopFrame({
         )
       }
     >
+      {tab === "brief" && <BriefTab loop={loop} results={cycleResults} check={check} canEdit={canEdit} />}
       {tab === "cycles" && (
         <CyclesTab
           loop={loop}
