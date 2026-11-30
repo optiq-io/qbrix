@@ -28,6 +28,7 @@ import { useApplyEdits, useEditsCheck, useStagedEdits, type EditsCheck } from ".
 
 const TABS: Record<EditTab, { label: string; href: (key: string) => string }> = {
   brief: { label: "Brief", href: routes.next.loopBrief },
+  delivery: { label: "Delivery", href: routes.next.loopDelivery },
 };
 
 const GROUP_ORDER: EditGroup["key"][] = ["cycle", "now"];

@@ -29,11 +29,12 @@ import { useAuth } from "@/lib/auth/context";
 import { prompts, statusRow } from "@/lib/header/status";
 import { parseHistoryFilters, type HistoryFilters } from "@/lib/loop/history";
 import { pauseOf } from "@/lib/loop/pause";
-import { activeEdits } from "@/lib/loop/edits";
+import { activeEdits, stagedOn } from "@/lib/loop/edits";
 import { committedName } from "@/lib/loop/fact";
 import { loopStatus } from "@/lib/loop/status";
-import { BriefTab, stagedOnBrief } from "./brief-tab";
+import { BriefTab } from "./brief-tab";
 import { CyclesTab, useCycles } from "./cycles-tab";
+import { DeliveryTab } from "./delivery-tab";
 import { useHistorySelection } from "./history-selection";
 import { HistoryTab, useHistory } from "./history-tab";
 import { LoopLoading } from "./loading";
@@ -66,7 +67,7 @@ function useResults(key: string, range: ResultsRange, enabled: boolean, keepPrev
   });
 }
 
-export type LoopTab = "overview" | "brief" | "cycles" | "history";
+export type LoopTab = "overview" | "brief" | "delivery" | "cycles" | "history";
 
 export function LoopPage({ loopKey, tab }: { loopKey: string; tab: LoopTab }) {
   const [range, setRange] = useState<ResultsRange>("cycle");
@@ -276,7 +277,13 @@ function LoopFrame({
 
   const tabs = [
     { key: "overview", label: "Overview", href: routes.next.loop(loop.key) },
-    { key: "brief", label: "Brief", href: routes.next.loopBrief(loop.key), staged: canEdit && stagedOnBrief(edits) },
+    { key: "brief", label: "Brief", href: routes.next.loopBrief(loop.key), staged: canEdit && stagedOn("brief", edits) },
+    {
+      key: "delivery",
+      label: "Delivery",
+      href: routes.next.loopDelivery(loop.key),
+      staged: canEdit && stagedOn("delivery", edits),
+    },
     { key: "cycles", label: "Cycles", count: loop.cycle?.number, href: routes.next.loopCycles(loop.key) },
     {
       key: "history",
@@ -351,6 +358,7 @@ function LoopFrame({
       }
     >
       {tab === "brief" && <BriefTab loop={loop} results={cycleResults} check={check} canEdit={canEdit} />}
+      {tab === "delivery" && <DeliveryTab loop={loop} check={check} canEdit={canEdit} />}
       {tab === "cycles" && (
         <CyclesTab
           loop={loop}

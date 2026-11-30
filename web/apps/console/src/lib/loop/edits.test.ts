@@ -10,6 +10,7 @@ import {
   planLine,
   refusalPart,
   refusalText,
+  stagedOn,
   type StagedEdit,
 } from "./edits";
 
@@ -26,7 +27,21 @@ const LOOP = {
   options: [PAY, RETURNS],
   fallback: "pay",
   cycle: { id: "c2", number: 2 },
+  context: null,
+  delivery: { audience: [], rollout: 100, schedule: { hours: null, starts_on: null, timezone: null } },
 } as unknown as Loop;
+
+const AUDIENCE: StagedEdit = {
+  kind: "audience",
+  conditions: [
+    { id: "applied-0", property: "device", operator: "is", value: "mobile" },
+    { id: "new-2", property: "country", operator: "in", value: "NL, DE, BE" },
+  ],
+};
+const HOURS: StagedEdit = {
+  kind: "schedule",
+  schedule: { hours: { start: "08:00", end: "22:00" }, starts_on: null, timezone: "Europe/Amsterdam" },
+};
 
 const DRAFT = { ...LOOP, state: "draft", cycle: null } as Loop;
 
@@ -82,9 +97,37 @@ describe("editsBody", () => {
     });
   });
 
+  it("sends the delivery as one part, beside the fallback", () => {
+    const built = editsBody(LOOP, [{ kind: "fallback", option: "returns" }, AUDIENCE, { kind: "rollout", rollout: 50 }, HOURS]);
+    expect(built.body?.delivery).toEqual({
+      fallback: "returns",
+      audience: [
+        { property: "device", operator: "is", value: "mobile" },
+        { property: "country", operator: "in", value: ["NL", "DE", "BE"] },
+      ],
+      rollout: 50,
+      schedule: { hours: { start: "08:00", end: "22:00" }, starts_on: null, timezone: "Europe/Amsterdam" },
+    });
+  });
+
+  it("refuses a condition it can't send, by its row", () => {
+    const built = editsBody(LOOP, [{ kind: "audience", conditions: [{ id: "new-1", property: " ", operator: "gt", value: "many" }] }]);
+    expect(built.errors?.["new-1"]).toEqual({ property: "Name the property.", value: "Use a number." });
+  });
+
   it("ignores a new row nobody typed into", () => {
     expect(editsBody(LOOP, [add("new-1", "", "")]).body).toEqual({});
     expect(activeEdits([add("new-1", "", "")])).toEqual([]);
+  });
+});
+
+describe("stagedOn", () => {
+  it("marks the delivery's tab, and the brief's for the fallback it also chooses", () => {
+    expect(stagedOn("delivery", [AUDIENCE])).toBe(true);
+    expect(stagedOn("brief", [AUDIENCE])).toBe(false);
+    expect(stagedOn("brief", [{ kind: "fallback", option: "returns" }])).toBe(true);
+    expect(stagedOn("delivery", [{ kind: "fallback", option: "returns" }])).toBe(true);
+    expect(stagedOn("delivery", [{ kind: "purpose", purpose: "x" }])).toBe(false);
   });
 });
 
@@ -111,6 +154,18 @@ describe("editLine", () => {
     expect(editLine(LOOP, [], { kind: "option.remove", key: "returns", name: "Fewer returns" }).diff).toEqual([
       { field: "options", before: "returns" },
     ]);
+  });
+
+  it("reads the delivery's parts before and after", () => {
+    expect(editLine(LOOP, [AUDIENCE], AUDIENCE)).toEqual({
+      verb: "Change audience",
+      diff: [{ field: "audience", before: "everyone", after: "device is mobile and country in NL, DE, BE" }],
+    });
+    expect(editLine(LOOP, [], { kind: "rollout", rollout: 50 }).diff).toEqual([{ field: "rollout", before: "100%", after: "50%" }]);
+    expect(editLine(LOOP, [HOURS], HOURS)).toEqual({
+      verb: "Change schedule",
+      diff: [{ field: "schedule", before: "always", after: "08:00–22:00 Europe/Amsterdam" }],
+    });
   });
 
   it("names the fallback's options", () => {
@@ -153,6 +208,13 @@ describe("groupOf", () => {
     expect(groupOf(LOOP, planned, [], metric)).toBe("cycle");
     expect(groupOf(LOOP, planned, [], fallback)).toBe("cycle");
     expect(groupOf(LOOP, planned, [], purpose)).toBe("now");
+  });
+
+  it("keeps audience, rollout and schedule out of a cycle that starts", () => {
+    const planned = plan([["cycle.start", ["cycle", "delivery"], false], ["delivery.update", ["delivery"], true]], 3);
+    expect(groupOf(LOOP, planned, [], AUDIENCE)).toBe("now");
+    expect(groupOf(LOOP, planned, [], HOURS)).toBe("now");
+    expect(groupOf(LOOP, planned, [], fallback)).toBe("cycle");
   });
 
   it("works it out without a plan, as when the check refuses", () => {
