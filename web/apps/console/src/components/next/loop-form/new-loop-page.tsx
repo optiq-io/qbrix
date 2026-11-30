@@ -148,10 +148,10 @@ function NewLoopForm({ ownerName }: { ownerName: string }) {
         <StagedBar
           label="New loop"
           action="Create draft"
-          changes={[{ summary: "New loop", consequence: createConsequence(draft) }]}
+          count={1}
+          line={createConsequence(draft)}
           applying={create.isPending}
           canEdit={!frozen}
-          onReview={() => undefined}
           onDiscard={() => router.push(routes.next.home)}
           onApply={submit}
         />

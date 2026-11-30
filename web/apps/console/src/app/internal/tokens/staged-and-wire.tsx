@@ -5,27 +5,21 @@ import { Rocket } from "lucide-react";
 import { Button } from "@qbrix/ui/next/button";
 import { ObjectPage, Property, RailSection, type ObjectTab } from "@qbrix/ui/next/object-page";
 import { Consequence, Staged, StagedPreview, StagedTag } from "@qbrix/ui/next/staged";
-import { StagedBar, type StagedChange } from "@qbrix/ui/next/staged-bar";
+import { StagedBar } from "@qbrix/ui/next/staged-bar";
 import { Wire } from "@qbrix/ui/next/wire";
 
-const ONE: StagedChange[] = [
-  {
-    summary: "Add Free returns, 60 days",
-    consequence: "Adding Free returns, 60 days starts cycle 3, which learns from scratch. Cycle 2 stays in history.",
-  },
-];
+type Staging = { count: number; line: string; refused?: string };
 
-const TWO: StagedChange[] = [
-  { summary: "Add Free returns, 60 days", consequence: "starts cycle 3" },
-  { summary: "Narrow to mobile", consequence: "desktop gets Fewer returns" },
-];
-
-const THREE: StagedChange[] = [...TWO, { summary: "Roll out to 50%", consequence: "half of mobile gets Fewer returns" }];
+const ONE: Staging = { count: 1, line: "Starts cycle 3, which learns from scratch" };
+const TWO: Staging = { count: 2, line: "Starts cycle 3 · changes the delivery" };
+const THREE: Staging = { count: 3, line: "Changes the brief · changes the delivery, and learning carries on" };
+const REFUSED: Staging = { ...TWO, refused: "Cycle: Fewer returns is the fallback, so it can't leave the options." };
+const NONE: Staging = { count: 0, line: "" };
 
 const TABS: ObjectTab[] = [
   { key: "overview", label: "Overview", href: "#overview" },
   { key: "brief", label: "Brief", href: "#brief" },
-  { key: "delivery", label: "Delivery", href: "#delivery" },
+  { key: "delivery", label: "Delivery", href: "#delivery", staged: true },
 ];
 
 const noop = () => undefined;
@@ -39,10 +33,8 @@ function Fixture({ label, children }: { label: string; children: React.ReactNode
   );
 }
 
-function Bar({ changes, applying, canEdit }: { changes: StagedChange[]; applying?: boolean; canEdit?: boolean }) {
-  return (
-    <StagedBar changes={changes} onReview={noop} onDiscard={noop} onApply={noop} applying={applying} canEdit={canEdit} />
-  );
+function Bar({ changes, applying, canEdit }: { changes: Staging; applying?: boolean; canEdit?: boolean }) {
+  return <StagedBar {...changes} onReview={noop} onDiscard={noop} onApply={noop} applying={applying} canEdit={canEdit} />;
 }
 
 export function StagedAndWire() {
@@ -73,8 +65,11 @@ export function StagedAndWire() {
       <Fixture label="Two changes">
         <Bar changes={TWO} />
       </Fixture>
-      <Fixture label="Three changes, wrapping before it hides a consequence">
+      <Fixture label="Three changes, none starting a cycle">
         <Bar changes={THREE} />
+      </Fixture>
+      <Fixture label="Refused: Apply waits until it is fixed">
+        <Bar changes={REFUSED} />
       </Fixture>
       <Fixture label="Applying">
         <Bar changes={TWO} applying />
@@ -83,21 +78,15 @@ export function StagedAndWire() {
         <StagedBar
           label="New loop"
           action="Create draft"
-          changes={[
-            {
-              summary: "Create checkout-headline",
-              consequence:
-                "Creates checkout-headline as a draft. Your app gets the fallback, Pay in one tap, until you launch it.",
-            },
-          ]}
-          onReview={noop}
+          count={1}
+          line="Creates checkout-headline as a draft. Your app gets the fallback, Pay in one tap, until you launch it."
           onDiscard={noop}
           onApply={noop}
         />
       </Fixture>
       <Fixture label="No changes: nothing renders">
         <div className="rounded-n-control border border-dashed border-n-line p-2">
-          <Bar changes={[]} />
+          <Bar changes={NONE} />
         </div>
       </Fixture>
       <Fixture label="A viewer: nothing renders">
@@ -113,7 +102,7 @@ export function StagedAndWire() {
             tabs={TABS}
             activeTab="delivery"
             staged={
-              <StagedBar changes={staged} onReview={noop} onDiscard={() => setStaged([])} onApply={() => setStaged([])} />
+              <StagedBar {...staged} onReview={noop} onDiscard={() => setStaged(NONE)} onApply={() => setStaged(NONE)} />
             }
             rail={
               <RailSection title="Properties">
