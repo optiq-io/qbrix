@@ -52,16 +52,18 @@ export function PausedOverview({
   );
 }
 
-function ResumeConsequence({
+export function ResumeConsequence({
   loop,
   pause,
   now,
+  stacked,
   onCancel,
   onDone,
 }: {
   loop: Loop;
   pause: Pause | null;
   now: number;
+  stacked?: boolean;
   onCancel: () => void;
   onDone: () => void;
 }) {
@@ -87,12 +89,14 @@ function ResumeConsequence({
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.loops.all });
       queryClient.invalidateQueries({ queryKey: queryKeys.pins.all });
+      queryClient.invalidateQueries({ queryKey: queryKeys.inbox.all });
     },
   });
 
   return (
     <StagedPanel
       title={title}
+      stacked={stacked}
       field={
         <TextArea
           label="Reason, optional"

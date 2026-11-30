@@ -2,16 +2,28 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useQuery } from "@tanstack/react-query";
 import { Search } from "lucide-react";
 import { cn } from "@qbrix/ui/lib/utils";
+import { inbox } from "@/lib/api/inbox";
+import { queryKeys } from "@/lib/api/query-keys";
 import { openPalette } from "./command";
 import { isNextNavActive, nextNav } from "./nav";
 import { PinnedSection } from "./pinned";
 import { WorkspaceMenu } from "./workspace-menu";
 import { YourMenu } from "./your-menu";
 
+const COUNT_POLL_MS = 30_000;
+
 export function Sidebar() {
   const pathname = usePathname();
+  const count = useQuery({
+    queryKey: queryKeys.inbox.count,
+    queryFn: () => inbox.count(),
+    staleTime: 0,
+    refetchInterval: COUNT_POLL_MS,
+  });
+  const waiting = count.data?.waiting ?? 0;
 
   return (
     <aside className="fixed inset-y-0 left-0 hidden w-[232px] flex-col gap-0.5 border-r border-n-line-2 bg-n-bg px-2 py-3 lg:flex">
@@ -36,6 +48,11 @@ export function Sidebar() {
             >
               <item.icon size={15} className="shrink-0 text-n-text-2" />
               {item.label}
+              {item.waiting && waiting > 0 && (
+                <span aria-label={`${waiting} waiting on you`} className="n-label ml-auto font-normal tabular-nums text-n-new-fg">
+                  {waiting}
+                </span>
+              )}
             </Link>
           );
         })}

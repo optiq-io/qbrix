@@ -1055,12 +1055,32 @@ export interface InboxAsked {
   since: string;
 }
 
+export interface Alert {
+  id: string;
+  signal: "decision_errors" | "outcomes_stopped" | "outcomes_not_learned" | "calls_stopped";
+  opened_at: string;
+  resolved_at: string | null;
+  resolution: "cleared" | "resumed" | "retired" | null;
+  loop: { id: string; key: string; name: string };
+  cycle_id: string | null;
+  evidence: DecisionErrorEvidence | { signal?: string } | null;
+  pieces: { kind: "text" | "loop"; text: string | null; name: string | null }[];
+}
+
 export interface InboxItem {
   kind: "change" | "safety_pause" | "warning" | "launch";
   at: string;
   change: ChangeEntry | null;
   asked: InboxAsked | null;
   loop: { id: string; key: string; name: string } | null;
+  alert: Alert | null;
+  pull_request: unknown;
+  pieces: { kind: "text" | "loop"; text: string | null; name: string | null }[] | null;
+}
+
+/** GET /v1/inbox/count */
+export interface InboxCount {
+  waiting: number;
 }
 
 /** GET /v1/inbox: one person's inbox */

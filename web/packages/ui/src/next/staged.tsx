@@ -51,6 +51,7 @@ export function Consequence({
   title,
   field,
   action,
+  stacked = false,
   className,
   children,
 }: {
@@ -58,12 +59,19 @@ export function Consequence({
   /** asked for before the action, such as a reason. the action lines up with its foot */
   field?: React.ReactNode;
   action?: React.ReactNode;
+  stacked?: boolean;
   className?: string;
   children?: React.ReactNode;
 }) {
   return (
-    <div className={cn("flex gap-4 rounded-n-panel bg-n-bg p-4", field ? "items-end" : "items-center", className)}>
-      <div className="flex min-w-0 flex-1 flex-col gap-1">
+    <div
+      className={cn(
+        "flex gap-4 rounded-n-panel bg-n-bg p-4",
+        stacked ? "flex-col items-end" : field ? "items-end" : "items-center",
+        className,
+      )}
+    >
+      <div className={cn("flex min-w-0 flex-1 flex-col gap-1", stacked && "self-stretch")}>
         <p className="n-body font-medium text-n-text-1">{title}</p>
         {children && <p className="n-meta text-n-text-2">{children}</p>}
         {field && <div className="mt-2">{field}</div>}
