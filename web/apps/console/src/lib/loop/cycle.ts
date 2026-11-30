@@ -7,12 +7,6 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const COUNT_WORD: Record<number, string> = { 2: "two", 3: "three", 4: "four", 5: "five", 6: "six", 7: "seven", 8: "eight", 9: "nine" };
 const COMPACT = new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 });
 
-export function engineLabel(spec: string, version?: string): string {
-  const [id] = spec.split(":");
-  const name = id.charAt(0).toUpperCase() + id.slice(1);
-  return version ? `${name} ${version}` : name;
-}
-
 export type CycleActions = { open: true } | { open: false; reason?: string };
 
 export function cycleActions(loop: Pick<Loop, "state" | "paused_from">): CycleActions {

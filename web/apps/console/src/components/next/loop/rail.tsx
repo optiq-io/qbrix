@@ -4,7 +4,7 @@ import { Health, type Signal } from "@qbrix/ui/next/health";
 import { Property, RailSection } from "@qbrix/ui/next/object-page";
 import { Wire } from "@qbrix/ui/next/wire";
 import type { Loop, LoopResults } from "@/lib/api/types";
-import { engineLabel } from "@/lib/loop/cycle";
+import { engineLabel } from "@/lib/loop/engine";
 import { audienceLine, rolloutLine, scheduleLine } from "@/lib/loop/delivery";
 import { capital } from "@/lib/loop/edits";
 import { committedName, DRAFT_SIGNALS, fallbackName, healthSignals, windowLabel } from "@/lib/loop/fact";

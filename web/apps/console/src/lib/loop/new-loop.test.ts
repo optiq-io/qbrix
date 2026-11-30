@@ -23,6 +23,8 @@ function draft(overrides: Partial<LoopDraft> = {}): LoopDraft {
     options: [row("a", "Pay in one tap"), row("b", "Fewer returns")],
     fallback: null,
     metric: "checkout_completed",
+    engine: null,
+    context: [],
     ...overrides,
   };
 }
@@ -119,6 +121,26 @@ describe("what it says", () => {
   });
 });
 
+describe("engine and context on create", () => {
+  it("leaves both out by default, for the server's default engine and no context", () => {
+    const { body } = validateDraft(draft());
+    expect(body).not.toHaveProperty("engine");
+    expect(body).not.toHaveProperty("context");
+  });
+
+  it("sends a pinned engine and the declared context", () => {
+    const context = [{ id: "new-1", name: "plan", type: "categorical" as const, values: ["free", "pro"], min: "", max: "" }];
+    const { body } = validateDraft(draft({ engine: "leibniz:1", context }));
+    expect(body?.engine).toBe("leibniz:1");
+    expect(body?.context).toEqual([{ type: "categorical", name: "plan", values: ["free", "pro"] }]);
+  });
+
+  it("keeps a property without values on the form", () => {
+    const context = [{ id: "new-1", name: "plan", type: "categorical" as const, values: [], min: "", max: "" }];
+    expect(validateDraft(draft({ context })).errors?.contextRows).toEqual({ "new-1": { values: "Add the values the app sends." } });
+  });
+});
+
 describe("loopErrorField", () => {
   it.each([
     ["LOOP_KEY_TAKEN", "a loop with the key 'x' already exists", "key"],
@@ -130,6 +152,8 @@ describe("loopErrorField", () => {
     ["INVALID_LOOP", "a loop needs at least 2 options, got 1", "options"],
     ["INVALID_LOOP", "two options have the key 'a'", "options"],
     ["INVALID_LOOP", "the fallback 'x' is not one of the loop's options (a, b)", "options"],
+    ["INVALID_LOOP", "leibniz learns from context; declare the context first", "context"],
+    ["INVALID_LOOP", "context.0.values: list should have at least 1 item", "context"],
   ])("%s %s goes on %s", (code, detail, field) => {
     expect(loopErrorField({ code, detail })?.field).toBe(field);
   });

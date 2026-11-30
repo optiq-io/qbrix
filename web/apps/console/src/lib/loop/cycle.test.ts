@@ -7,7 +7,6 @@ import {
   cycleOptions,
   cycleStories,
   droppedFallback,
-  engineLabel,
   nextCycleRows,
   resetConsequence,
   startConsequence,
@@ -164,13 +163,6 @@ describe("cycleDates", () => {
     expect(cycleDates(CYCLE_2, NOW)).toBe("since 3 Oct · 11 days");
     expect(cycleDates(CYCLE_1, NOW)).toBe("1 – 3 Oct · 2 days");
     expect(cycleDates({ started_at: OCT(3, 9), ended_at: OCT(3, 14) }, NOW)).toBe("3 Oct · 5 hours");
-  });
-});
-
-describe("engineLabel", () => {
-  it("names the engine with the version that runs", () => {
-    expect(engineLabel("spinoza:1", "1.3")).toBe("Spinoza 1.3");
-    expect(engineLabel("buridan")).toBe("Buridan");
   });
 });
 

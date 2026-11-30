@@ -34,7 +34,6 @@ _PLAIN_FIELDS = (
     "engine",
     "fallback",
     "delivery",
-    "context",
 )
 
 
@@ -186,6 +185,19 @@ def _option_names(snapshot: dict) -> dict[str, str]:
     return {option["key"]: option["name"] for option in snapshot.get("options") or ()}
 
 
+def _properties(snapshot: dict) -> dict[str, dict]:
+    return {prop["name"]: prop for prop in snapshot.get("context") or ()}
+
+
+def _shape(prop: dict) -> str:
+    """a context property's values, as a chip reads them."""
+    if prop["type"] == "categorical":
+        return ", ".join(prop["values"])
+    if prop["type"] == "numeric":
+        return f"{prop['min']} – {prop['max']}"
+    return "boolean"
+
+
 def diff(before: dict | None, after: dict | None) -> list[dict]:
     """what changed, field by field. a change with one side, a create or a
     delete, has nothing to compare."""
@@ -230,6 +242,20 @@ def diff(before: dict | None, after: dict | None) -> list[dict]:
         _difference("option", name, None)
         for key, name in options_before.items()
         if key not in options_after
+    ]
+
+    context_before = _properties(before)
+    context_after = _properties(after)
+    for name, prop in context_after.items():
+        was = context_before.get(name)
+        if was is None:
+            changed.append(_difference("context", None, name))
+        elif was != prop:
+            changed.append(_difference(name, _shape(was), _shape(prop)))
+    changed += [
+        _difference("context", name, None)
+        for name in context_before
+        if name not in context_after
     ]
     return changed
 

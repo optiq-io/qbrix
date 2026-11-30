@@ -15,11 +15,11 @@ import { auth } from "@/lib/api/auth";
 import { metrics } from "@/lib/api/metrics";
 import { queryKeys } from "@/lib/api/query-keys";
 import type { Loop, LoopResults, MetricType } from "@/lib/api/types";
-import { engineLabel } from "@/lib/loop/cycle";
 import { editId, editsBody, refusalPart, refusalText, stagedKeys, type StagedEdit } from "@/lib/loop/edits";
 import { percent, windowLabel } from "@/lib/loop/fact";
 import { metricTypeLabel, usedBy } from "@/lib/metric/new-metric";
 import type { OptionRow, RowErrors } from "@/lib/loop/new-loop";
+import { EngineContext } from "./engine-context";
 import { useStagedEdits, type EditsCheck } from "./staged-edits";
 import { TitleLine } from "./title-line";
 
@@ -58,16 +58,7 @@ export function BriefTab({
       <Purpose loop={loop} editable={editable} staged={find(edits, "purpose")} />
       <Options loop={loop} results={results} editable={editable} />
       <MetricPart loop={loop} editable={editable} staged={find(edits, "metric")} />
-      <Section title="Engine and context">
-        <div className="flex flex-wrap gap-x-6 gap-y-1">
-          <Fact label="Engine" value={engineLabel(loop.cycle?.engine ?? loop.engine, loop.cycle?.engine_version)} />
-          <Fact
-            label="Context"
-            value={loop.context?.length ? loop.context.map((property) => property.name).join(", ") : "none"}
-            quiet={!loop.context?.length}
-          />
-        </div>
-      </Section>
+      <EngineContext loop={loop} check={check} editable={editable} />
       <Owner loop={loop} editable={editable} staged={find(edits, "owner")} />
     </div>
   );

@@ -35,6 +35,27 @@ def test_options_added_and_removed_have_one_side():
     ]
 
 
+def test_context_properties_read_one_chip_each():
+    device = {"name": "device", "type": "categorical", "values": ["mobile", "desktop"]}
+    seats = {"name": "seats", "type": "numeric", "min": 1, "max": 500}
+    returning = {"name": "returning", "type": "boolean"}
+    before = {"context": [device, returning]}
+    after = {"context": [{**device, "values": ["mobile", "desktop", "tablet"]}, seats]}
+
+    assert diff(before, after) == [
+        {
+            "field": "device",
+            "before": "mobile, desktop",
+            "after": "mobile, desktop, tablet",
+        },
+        {"field": "context", "before": None, "after": "seats"},
+        {"field": "context", "before": "returning", "after": None},
+    ]
+    assert diff({"context": None}, {"context": [seats]}) == [
+        {"field": "context", "before": None, "after": "seats"}
+    ]
+
+
 def test_a_loops_metric_reads_by_name():
     before = {"metric": {"id": "1", "name": "purchase"}}
     after = {"metric": {"id": "2", "name": "signup"}}

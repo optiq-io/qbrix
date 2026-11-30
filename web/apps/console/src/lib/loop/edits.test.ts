@@ -251,3 +251,67 @@ describe("refusalPart", () => {
     expect(refusalText("cycle: a cycle needs two options")).toBe("Cycle: a cycle needs two options.");
   });
 });
+
+describe("engine and context edits", () => {
+  const RUNNING = { ...LOOP, engine: "spinoza", cycle: { id: "c2", number: 2, engine: "spinoza:1", engine_version: "1.3", context: null } } as unknown as Loop;
+  const STAY: StagedEdit = { kind: "engine", engine: "spinoza:1.3", version: "1.3" };
+  const BURIDAN: StagedEdit = { kind: "engine", engine: "buridan:1", version: "1.0" };
+  const DEVICE: StagedEdit = {
+    kind: "context",
+    rows: [{ id: "context:device", name: "device", type: "categorical", values: ["mobile", "desktop"], min: "", max: "" }],
+  };
+
+  it("sends the engine in the cycle and the context as the whole list", () => {
+    expect(editsBody(RUNNING, [BURIDAN, DEVICE]).body).toEqual({
+      cycle: { engine: "buridan:1" },
+      context: { context: [{ type: "categorical", name: "device", values: ["mobile", "desktop"] }] },
+    });
+    expect(editsBody(RUNNING, [{ kind: "context", rows: [] }]).body).toEqual({ context: { context: null } });
+  });
+
+  it("keys a context row's errors by its id", () => {
+    const blank: StagedEdit = { kind: "context", rows: [{ id: "context:plan", name: "plan", type: null, values: [], min: "", max: "" }] };
+    expect(editsBody(RUNNING, [blank]).errors).toEqual({ "context:plan": { type: "Choose how the app sends it." } });
+  });
+
+  it("reads a version switch apart from another engine", () => {
+    expect(editLine(RUNNING, [STAY], STAY)).toEqual({
+      verb: "Change engine version",
+      diff: [{ field: "engine version", before: "follows 1.x", after: "stays on 1.3" }],
+    });
+    expect(editLine(RUNNING, [BURIDAN], BURIDAN)).toEqual({
+      verb: "Change engine",
+      diff: [{ field: "engine", before: "spinoza 1.3", after: "buridan 1.0" }],
+    });
+    expect(editLine(RUNNING, [DEVICE], DEVICE)).toEqual({ verb: "Change context", diff: [{ field: "context", after: "device" }] });
+  });
+
+  it("groups by the plan: a version applies now, a context on Leibniz starts a cycle", () => {
+    const version: LoopEditsPlan = { changes: [{ id: null, kind: "engine.version", parts: ["cycle"], undoable: true }], cycle: null };
+    expect(groupOf(RUNNING, version, [STAY], STAY)).toBe("now");
+    const leibniz: LoopEditsPlan = { changes: [{ id: null, kind: "context.update", parts: ["context"], undoable: false }], cycle: 3 };
+    expect(groupOf(RUNNING, leibniz, [DEVICE], DEVICE)).toBe("cycle");
+    const spinoza: LoopEditsPlan = { changes: [{ id: null, kind: "context.update", parts: ["context"], undoable: true }], cycle: null };
+    expect(groupOf(RUNNING, spinoza, [DEVICE], DEVICE)).toBe("now");
+    const rides: LoopEditsPlan = { changes: [{ id: null, kind: "cycle.start", parts: ["cycle", "context"], undoable: false }], cycle: 3 };
+    expect(groupOf(RUNNING, rides, [DEVICE], DEVICE)).toBe("cycle");
+  });
+
+  it("groups without a plan the way the server routes", () => {
+    expect(groupOf(RUNNING, undefined, [STAY], STAY)).toBe("now");
+    expect(groupOf(RUNNING, undefined, [BURIDAN], BURIDAN)).toBe("cycle");
+    const option = add("new-1", "Free returns");
+    expect(groupOf(RUNNING, undefined, [STAY, option], STAY)).toBe("cycle");
+    expect(groupOf(RUNNING, undefined, [DEVICE], DEVICE)).toBe("now");
+  });
+
+  it("names the engine version in the bar", () => {
+    const version: LoopEditsPlan = { changes: [{ id: null, kind: "engine.version", parts: ["cycle"], undoable: true }], cycle: null };
+    expect(planLine(version, false)).toBe("Changes the engine version, and learning carries on");
+  });
+
+  it("marks the brief", () => {
+    expect(stagedOn("brief", [STAY])).toBe(true);
+    expect(stagedOn("delivery", [DEVICE])).toBe(false);
+  });
+});

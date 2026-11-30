@@ -1,4 +1,5 @@
 import type { CreateLoopBody } from "@/lib/api/types";
+import { schemaOf, type ContextRow, type ContextRowErrors } from "./context";
 
 export const START_LOOP = "Start a loop for the checkout headline";
 
@@ -25,6 +26,10 @@ export type LoopDraft = {
   /** a row's id; null is the first filled row */
   fallback: string | null;
   metric: string | null;
+  /** an engine spec; null is the default engine */
+  engine: string | null;
+  /** the properties ticked */
+  context: ContextRow[];
 };
 
 export type RowErrors = { name?: string; key?: string; config?: string };
@@ -35,6 +40,9 @@ export type DraftErrors = {
   metric?: string;
   options?: string;
   rows?: Record<string, RowErrors>;
+  /** the server's refusal of the context as a whole */
+  context?: string;
+  contextRows?: Record<string, ContextRowErrors>;
 };
 
 export function isKey(value: string): boolean {
@@ -133,6 +141,9 @@ export function validateDraft(draft: LoopDraft): ValidatedDraft {
   }
   if (Object.keys(rows).length > 0) errors.rows = rows;
 
+  const context = schemaOf(draft.context);
+  if (context.errors) errors.contextRows = context.errors;
+
   if (Object.keys(errors).length > 0) return { errors };
 
   const fallback = fallbackRow(draft);
@@ -144,6 +155,8 @@ export function validateDraft(draft: LoopDraft): ValidatedDraft {
       metric: draft.metric as string,
       options,
       fallback: keys.get(fallback?.id ?? "") ?? "",
+      ...(draft.engine ? { engine: draft.engine } : {}),
+      ...(context.context ? { context: context.context } : {}),
     },
   };
 }
@@ -166,7 +179,7 @@ function sentence(detail: string): string {
   return `${detail.charAt(0).toUpperCase()}${detail.slice(1)}.`;
 }
 
-export type LoopErrorField = "name" | "key" | "metric" | "options";
+export type LoopErrorField = "name" | "key" | "metric" | "options" | "context";
 
 /** where the server's refusal belongs on the form; null when no field can fix it */
 export function loopErrorField(error: {
@@ -180,6 +193,7 @@ export function loopErrorField(error: {
   if (/^a loop (key|can't have the key)/.test(detail)) return { field: "key", message };
   if (/^(no metric|a loop needs a metric)/.test(detail)) return { field: "metric", message };
   if (detail.startsWith("a loop needs a name")) return { field: "name", message };
+  if (/context/.test(detail)) return { field: "context", message };
   if (/option|fallback/.test(detail)) return { field: "options", message };
   return null;
 }
