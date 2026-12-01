@@ -17,7 +17,7 @@ import { ApiError, type Metric } from "@/lib/api/types";
 import { useAuth } from "@/lib/auth/context";
 import { facts } from "@/lib/header/fact";
 import { eyebrow, prompts, statusRow } from "@/lib/header/status";
-import { metricsCounters } from "@/lib/metric/list";
+import { metricsCounters, metricsFacts } from "@/lib/metric/list";
 import { MetricsLoading } from "./loading";
 import { MetricFields, useMetricForm } from "./metric-form";
 import { METRIC_COLUMNS } from "./metric-row";
@@ -79,13 +79,19 @@ function MetricsFrame({ metrics, updatedAt }: { metrics: Metric[]; updatedAt: nu
         <Header
           row={row}
           eyebrow={eyebrow(row, metricsCounters(metrics, updatedAt, now))}
-          facts={facts(row, {})}
+          facts={facts(row, metricsFacts(metrics))}
         />
         {none ? (
           <HowItArrives />
         ) : (
           <div className="flex flex-col gap-3">
-            <List items={metrics} rowKey={(metric) => metric.id} columns={METRIC_COLUMNS} rowLabel={(metric) => metric.name} />
+            <List
+              items={metrics}
+              rowKey={(metric) => metric.id}
+              columns={METRIC_COLUMNS}
+              rowLabel={(metric) => metric.name}
+              align="start"
+            />
             <p className="n-meta text-n-text-3">A metric can serve several loops; one event then counts for each of them.</p>
           </div>
         )}

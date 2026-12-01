@@ -43,19 +43,16 @@ export function StagedAndWire() {
   return (
     <div className="flex flex-col gap-8">
       <div className="flex flex-wrap gap-8">
-        <Fixture label="Wire, a metric reported per decision">
+        <Fixture label="Wire">
           <Wire
             loopKey="checkout-headline"
-            metricKind="outcome"
+            metricName="checkout_completed"
             className="w-[252px]"
             docs={<span className="n-meta text-n-text-3">The docs link goes here</span>}
           />
         </Fixture>
-        <Fixture label="Wire, a metric reported as an event">
-          <Wire loopKey="checkout-headline" metricKind="track" eventName="checkout_completed" className="w-[252px]" />
-        </Fixture>
         <Fixture label="Wire, a long key">
-          <Wire loopKey="checkout-headline-for-returning-mobile-visitors" metricKind="outcome" className="w-[252px]" />
+          <Wire loopKey="checkout-headline-for-returning-mobile-visitors" metricName="checkout_completed_with_a_long_name" className="w-[252px]" />
         </Fixture>
       </div>
 
