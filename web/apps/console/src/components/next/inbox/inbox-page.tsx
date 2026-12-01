@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { ObjectPage } from "@qbrix/ui/next/object-page";
 import { useFrozen } from "@qbrix/ui/next/offline";
+import { usePhone } from "@qbrix/ui/next/phone";
 import { CouldntLoad } from "@qbrix/ui/next/page-error";
 import { Header } from "@/components/next/header/header";
 import { routes } from "@/config/routes";
@@ -17,9 +18,11 @@ import { useAuth } from "@/lib/auth/context";
 import { canUndo } from "@/lib/change/row";
 import { clearEyebrow, inboxSections, type InboxRow, type InboxSections } from "@/lib/inbox/item";
 import { ChangeBody } from "../change/change-page";
+import { PhoneFrame } from "../shell/phone-frame";
 import { useChangeKeys } from "../change/use-keyboard";
 import { InboxList, WebhookHint } from "./inbox-list";
 import { InboxRowView } from "./inbox-row";
+import { PhoneInboxRow } from "./phone-row";
 import { ResumeStep, UndoStep } from "./inbox-step";
 import { INBOX_BODY, INBOX_LIST, INBOX_PANE, InboxLoading } from "./loading";
 
@@ -38,6 +41,7 @@ export function InboxPage() {
     refetchInterval: POLL_MS,
   });
   const ready = usePageReady([read]);
+  const phone = usePhone();
 
   if (read.isError && !read.data) {
     return (
@@ -49,7 +53,37 @@ export function InboxPage() {
     );
   }
   if (!ready || !read.data) return <InboxLoading />;
-  return <InboxFrame read={read.data} />;
+  return phone ? <PhoneInbox read={read.data} /> : <InboxFrame read={read.data} />;
+}
+
+function useClock() {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), CLOCK_MS);
+    return () => clearInterval(timer);
+  }, []);
+  return now;
+}
+
+function PhoneInbox({ read }: { read: Inbox }) {
+  const { user } = useAuth();
+  const now = useClock();
+  const sections = useMemo(() => inboxSections(read, now), [read, now]);
+
+  return (
+    <PhoneFrame title="Inbox" className="gap-6 px-2 pb-6">
+      <InboxList
+        sections={sections}
+        viewer={user?.role === "viewer"}
+        renderRow={(row) => <PhoneInboxRow key={row.key} row={row} />}
+      />
+      {!read.webhook.configured && (
+        <div className="mt-auto px-1">
+          <WebhookHint admin={user?.role === "admin"} />
+        </div>
+      )}
+    </PhoneFrame>
+  );
 }
 
 type Step = { kind: "undo" | "resume"; key: string } | null;
@@ -61,11 +95,7 @@ function InboxFrame({ read }: { read: Inbox }) {
   const viewer = user?.role === "viewer";
   const canEdit = !viewer && !frozen;
 
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), CLOCK_MS);
-    return () => clearInterval(timer);
-  }, []);
+  const now = useClock();
 
   const sections: InboxSections = useMemo(() => inboxSections(read, now), [read, now]);
   const changeRows = useMemo(() => [...sections.waiting, ...sections.notified], [sections]);

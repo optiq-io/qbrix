@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Check, ChevronRight, Undo2 } from "lucide-react";
+import { Check, ChevronRight, Undo2, X } from "lucide-react";
 import { cn } from "../lib/utils";
 import { Button } from "./button";
 import { ActorMark, LoopRef, MetricRef, actorName, type Actor } from "./entity";
@@ -48,6 +48,8 @@ export type ChangeActions = {
   undo?: () => void;
 };
 
+export type ChangeMark = "approved" | "declined";
+
 export type ChangeFold = { label: string; expanded: boolean; onToggle: () => void };
 
 export type ChangeProps = {
@@ -59,6 +61,7 @@ export type ChangeProps = {
   selected?: boolean;
   onSelect?: () => void;
   fold?: ChangeFold;
+  mark?: ChangeMark;
   /** the screen's own evidence, between the reason and the consequence: now and after, the new option */
   children?: React.ReactNode;
   /** below the actions: raising the connection's level, or the decline step */
@@ -204,6 +207,7 @@ function ChangePage({
   phone,
   actions,
   canEdit = true,
+  mark,
   after,
   className,
   children,
@@ -214,15 +218,19 @@ function ChangePage({
   return (
     <article className={cn("flex flex-col", phone && "min-h-full", className)}>
       <div className={cn("flex flex-1 flex-col", phone ? "gap-5 px-4 pb-4 pt-2" : "gap-5")}>
-        <div className="flex flex-wrap items-center gap-2">
-          {change.status && <StateBadge state={change.status.state}>{change.status.label}</StateBadge>}
-          <span className="n-label font-normal text-n-text-3">{eyebrow}</span>
-        </div>
+        {mark ? (
+          <Mark mark={mark} />
+        ) : (
+          <div className="flex flex-wrap items-center gap-2">
+            {change.status && <StateBadge state={change.status.state}>{change.status.label}</StateBadge>}
+            <span className="n-label font-normal text-n-text-3">{eyebrow}</span>
+          </div>
+        )}
         <h2 className={phone ? "text-[22px] font-normal leading-[1.3]" : "n-lead"}>
           <Sentence change={change} />
         </h2>
         <Diff diff={change.diff} />
-        <Who change={change} phone={phone} />
+        {!mark && <Who change={change} phone={phone} />}
         {change.reason && <Reason text={change.reason} cite="Reason" phone={phone} />}
         {change.declineReason && <Reason text={change.declineReason} cite="Reason for declining" phone={phone} />}
         {children}
@@ -233,6 +241,20 @@ function ChangePage({
       </div>
       {phone && hasActions && <PhoneActions actions={actions} />}
     </article>
+  );
+}
+
+function Mark({ mark }: { mark: ChangeMark }) {
+  const approved = mark === "approved";
+  const Icon = approved ? Check : X;
+  return (
+    <span
+      role="img"
+      aria-label={approved ? "Approved" : "Declined"}
+      className={cn("flex size-10 items-center justify-center rounded-full", approved ? "bg-n-ok-bg" : "bg-n-fill-2")}
+    >
+      <Icon size={20} className={approved ? "text-n-ok-fg" : "text-n-text-2"} />
+    </span>
   );
 }
 
@@ -265,7 +287,7 @@ function Reason({ text, cite, phone }: { text: string; cite: string; phone: bool
   return (
     <blockquote className="flex flex-col gap-1 border-l border-n-line pl-3">
       <p className={phone ? "text-[14px] leading-[1.5] text-n-text-2" : "n-body text-n-text-2"}>{text}</p>
-      {!phone && <cite className="n-label font-normal not-italic text-n-text-3">{cite}</cite>}
+      <cite className="n-label font-normal not-italic text-n-text-3">{cite}</cite>
     </blockquote>
   );
 }
@@ -304,7 +326,7 @@ function PhoneActions({ actions }: { actions: ChangeActions }) {
         </Button>
       )}
       {actions.decline && (
-        <Button variant="secondary" size="lg" onClick={actions.decline}>
+        <Button variant="secondary" size="lg" onClick={actions.decline} className="h-12">
           Decline
         </Button>
       )}
