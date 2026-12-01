@@ -64,6 +64,11 @@ export function toChangePage(entry: ChangeEntry, reader: Reader, now: number): C
   };
 }
 
+/** an answered change on a phone: declined, it keeps only the decliner's reason */
+export function toChangeResult(entry: ChangeEntry, page: ChangeData): ChangeData {
+  return entry.status === "declined" ? { ...page, reason: undefined } : page;
+}
+
 export function approveLabel(entry: ChangeEntry): string {
   const cycle = entry.diff.find((difference) => difference.field === "cycle")?.after;
   if (cycle) return `Approve and start cycle ${cycle}`;

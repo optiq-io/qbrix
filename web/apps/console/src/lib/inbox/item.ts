@@ -62,6 +62,12 @@ export function inboxSections(inbox: Inbox, now: number): InboxSections {
   };
 }
 
+export const INBOX_ORDER: InboxSection[] = ["waiting", "alerts", "notified"];
+
+export function nextInboxRow(sections: InboxSections, answered: string): InboxRow | null {
+  return INBOX_ORDER.flatMap((section) => sections[section]).find((row) => row.key !== answered) ?? null;
+}
+
 export function clearEyebrow(sections: InboxSections): EyebrowToken[][] {
   return [
     [

@@ -843,6 +843,14 @@ export interface MetricLoop {
   state: LoopState;
 }
 
+export interface MetricListHealth {
+  outcomes_per_minute: number;
+  median_wait_seconds: number | null;
+  late_share: number | null;
+  /** 30 counts, a minute each, oldest first */
+  pulse: number[];
+}
+
 /** GET /v1/metrics */
 export interface Metric {
   id: string;
@@ -853,6 +861,60 @@ export interface Metric {
   semantic: string;
   window_seconds: number;
   loops: MetricLoop[];
+  health?: MetricListHealth;
+}
+
+export interface MetricVersion {
+  version: string;
+  semantic: string;
+  window_seconds: number;
+  created_by: { id: string; name: string };
+  created_at: string | null;
+  reason: string | null;
+  changed: { field: "window" | "semantic"; before: string; after: string }[];
+}
+
+export interface MetricArrival {
+  outcomes: number;
+  bucket_seconds: number;
+  /** 24 slices of the window, then one for after it */
+  buckets: number[];
+  half_seconds: number | null;
+  p99_seconds: number | null;
+  late_share: number | null;
+}
+
+export interface MetricCounts {
+  learned: number;
+  late: number;
+  duplicate: number;
+  unattributed: number;
+  invalid: number;
+}
+
+/** GET /v1/metrics/{metric}: no loops, which only the list carries */
+export interface MetricDetail extends Omit<Metric, "loops" | "health"> {
+  created_at: string | null;
+  updated_at: string | null;
+  /** newest first */
+  versions: MetricVersion[];
+  health: { arrival: MetricArrival; counts: MetricCounts };
+}
+
+/** reword: the same meaning in other words, no version. same: a minor. new: a major that starts a cycle */
+export type SemanticChange = "reword" | "same" | "new";
+
+export interface MetricUpdateBody {
+  window_seconds?: number;
+  semantic?: string;
+  semantic_change?: SemanticChange;
+  reason?: string;
+}
+
+export interface MetricUpdated {
+  metric: Omit<Metric, "loops" | "health">;
+  change: { id: string; kind: string; undoable: boolean };
+  cycles: { loop: string; cycle: number }[];
 }
 
 /** POST /v1/metrics */
