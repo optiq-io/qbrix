@@ -7,6 +7,7 @@ import { Check, Pause, Play, Rocket, RotateCcw } from "lucide-react";
 import { Button } from "@qbrix/ui/next/button";
 import { Menu } from "@qbrix/ui/next/menu";
 import { ObjectPage } from "@qbrix/ui/next/object-page";
+import { usePhone } from "@qbrix/ui/next/phone";
 import { CouldntLoad } from "@qbrix/ui/next/page-error";
 import { ChangePanel } from "@/components/next/change/change-panel";
 import { PANEL_RAIL, PANEL_RAIL_BODY } from "@/components/next/change/loading";
@@ -39,6 +40,7 @@ import { useHistorySelection } from "./history-selection";
 import { HistoryTab, useHistory } from "./history-tab";
 import { LoopLoading } from "./loading";
 import { LoopOverview } from "./overview";
+import { PhoneLoop } from "./phone-loop";
 import { Preview } from "./preview";
 import { LoopRail } from "./rail";
 import { useStagedAction } from "./staged-action";
@@ -75,6 +77,7 @@ export function LoopPage({ loopKey, tab }: { loopKey: string; tab: LoopTab }) {
   const params = useSearchParams();
   const filters = useMemo(() => parseHistoryFilters(params), [params]);
   const addressed = tab === "history" ? params.get("change") : null;
+  const phone = usePhone();
 
   const detail = useQuery({
     queryKey: queryKeys.loops.detail(loopKey),
@@ -85,13 +88,13 @@ export function LoopPage({ loopKey, tab }: { loopKey: string; tab: LoopTab }) {
   });
   const launched = Boolean(detail.data?.cycle);
 
-  const overview = tab === "overview";
+  const overview = tab === "overview" && !phone;
   const cycle = useResults(loopKey, "cycle", detail.isSuccess);
   const day = useResults(loopKey, "24h", launched && overview);
   const chart = useResults(loopKey, range, launched && overview, true);
   const retired = detail.data?.state === "retired";
-  const cycles = useCycles(loopKey, launched && (tab === "cycles" || (overview && retired)));
-  const historyTab = tab === "history";
+  const cycles = useCycles(loopKey, launched && !phone && (tab === "cycles" || (overview && retired)));
+  const historyTab = tab === "history" && !phone;
   const history = useHistory(loopKey, filters, detail.isSuccess && historyTab);
   const cycleList = useQuery({
     queryKey: queryKeys.loops.cycles(loopKey),
@@ -168,6 +171,18 @@ export function LoopPage({ loopKey, tab }: { loopKey: string; tab: LoopTab }) {
   }
 
   if (!revealed || !detail.data) return <LoopLoading />;
+
+  if (phone) {
+    return (
+      <PhoneLoop
+        loop={detail.data}
+        results={cycle.data}
+        changes={changes.data ?? []}
+        milestones={milestones.data ?? []}
+        now={now}
+      />
+    );
+  }
 
   return (
     <LoopFrame

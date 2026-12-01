@@ -4,6 +4,7 @@ import { useCallback, useMemo, useState } from "react";
 import { ShareChart } from "@qbrix/ui/next/share-chart";
 import { Header } from "@/components/next/header/header";
 import type { ChangeEntry, Loop, LoopMilestone, LoopResults, ResultsRange } from "@/lib/api/types";
+import type { HeaderEvent } from "@/lib/header/token";
 import { facts } from "@/lib/header/fact";
 import { eyebrow, type StatusRow, type LoopStatus } from "@/lib/header/status";
 import { milestoneToHeaderEvent, toHeaderEvent, toPin } from "@/lib/loop/event";
@@ -16,6 +17,14 @@ import type { StagedAction } from "./staged-action";
 import { isStateAction, StateConsequence } from "./state-action";
 
 const RECENT = 5;
+
+export function alertIdOf(pause: Pause | null): string | null {
+  return pause?.byQbrix ? pause.id : null;
+}
+
+export function loopEvents(changes: ChangeEntry[], milestones: LoopMilestone[], alertId: string | null): HeaderEvent[] {
+  return [...changes.map((entry) => toHeaderEvent(entry, entry.id === alertId)), ...milestones.map(milestoneToHeaderEvent)];
+}
 
 export function LoopOverview({
   loop,
@@ -57,14 +66,8 @@ export function LoopOverview({
   onDone: () => void;
 }) {
   const [selected, setSelected] = useState<string | null>(null);
-  const alertId = pause?.byQbrix ? pause.id : null;
-  const events = useMemo(
-    () => [
-      ...changes.map((entry) => toHeaderEvent(entry, entry.id === alertId)),
-      ...milestones.map(milestoneToHeaderEvent),
-    ],
-    [changes, milestones, alertId],
-  );
+  const alertId = alertIdOf(pause);
+  const events = useMemo(() => loopEvents(changes, milestones, alertId), [changes, milestones, alertId]);
   const started = loop.cycle?.started_at ? Date.parse(loop.cycle.started_at) : null;
   const pins = useMemo(
     () => changes.filter((entry) => started !== null && entry.at && Date.parse(entry.at) >= started).map(toPin),

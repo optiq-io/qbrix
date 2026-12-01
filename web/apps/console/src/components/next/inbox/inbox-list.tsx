@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { ArrowRight, BellOff } from "lucide-react";
-import type { InboxRow, InboxSection, InboxSections } from "@/lib/inbox/item";
+import { INBOX_ORDER, type InboxRow, type InboxSection, type InboxSections } from "@/lib/inbox/item";
 import { settingsHref } from "../settings/section";
 
 const TITLES: Record<InboxSection, string> = {
@@ -10,8 +10,6 @@ const TITLES: Record<InboxSection, string> = {
   alerts: "Alerts",
   notified: "For your information",
 };
-
-const ORDER: InboxSection[] = ["waiting", "alerts", "notified"];
 
 export function InboxList({
   sections,
@@ -24,7 +22,7 @@ export function InboxList({
 }) {
   return (
     <div className="flex flex-col gap-4">
-      {ORDER.map((section) => {
+      {INBOX_ORDER.map((section) => {
         const rows = sections[section];
         const always = section === "waiting" && !viewer;
         if (rows.length === 0 && !always) return null;
