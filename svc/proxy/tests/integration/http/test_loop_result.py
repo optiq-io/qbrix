@@ -521,7 +521,7 @@ class TestReading:
         began = time.perf_counter()
         _, decided = await asyncio.gather(_results(api), decide())
 
-        assert decided < 0.5
+        assert decided < wired_app.ledger.delay
 
 
 class TestList:
