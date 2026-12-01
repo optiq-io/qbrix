@@ -13,7 +13,8 @@ export function Segmented<T extends string>({
 }: {
   /** the group's accessible name: "Range" */
   label: string;
-  value: T;
+  /** null until the person chooses, for a question with no default */
+  value: T | null;
   /** an option with an icon shows only the icon, and its label names it */
   options: { value: T; label: string; count?: number; icon?: React.ReactNode }[];
   onChange: (value: T) => void;
@@ -44,7 +45,7 @@ export function Segmented<T extends string>({
             aria-checked={checked}
             aria-label={option.icon ? option.label : undefined}
             title={option.icon ? option.label : undefined}
-            tabIndex={checked ? 0 : -1}
+            tabIndex={checked || (value === null && at === 0) ? 0 : -1}
             onClick={() => onChange(option.value)}
             onKeyDown={(e) => onKeyDown(e, at)}
             className={cn(
