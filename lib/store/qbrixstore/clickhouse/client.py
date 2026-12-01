@@ -446,7 +446,7 @@ class ClickHouseClient:
         rows = self._rows(
             """
             SELECT DISTINCT
-                tenant_id, metric_id, unit, event_id, value,
+                tenant_id, metric_id, metric_version, unit, event_id, value,
                 at_ms, received_ms, ledger_ms
             FROM metric_events
             WHERE empty(decisions)
@@ -738,35 +738,68 @@ class ClickHouseClient:
         buckets: int = ARRIVAL_BUCKETS,
     ) -> list[MetricArrival]:
         """how long after their decision each metric's outcomes happened, for
-        events since a time under each metric's current version. an event
-        written twice, or crediting a decision twice, counts once per
-        decision."""
+        events since a time under each metric's current version, carried or
+        matched by unit. an event written twice, or crediting a decision
+        twice, counts once per decision; a match by unit on a decision a
+        carried event names is a duplicate and doesn't count.
+
+        a unit match is made only on a decision open at its event, so a
+        carried event naming that decision happened at most one window
+        before the match: the duplicate read starts there."""
         if not versions:
             return []
+        current = """metric_id IN {metrics:Array(String)}
+                  AND metric_version = arrayElement({versions:Array(String)},
+                      indexOf({metrics:Array(String)}, metric_id))"""
         rows = self._rows(
-            """
+            f"""
             SELECT
                 metric_id,
                 count() AS outcomes,
                 countIf(wait > window_ms OR arrived > window_ms) AS late,
                 quantilesExact(0.5, 0.99)(wait) AS quantiles,
-                sumMap([least(intDiv(wait * {buckets:Int64}, window_ms),
-                              {buckets:Int64})], [toUInt64(1)]) AS histogram
+                sumMap([least(intDiv(wait * {{buckets:Int64}}, window_ms),
+                              {{buckets:Int64}})], [toUInt64(1)]) AS histogram
             FROM (
                 SELECT
                     metric_id,
-                    min(at_ms - tupleElement(d, 'opened_ms')) AS wait,
-                    min(received_ms - tupleElement(d, 'opened_ms')) AS arrived,
-                    any(greatest(arrayElement({windows:Array(Int64)},
-                        indexOf({metrics:Array(String)}, metric_id)), 1)) AS window_ms
-                FROM metric_events
-                ARRAY JOIN decisions AS d
-                WHERE tenant_id = {tenant:String}
-                  AND at_ms >= {since:Int64}
-                  AND metric_id IN {metrics:Array(String)}
-                  AND metric_version = arrayElement({versions:Array(String)},
-                      indexOf({metrics:Array(String)}, metric_id))
-                GROUP BY metric_id, event_id, tupleElement(d, 'decision_id')
+                    min(wait) AS wait,
+                    min(arrived) AS arrived,
+                    any(greatest(arrayElement({{windows:Array(Int64)}},
+                        indexOf({{metrics:Array(String)}}, metric_id)), 1)) AS window_ms
+                FROM (
+                    SELECT
+                        metric_id,
+                        event_id,
+                        tupleElement(d, 'decision_id') AS decision_id,
+                        at_ms - tupleElement(d, 'opened_ms') AS wait,
+                        received_ms - tupleElement(d, 'opened_ms') AS arrived
+                    FROM metric_events
+                    ARRAY JOIN decisions AS d
+                    WHERE tenant_id = {{tenant:String}}
+                      AND at_ms >= {{since:Int64}}
+                      AND {current}
+                    UNION ALL
+                    SELECT
+                        metric_id,
+                        event_id,
+                        decision_id,
+                        at_ms - opened_ms AS wait,
+                        received_ms - opened_ms AS arrived
+                    FROM unit_matches
+                    WHERE tenant_id = {{tenant:String}}
+                      AND at_ms >= {{since:Int64}}
+                      AND {current}
+                      AND decision_id NOT IN (
+                          SELECT tupleElement(d, 'decision_id')
+                          FROM metric_events
+                          ARRAY JOIN decisions AS d
+                          WHERE tenant_id = {{tenant:String}}
+                            AND at_ms >= {{named_since:Int64}}
+                            AND metric_id IN {{metrics:Array(String)}}
+                      )
+                )
+                GROUP BY metric_id, event_id, decision_id
             )
             WHERE wait >= 0
             GROUP BY metric_id
@@ -774,6 +807,7 @@ class ClickHouseClient:
             {
                 "tenant": tenant_id,
                 "since": since_ms,
+                "named_since": since_ms - max(v.window_ms for v in versions),
                 "buckets": buckets,
                 "metrics": [v.metric_id for v in versions],
                 "versions": [v.version for v in versions],

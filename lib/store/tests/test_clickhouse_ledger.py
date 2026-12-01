@@ -14,6 +14,7 @@ from qbrixstore.clickhouse.migrations import METRIC_EVENTS_ALTERS
 from qbrixstore.clickhouse.migrations import METRIC_EVENTS_TABLE
 from qbrixstore.clickhouse.migrations import SEALED_DECISIONS_TABLE
 from qbrixstore.clickhouse.migrations import SELECTION_EVENTS_TABLE
+from qbrixstore.clickhouse.migrations import UNIT_MATCHES_ALTERS
 from qbrixstore.clickhouse.migrations import UNIT_MATCHES_TABLE
 
 from lib.store.tests.test_event import a_metric
@@ -126,6 +127,11 @@ class TestUnitMatches:
         columns = _table_columns(UNIT_MATCHES_TABLE)
 
         assert ClickHouseClient.UNIT_MATCH_COLUMNS == columns[: len(columns) - 1]
+
+    def test_an_existing_table_gains_the_metric_version_where_it_is_declared(self):
+        assert UNIT_MATCHES_ALTERS == [
+            "ALTER TABLE unit_matches ADD COLUMN IF NOT EXISTS metric_version String AFTER metric_id"
+        ]
 
     def test_a_repeated_pass_replaces_its_rows_but_keeps_a_resent_event(self):
         assert "ENGINE = ReplacingMergeTree()" in UNIT_MATCHES_TABLE

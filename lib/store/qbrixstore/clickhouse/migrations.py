@@ -96,6 +96,7 @@ CREATE TABLE IF NOT EXISTS unit_matches (
     option_index UInt16,
     opened_ms Int64,
     metric_id String,
+    metric_version String,
     event_id String,
     value Float64,
     at_ms Int64,
@@ -168,6 +169,10 @@ SEALED_DECISIONS_ALTERS = [
     "ALTER TABLE sealed_decisions ADD COLUMN IF NOT EXISTS context_vector Array(Float64) AFTER outcomes",
 ]
 
+UNIT_MATCHES_ALTERS = [
+    "ALTER TABLE unit_matches ADD COLUMN IF NOT EXISTS metric_version String AFTER metric_id",
+]
+
 # the sealer reads decisions by when their window closes, outcomes by when
 # they reached the ledger, and a unit's decisions by its unit, none of which
 # leads the order key.
@@ -191,6 +196,7 @@ def create_tables(client: Client, ttl_days: int = 90) -> None:
         + SELECTION_EVENTS_ALTERS
         + METRIC_EVENTS_ALTERS
         + SEALED_DECISIONS_ALTERS
+        + UNIT_MATCHES_ALTERS
         + LEDGER_INDEXES
     ):
         client.command(alter)
