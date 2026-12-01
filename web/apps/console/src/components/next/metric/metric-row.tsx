@@ -12,7 +12,7 @@ import { metricLine } from "@/lib/metric/list";
 function Subject({ metric }: { metric: Metric }) {
   return (
     <div className="flex min-w-0 flex-col gap-1">
-      <MetricRef name={metric.name} className="n-body truncate font-medium" />
+      <MetricRef name={metric.name} href={routes.next.metric(metric.name)} className="n-body truncate font-medium" />
       <span className="n-body text-n-text-1">{metric.semantic}</span>
       <span className="n-meta text-n-text-3">{metricLine(metric)}</span>
     </div>

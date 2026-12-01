@@ -38,6 +38,29 @@ function Call({ call }: { call: string }) {
   );
 }
 
+export function SendIt({ eventName, className }: { eventName: string; className?: string }) {
+  const ways = [
+    { where: "In the code that called select", call: "outcome(request_id, 1)" },
+    { where: "Somewhere else", hint: "token or unit from a server", call: `track(${JSON.stringify(eventName)}, 1)` },
+  ];
+  return (
+    <RailSection title="Send it" className={className}>
+      <p className="n-meta text-n-text-2">Where does the result happen?</p>
+      <div className="flex flex-col gap-3 rounded-n-panel bg-n-fill-1 px-3 py-2">
+        {ways.map((way) => (
+          <div key={way.call} className="flex flex-col gap-1">
+            <p className="n-meta text-n-text-1">
+              {way.where}
+              {way.hint && <span className="text-n-text-3"> · {way.hint}</span>}
+            </p>
+            <Call call={way.call} />
+          </div>
+        ))}
+      </div>
+    </RailSection>
+  );
+}
+
 export function Wire({ docs, className, ...call }: WireProps) {
   return (
     <RailSection title="Wire it" className={className}>
