@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ChangeEntry, LoopResults } from "@/lib/api/types";
-import { answerTag, approveLabel, askedHint, canAnswer, cycleShift, newOptions, raiseLine, toChangePage } from "./answer";
+import { answerTag, approveLabel, askedHint, canAnswer, cycleShift, newOptions, raiseLine, toChangePage, toChangeResult } from "./answer";
 
 const NOW = new Date(2026, 10, 30, 12, 0).getTime();
 const TODAY = (hour: number, minute: number) => new Date(2026, 10, 30, hour, minute).toISOString();
@@ -114,6 +114,28 @@ describe("toChangePage", () => {
     expect(page.asked).toBe("declined");
     expect(page.declineReason).toBe("Not this quarter.");
     expect(page.tag).toEqual({ label: "Declined by Mustafa in qbrix · 10:31" });
+  });
+});
+
+describe("toChangeResult", () => {
+  const decision = (answer: "approved" | "declined", reason: string | null) => ({
+    answer,
+    who: { kind: "member" as const, user_id: "mustafa", name: "Mustafa" },
+    at: TODAY(10, 31),
+    where: "qbrix",
+    reason,
+  });
+
+  it("keeps the asker's reason once approved", () => {
+    const entry = waiting({ status: "applied", reason: "Annual plans closed better.", decision: decision("approved", null) });
+    expect(toChangeResult(entry, toChangePage(entry, MUSTAFA, NOW)).reason).toBe("Annual plans closed better.");
+  });
+
+  it("keeps only the decliner's reason once declined", () => {
+    const entry = waiting({ status: "declined", reason: "Annual plans closed better.", decision: decision("declined", "Not this quarter.") });
+    const result = toChangeResult(entry, toChangePage(entry, MUSTAFA, NOW));
+    expect(result.reason).toBeUndefined();
+    expect(result.declineReason).toBe("Not this quarter.");
   });
 });
 

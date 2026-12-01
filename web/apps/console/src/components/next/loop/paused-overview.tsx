@@ -67,18 +67,50 @@ export function ResumeConsequence({
   onCancel: () => void;
   onDone: () => void;
 }) {
+  const [reason, setReason] = useState("");
+  const { title, body } = resumeConsequence(loop.cycle?.number, pause, now, committedName(loop));
+  const resume = useResume(loop.key, onDone);
+
+  return (
+    <StagedPanel
+      title={title}
+      stacked={stacked}
+      field={
+        <TextArea
+          label="Reason, optional"
+          rows={2}
+          value={reason}
+          disabled={resume.pending}
+          onChange={(event) => setReason(event.target.value)}
+        />
+      }
+      action={
+        <div className="flex shrink-0 items-center gap-2">
+          <Button variant="secondary" disabled={resume.pending} onClick={onCancel}>
+            Keep paused
+          </Button>
+          <Button disabled={resume.pending} onClick={() => resume.resume(reason)}>
+            <Play size={13} />
+            {resume.pending ? "Resuming" : "Resume"}
+          </Button>
+        </div>
+      }
+    >
+      {body}
+    </StagedPanel>
+  );
+}
+
+export function useResume(loopKey: string, onDone: () => void) {
   const queryClient = useQueryClient();
   const toast = useToast();
   const showError = useApiErrorToast();
-  const [reason, setReason] = useState("");
-  const committed = committedName(loop);
-  const { title, body } = resumeConsequence(loop.cycle?.number, pause, now, committed);
 
-  const resume = useMutation({
-    mutationFn: () => loops.resume(loop.key, reason.trim() || undefined),
+  const mutation = useMutation({
+    mutationFn: (reason: string) => loops.resume(loopKey, reason.trim() || undefined),
     onSuccess: ({ loop: resumed, serving_within_seconds: seconds }) => {
-      queryClient.setQueryData(queryKeys.loops.detail(loop.key), resumed);
-      toast.success(`Serving ${committed ?? "the engine's choices"} again within ${seconds} s`);
+      queryClient.setQueryData(queryKeys.loops.detail(loopKey), resumed);
+      toast.success(`Serving ${committedName(resumed) ?? "the engine's choices"} again within ${seconds} s`);
       onDone();
     },
     // replaces the global toast, so anything but a lost race has to show it itself
@@ -93,32 +125,5 @@ export function ResumeConsequence({
     },
   });
 
-  return (
-    <StagedPanel
-      title={title}
-      stacked={stacked}
-      field={
-        <TextArea
-          label="Reason, optional"
-          rows={2}
-          value={reason}
-          disabled={resume.isPending}
-          onChange={(event) => setReason(event.target.value)}
-        />
-      }
-      action={
-        <div className="flex shrink-0 items-center gap-2">
-          <Button variant="secondary" disabled={resume.isPending} onClick={onCancel}>
-            Keep paused
-          </Button>
-          <Button disabled={resume.isPending} onClick={() => resume.mutate()}>
-            <Play size={13} />
-            {resume.isPending ? "Resuming" : "Resume"}
-          </Button>
-        </div>
-      }
-    >
-      {body}
-    </StagedPanel>
-  );
+  return { resume: (reason: string) => mutation.mutate(reason), pending: mutation.isPending };
 }

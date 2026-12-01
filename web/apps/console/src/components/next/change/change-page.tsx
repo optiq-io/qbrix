@@ -7,9 +7,11 @@ import { Check, Info } from "lucide-react";
 import { cn } from "@qbrix/ui/lib/utils";
 import { Button } from "@qbrix/ui/next/button";
 import { Change } from "@qbrix/ui/next/change";
-import { TextField } from "@qbrix/ui/next/field";
+import { TextArea, TextField } from "@qbrix/ui/next/field";
 import { ObjectPage } from "@qbrix/ui/next/object-page";
 import { useFrozen } from "@qbrix/ui/next/offline";
+import { usePhone } from "@qbrix/ui/next/phone";
+import { Sheet } from "@qbrix/ui/next/sheet";
 import { CouldntLoad } from "@qbrix/ui/next/page-error";
 import { SkeletonBlock, SkeletonText } from "@qbrix/ui/next/skeleton";
 import { routes } from "@/config/routes";
@@ -26,13 +28,15 @@ import {
   cycleShift,
   newOptions,
   raiseLine,
-  toChangePage,
   type CycleShift,
   type ShiftRow,
 } from "@/lib/change/answer";
 import { asSentence, type AnswerRefusal } from "@/lib/change/refusal";
 import { toHistoryRow } from "@/lib/change/row";
 import { percent } from "@/lib/loop/fact";
+import { PhoneFrame } from "../shell/phone-frame";
+import { ChangeResult } from "./change-result";
+import { pageData } from "./page-data";
 import { useAnswer } from "./use-answer";
 
 const BODY = "max-w-[912px] px-6 py-8";
@@ -93,15 +97,17 @@ function Shares({ title, caption, rows, ranked }: { title: string; caption: stri
   );
 }
 
-function WhatChanges({ shift }: { shift: CycleShift }) {
+function WhatChanges({ shift, stacked }: { shift: CycleShift; stacked: boolean }) {
   return (
     <section className="flex flex-col gap-3">
       <h3 className="n-support font-medium text-n-text-1">What changes</h3>
-      <div className="flex items-center gap-4">
+      <div className={cn("flex gap-4", stacked ? "flex-col gap-2.5" : "items-center")}>
         <Shares title={`Now · cycle ${shift.now.cycle}`} caption={shift.now.since && `since ${shift.now.since}`} rows={shift.now.rows} ranked />
-        <span aria-hidden className="n-body text-n-text-3">
-          →
-        </span>
+        {!stacked && (
+          <span aria-hidden className="n-body text-n-text-3">
+            →
+          </span>
+        )}
         <Shares title={`After · cycle ${shift.after.cycle}`} caption="even start" rows={shift.after.rows} ranked={false} />
       </div>
     </section>
@@ -240,7 +246,48 @@ function DeclineStep({
   );
 }
 
-export function ChangeBody({ entry, now }: { entry: ChangeEntry; now: number }) {
+function DeclineSheet({
+  open,
+  pending,
+  onKeep,
+  onDecline,
+}: {
+  open: boolean;
+  pending: boolean;
+  onKeep: () => void;
+  onDecline: (reason?: string) => void;
+}) {
+  const [reason, setReason] = useState("");
+  return (
+    <Sheet
+      open={open}
+      onClose={onKeep}
+      dismissable={!pending}
+      title="Decline"
+      actions={
+        <>
+          <Button variant="secondary" size="lg" className="h-12" disabled={pending} onClick={onKeep}>
+            Keep waiting
+          </Button>
+          <Button size="lg" className="h-12" disabled={pending} onClick={() => onDecline(reason.trim() || undefined)}>
+            Decline
+          </Button>
+        </>
+      }
+    >
+      <TextArea
+        label="Reason, optional"
+        rows={3}
+        maxLength={2000}
+        value={reason}
+        disabled={pending}
+        onChange={(event) => setReason(event.target.value)}
+      />
+    </Sheet>
+  );
+}
+
+export function ChangeBody({ entry, now, phone = false }: { entry: ChangeEntry; now: number; phone?: boolean }) {
   const { user } = useAuth();
   const frozen = useFrozen();
   const [declining, setDeclining] = useState(false);
@@ -265,19 +312,18 @@ export function ChangeBody({ entry, now }: { entry: ChangeEntry; now: number }) 
     select: (read) => read.waiting.find((item) => item.change?.id === entry.id)?.asked ?? null,
   });
 
-  const page = toChangePage(entry, user, now);
-  const data = loopKey ? { ...page, target: { ...page.target, href: routes.next.loop(loopKey) } } : page;
+  const data = pageData(entry, user, now);
   const refusal = refusalFor(entry.id);
   const shift = startsCycle ? cycleShift(entry, results.data) : null;
   const raised = mine && asked.data && entry.via?.client ? raiseLine(entry.via.client, asked.data.kind) : null;
 
   return (
     <Change
-      layout="inbox"
+      layout={phone ? "phone" : "inbox"}
       change={data}
       canEdit={mine}
       actions={
-        declining
+        declining && !phone
           ? undefined
           : {
               approve: refusal ? undefined : { label: approveLabel(entry), onSelect: () => approve(entry.id, raise) },
@@ -285,7 +331,7 @@ export function ChangeBody({ entry, now }: { entry: ChangeEntry; now: number }) 
             }
       }
       after={
-        !mine ? undefined : declining ? (
+        !mine ? undefined : declining && !phone ? (
           <DeclineStep
             pending={pending}
             onKeep={() => setDeclining(false)}
@@ -296,15 +342,24 @@ export function ChangeBody({ entry, now }: { entry: ChangeEntry; now: number }) 
         ) : undefined
       }
     >
-      {shift && <WhatChanges shift={shift} />}
+      {shift && <WhatChanges shift={shift} stacked={phone} />}
       {entry.status !== "declined" && <NewOptions entry={entry} />}
       {refusal && <BlockedBy refusal={refusal} now={now} />}
+      {phone && mine && (
+        <DeclineSheet
+          open={declining}
+          pending={pending}
+          onKeep={() => setDeclining(false)}
+          onDecline={(reason) => decline(entry.id, reason)}
+        />
+      )}
     </Change>
   );
 }
 
 export function ChangePageView({ id }: { id: string }) {
   const { user } = useAuth();
+  const phone = usePhone();
   const [now] = useState(() => Date.now());
 
   const detail = useQuery({
@@ -326,6 +381,18 @@ export function ChangePageView({ id }: { id: string }) {
     );
   }
   if (!entry) return <Loading />;
+
+  if (phone) {
+    return (
+      <PhoneFrame>
+        {entry.decision ? (
+          <ChangeResult key={entry.id} entry={entry} now={now} />
+        ) : (
+          <ChangeBody key={entry.id} entry={entry} now={now} phone />
+        )}
+      </PhoneFrame>
+    );
+  }
 
   const waitingOnSomeone = entry.status === "waiting" && !canAnswer(entry, user);
 

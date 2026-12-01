@@ -7,7 +7,7 @@ import { Mail, Lock, EyeOff, Eye, KeyRound, Loader2 } from "lucide-react";
 import { Button } from "@qbrix/ui/components/button";
 import { InlineBanner } from "@qbrix/ui/components/inline-banner";
 import { useAuth } from "@/lib/auth/context";
-import { safeRedirect, withRedirect } from "@/lib/auth/redirect";
+import { isChangeLink, safeRedirect, withRedirect } from "@/lib/auth/redirect";
 import { auth } from "@/lib/api/auth";
 import { ApiError } from "@/lib/api/types";
 import { resolveApiError } from "@/lib/api/handle-error";
@@ -40,6 +40,7 @@ export function LoginForm() {
   const invited = searchParams.get("invited");
   const verified = searchParams.get("verified");
   const notice = registered || invited || verified;
+  const toChange = isChangeLink(redirect);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -89,7 +90,7 @@ export function LoginForm() {
         Sign in
       </h1>
       <p className="mt-2.5 text-[16px] leading-[1.5] text-text-dim">
-        Welcome back. Your experiments are still running.
+        {toChange ? "Sign in to open the change." : "Welcome back. Your experiments are still running."}
       </p>
 
       <div className="mt-8 flex flex-col gap-4">
@@ -195,7 +196,11 @@ export function LoginForm() {
             className="mt-5 h-[50px] w-full text-[15.5px]"
           >
             {loading && <Loader2 size={15} className="animate-spin" />}
-            {limit.blocked ? `Sign in (${limit.remaining})` : "Sign in"}
+            {limit.blocked
+              ? `Sign in (${limit.remaining})`
+              : toChange
+                ? "Sign in and open the change"
+                : "Sign in"}
           </Button>
 
           <div className="mt-5 flex items-center gap-3.5">

@@ -190,6 +190,8 @@ export const queryKeys = {
   metrics: {
     all: ["metrics"] as const,
     list: ["metrics", "list"] as const,
+    detail: (name: string) => ["metrics", "detail", name] as const,
+    changes: (name: string) => ["metrics", "changes", name] as const,
   },
 
   apiKeys: {
