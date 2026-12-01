@@ -1,6 +1,9 @@
 import { Button } from "@qbrix/ui/next/button";
-import type { ConnectionRequest, User } from "@/lib/api/types";
+import type { AutonomyLevel, ConnectionRequest, User } from "@/lib/api/types";
+import { consentList, LEVEL_LABEL } from "@/lib/connection/level";
 import { AuthorizeFrame, AuthorizeTitle } from "./frame";
+
+const CONSENT_ORDER: AutonomyLevel[] = ["ask", "notify", "own"];
 
 function webUri(uri: string | null): string | null {
   if (!uri) return null;
@@ -63,8 +66,18 @@ export function ApprovalCard({
         <p className="n-body text-n-text-2">
           {viewer
             ? "It can read what you can read as a viewer, and can't make changes."
-            : `It can do what you can do as ${role === "admin" ? "an" : "a"} ${role}, never more, and every change it makes shows as ${person} via ${client}.`}
+            : `It can do what you can do as ${role === "admin" ? "an" : "a"} ${role}, never more, and every change it makes shows as ${person} via ${client}. It reads what you can read without asking. It starts with these levels:`}
         </p>
+        {!viewer && (
+          <dl className="flex flex-col">
+            {CONSENT_ORDER.filter((level) => request.autonomy[level].length > 0).map((level) => (
+              <div key={level} className="flex gap-4 border-t border-n-line-2 py-2 first:border-t-0">
+                <dt className="w-[76px] shrink-0 n-meta font-medium text-n-text-1">{LEVEL_LABEL[level]}</dt>
+                <dd className="n-meta text-n-text-2">{consentList(request.autonomy[level])}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
         {request.client.registered_by_itself && (
           <p className="n-meta text-n-text-3">
             {client} registered itself, so its name is the one it gave.
@@ -73,8 +86,8 @@ export function ApprovalCard({
       </div>
 
       <p className="n-meta text-n-text-3">
-        Revoke it any time in Connections, without signing out anywhere else. Access renews on its
-        own while you use it, and ends after 90 days unused.
+        {viewer ? "Revoke it" : "Change these levels or revoke it"} any time in Your connections, without signing out
+        anywhere else. Access renews on its own while you use it, and ends after 90 days unused.
       </p>
 
       <div className="flex items-center gap-2">

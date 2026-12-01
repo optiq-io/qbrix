@@ -20,18 +20,20 @@ A connection can never do more than its person. What it may do is the person's r
 
 For each kind of change, a connection has one of three levels:
 
-- **Act on its own:** the change applies at once.
-- **Act and notify:** the change applies at once, and you are told.
-- **Ask first:** the change waits until you approve it.
+- **On its own:** the change applies at once.
+- **Tells you:** the change applies at once, and you are told.
+- **Asks first:** the change waits until you approve it.
 
-A new connection asks first to launch a loop, start a cycle or retire a loop, because these put something new in front of users or can't be fully undone. It creates drafts, metrics and notes on its own, and acts and notifies for everything else. Undoing a change runs at the level of the change it undoes. Reads have no level.
+A new connection asks first to launch a loop, start a cycle or retire a loop, because these put something new in front of users or can't be fully undone. It creates drafts, metrics and notes on its own, and tells you for everything else. Undoing a change runs at the level of the change it undoes. Reads have no level.
+
+You set each of your connections' levels, kind by kind, in the console under **Your connections**: open the connection, pick a level for each kind you want to change, and apply. Your edits apply together as one change, "Mustafa changed the levels of Claude Code", which appears in Changes and can be undone. **Return to defaults** puts every kind back. Only you change your connections' levels, and never over MCP. The same read and write are `GET` and `PUT /api/v1/connections/{id}/levels`.
 
 A change that asks first is stored, waiting, with the client's reason and what it would change, and nothing applies. You answer it in your client, when it can ask you through [MCP](/docs/mcp-server#changes), or in your inbox in qbrix. Only you answer your connections' changes, and only if your role could make the change yourself:
 
-- **Approve:** the change applies, and history records that you approved it and where, for example "approved by Mustafa in Claude Code" or "approved by Mustafa in qbrix". You can also let the connection act and notify for that kind from now on; that is recorded as a change of its own.
+- **Approve:** the change applies, and history records that you approved it and where, for example "approved by Mustafa in Claude Code" or "approved by Mustafa in qbrix". You can also let the connection act and tell you for that kind from now on; that is recorded as a change of its own.
 - **Decline:** the change stays in history with your reason, if you give one. Agents read a loop's declined changes before proposing again.
 
-Your inbox holds what your connections asked for, oldest first, each with what it would change and how often that connection asked for the same kind lately and you approved; the changes your connections made at act and notify in the last seven days, with undo, beside the [alerts](/docs/alerts) that recovered in those days, marked recovered; and every open alert, a loop qbrix paused or a warning such as outcomes that stopped arriving, which every member of the workspace sees. Nothing waits on a viewer, so a viewer's inbox holds alerts and their recoveries only. Nobody else sees your waiting changes, admins included. The count beside Inbox in the navigation is what waits on you. The same read is `GET /api/v1/inbox`, and the count is `GET /api/v1/inbox/count`.
+Your inbox holds what your connections asked for, oldest first, each with what it would change and how often that connection asked for the same kind lately and you approved; the changes your connections made and told you about in the last seven days, with undo, beside the [alerts](/docs/alerts) that recovered in those days, marked recovered; and every open alert, a loop qbrix paused or a warning such as outcomes that stopped arriving, which every member of the workspace sees. Nothing waits on a viewer, so a viewer's inbox holds alerts and their recoveries only. Nobody else sees your waiting changes, admins included. The count beside Inbox in the navigation is what waits on you. The same read is `GET /api/v1/inbox`, and the count is `GET /api/v1/inbox/count`.
 
 A waiting change never expires, and one change of each kind waits on a loop at a time. When you approve, it runs against the loop as it is then. If the loop has moved so that the change no longer applies, for example the loop was committed while a new cycle waited, nothing applies, qbrix names the change that moved it, and the change keeps waiting until you decline it. A change in between that doesn't stop it, such as a rename, doesn't block it.
 
@@ -40,7 +42,7 @@ A waiting change never expires, and one change of each kind waits on a loop at a
 You add qbrix to your client with one address, the [MCP server](/docs/mcp-server). The first time the client calls qbrix, it finds qbrix's sign-in by itself and opens your browser:
 
 1. You sign in to the console, if you aren't already.
-2. qbrix shows the client's name, where it comes from, and the [autonomy](#changes-that-ask-first) it starts with.
+2. qbrix shows the client's name, where it comes from, and the levels it starts with: which kinds of change it asks first for, which it tells you about, and which it makes on its own (see [changes that ask first](#changes-that-ask-first)). A viewer's connection only reads, so it shows none.
 3. You approve, and the client receives its access. You can decline instead, and the client gets nothing.
 
 Nobody registers an app first: clients identify themselves, either by publishing a description of themselves at a URL or by registering when they first sign in. The access a client receives works only for your qbrix's MCP server, never for the API or anything else.
@@ -55,9 +57,9 @@ There is one connection per client per person. Signing in again from the same cl
 
 ## Seeing and revoking connections
 
-Everyone sees their own connections, with the client's name, when it was connected and when it was last used. An admin sees every connection in the workspace.
+Everyone sees their own connections under **Your connections** in the console's settings, with the client's name, when it was connected, when it was last used, when it ends and whether its levels are the defaults. An admin also sees every connection in the workspace under the workspace's **Connections**, and can open any of them to read its levels, but only a connection's own person changes them.
 
-You can revoke any of your connections, and an admin can revoke any in the workspace. Revoking one stops it on its next call. It doesn't sign you out of the console, and your other connections keep working.
+You can revoke any of your connections, and an admin can revoke any in the workspace. Revoking one stops it on its next call; signing in again from the client makes a new connection at the defaults. What it did stays in history, and a change of its that waits on you stays in your inbox. Revoking isn't a change, so it can't be undone. It doesn't sign you out of the console, and your other connections keep working.
 
 Each connection also has its own request limit: 120 calls a minute, of which at most 30 changes. A call over MCP reads loops, history and results, which costs far more than a decision, so the limit sits well below the API's. One misbehaving client can't use up anyone else's calls or slow anyone's decisions, and a client that loops on changes is stopped within a minute. Reads keep working when changes run out.
 

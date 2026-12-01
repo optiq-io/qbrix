@@ -1,6 +1,7 @@
 import { format, isSameDay } from "date-fns";
 import type { ChangeData } from "@qbrix/ui/next/change";
 import type { ChangeEntry, InboxAsked, LoopResults } from "@/lib/api/types";
+import { kindDoing } from "../connection/level";
 import { toChangeData } from "../loop/event";
 
 type Reader = { id: string; role: string } | null;
@@ -70,30 +71,9 @@ export function approveLabel(entry: ChangeEntry): string {
   return `Approve and ${asked}`;
 }
 
-const RAISED: Record<string, string> = {
-  "loop.create": "create loops",
-  "loop.launch": "launch loops",
-  "loop.rename": "rename loops",
-  "loop.commit": "commit loops",
-  "loop.reopen": "reopen loops",
-  "loop.pause": "pause loops",
-  "loop.resume": "resume loops",
-  "loop.retire": "retire loops",
-  "cycle.start": "start cycles",
-  "cycle.reset": "reset cycles",
-  "brief.update": "change briefs",
-  "delivery.update": "change delivery",
-  "context.update": "change context",
-  "engine.version": "change engine versions",
-  "metric.create": "create metrics",
-  "metric.update": "change metrics",
-  "metric.delete": "delete metrics",
-  "note.add": "add notes",
-};
-
 /** what approving with the level raised lets the connection do from now on; null for a kind with no level */
 export function raiseLine(client: string, kind: string): string | null {
-  const doing = RAISED[kind];
+  const doing = kindDoing(kind);
   return doing ? `From now on, let your ${client} connection ${doing} and tell you after` : null;
 }
 

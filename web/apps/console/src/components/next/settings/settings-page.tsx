@@ -1,16 +1,25 @@
 "use client";
 
 import { notFound } from "next/navigation";
-import { findSection, isSettingsScope } from "./section";
+import { useAuth } from "@/lib/auth/context";
+import { ConnectionPage } from "./connection-page";
+import { findSection, isSettingsScope, type SettingsScope } from "./section";
 import { SettingsTitle } from "./settings-frame";
 import { ThemeSwitch } from "./theme-switch";
+import { WorkspaceConnections } from "./workspace-connections";
 import { YourConnections } from "./your-connections";
 
-export function SettingsPage({ scope, slug }: { scope: string; slug: string }) {
-  const section = isSettingsScope(scope) ? findSection(scope, slug) : undefined;
+function useSection(scope: string, slug: string) {
+  const { user } = useAuth();
+  const section = isSettingsScope(scope) ? findSection(scope, slug, user?.role) : undefined;
   if (!section) notFound();
+  return { scope: scope as SettingsScope, section };
+}
 
-  if (scope === "you" && slug === "connections") return <YourConnections />;
+export function SettingsPage({ scope: rawScope, slug }: { scope: string; slug: string }) {
+  const { scope, section } = useSection(rawScope, slug);
+
+  if (slug === "connections") return scope === "you" ? <YourConnections /> : <WorkspaceConnections />;
   if (scope === "you" && slug === "appearance") {
     return (
       <>
@@ -22,4 +31,10 @@ export function SettingsPage({ scope, slug }: { scope: string; slug: string }) {
     );
   }
   return <SettingsTitle title={section.label} />;
+}
+
+export function SettingsDetailPage({ scope: rawScope, slug, id }: { scope: string; slug: string; id: string }) {
+  const { scope } = useSection(rawScope, slug);
+  if (slug !== "connections") notFound();
+  return <ConnectionPage scope={scope} id={id} />;
 }

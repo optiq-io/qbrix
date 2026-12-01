@@ -599,6 +599,12 @@ export interface ConnectionLevel {
   default: AutonomyLevel;
 }
 
+/** PUT /v1/connections/{id}/levels: change_id is null when nothing moved */
+export interface ConnectionLevelsResult {
+  levels: ConnectionLevel[];
+  change_id: string | null;
+}
+
 /** GET /v1/runtime/status: the install's version, its services, and how far
     learning trails the ledger */
 export interface WorkspaceStatus {
