@@ -1,3 +1,5 @@
+import { routes } from "../../config/routes";
+
 const HOME = "/";
 
 // the app router navigates the window to anything absolute or
@@ -22,4 +24,8 @@ export function withRedirect(path: string, redirect: string): string {
   const params = new URLSearchParams(search);
   params.set("redirect", redirect);
   return `${pathname}?${params}`;
+}
+
+export function isChangeLink(redirect: string): boolean {
+  return redirect.startsWith(`${routes.next.changes}/`);
 }

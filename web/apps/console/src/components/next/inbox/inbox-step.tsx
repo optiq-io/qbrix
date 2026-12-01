@@ -3,9 +3,10 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
-import { Undo2 } from "lucide-react";
+import { Play, Undo2 } from "lucide-react";
 import { Button } from "@qbrix/ui/next/button";
-import { TextField } from "@qbrix/ui/next/field";
+import { TextArea, TextField } from "@qbrix/ui/next/field";
+import { Sheet } from "@qbrix/ui/next/sheet";
 import { routes } from "@/config/routes";
 import { loops } from "@/lib/api/loops";
 import { queryKeys } from "@/lib/api/query-keys";
@@ -14,7 +15,7 @@ import { asSentence } from "@/lib/change/refusal";
 import { undoConsequence, undoLabel } from "@/lib/change/row";
 import { isDecisionErrors } from "@/lib/loop/pause";
 import { useUndo } from "../change/use-undo";
-import { ResumeConsequence } from "../loop/paused-overview";
+import { ResumeConsequence, useResume } from "../loop/paused-overview";
 
 const WARNING = "flex flex-col gap-1 rounded-n-control bg-n-part-bg p-3";
 
@@ -96,4 +97,38 @@ export function ResumeStep({ alert, now, onClose }: { alert: Alert; now: number;
     evidence: isDecisionErrors(alert.evidence) ? alert.evidence : null,
   };
   return <ResumeConsequence loop={loop.data} pause={pause} now={now} stacked onCancel={onClose} onDone={onClose} />;
+}
+
+/** no composed consequence on a phone, only the loop's name */
+export function ResumeSheet({ alert, open, onClose }: { alert: Alert; open: boolean; onClose: () => void }) {
+  const [reason, setReason] = useState("");
+  const { resume, pending } = useResume(alert.loop.key, onClose);
+  return (
+    <Sheet
+      open={open}
+      onClose={onClose}
+      dismissable={!pending}
+      title={`Resume ${alert.loop.name}`}
+      actions={
+        <>
+          <Button variant="secondary" size="lg" className="h-12" disabled={pending} onClick={onClose}>
+            Keep paused
+          </Button>
+          <Button size="lg" className="h-12" disabled={pending} onClick={() => resume(reason)}>
+            <Play size={16} />
+            {pending ? "Resuming" : "Resume"}
+          </Button>
+        </>
+      }
+    >
+      <TextArea
+        label="Reason, optional"
+        rows={3}
+        maxLength={2000}
+        value={reason}
+        disabled={pending}
+        onChange={(event) => setReason(event.target.value)}
+      />
+    </Sheet>
+  );
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Alert, ChangeEntry, Inbox, InboxItem } from "@/lib/api/types";
-import { clearEyebrow, inboxSections, itemTime } from "./item";
+import { clearEyebrow, inboxSections, itemTime, nextInboxRow } from "./item";
 
 const NOW = new Date(2026, 10, 30, 12, 0).getTime();
 const AT = (day: number, hour: number, minute: number) => new Date(2026, 10, day, hour, minute).toISOString();
@@ -136,5 +136,34 @@ describe("clearEyebrow", () => {
         { kind: "text", text: " done on their own this week" },
       ],
     ]);
+  });
+});
+
+describe("nextInboxRow", () => {
+  const sections = (read: Inbox) => inboxSections(read, NOW);
+
+  it("offers the next waiting change before an alert or a change for your information", () => {
+    const read = inbox({
+      waiting: [item("change", AT(30, 10, 14), { change: change("a") }), item("change", AT(30, 10, 20), { change: change("b") })],
+      alerts: [item("safety_pause", AT(30, 3, 12), { alert: alert("p", "decision_errors") })],
+      notified: [item("change", AT(30, 11, 40), { change: change("n", { status: "applied" }) })],
+    });
+    expect(nextInboxRow(sections(read), "a")?.key).toBe("b");
+  });
+
+  it("falls through to alerts, then to what was done for your information", () => {
+    const withAlert = inbox({
+      waiting: [item("change", AT(30, 10, 14), { change: change("a") })],
+      alerts: [item("safety_pause", AT(30, 3, 12), { alert: alert("p", "decision_errors") })],
+    });
+    expect(nextInboxRow(sections(withAlert), "a")?.key).toBe("p");
+    const notified = inbox({ notified: [item("change", AT(30, 11, 40), { change: change("n", { status: "applied" }) })] });
+    expect(nextInboxRow(sections(notified), "a")?.key).toBe("n");
+  });
+
+  it("offers nothing once the inbox holds only the answered change", () => {
+    const read = inbox({ waiting: [item("change", AT(30, 10, 14), { change: change("a") })] });
+    expect(nextInboxRow(sections(read), "a")).toBeNull();
+    expect(nextInboxRow(sections(inbox({})), "a")).toBeNull();
   });
 });
