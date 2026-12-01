@@ -237,10 +237,14 @@ class OAuthService:
             )
         return json.loads(raw)
 
-    async def get_request(self, request_id: str, *, name: str, email: str) -> dict:
-        """what the person approving sees."""
+    async def get_request(
+        self, request_id: str, *, user_id: str, name: str, email: str
+    ) -> dict:
+        """what the person approving sees. signing a client in again renews
+        its connection, which keeps its levels."""
         pending = await self._pending(request_id)
         client = pending["client"]
+        overrides = await self._connections.overrides_for(user_id, client["identity"])
         return {
             "id": request_id,
             "client": {
@@ -250,7 +254,8 @@ class OAuthService:
                 "registered_by_itself": client["metadata_url"] is None,
             },
             "acts_for": {"name": name, "email": email},
-            "autonomy": autonomy.by_level(),
+            "autonomy": autonomy.by_level(overrides),
+            "renews": overrides is not None,
         }
 
     async def decide(

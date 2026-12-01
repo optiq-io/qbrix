@@ -77,12 +77,26 @@ def changed(overrides: Mapping[str, str]) -> list[dict]:
     return [entry for entry in levels(overrides) if entry["level"] != entry["default"]]
 
 
-def by_level() -> dict[Level, list[str]]:
-    """the defaults grouped by level, as a new connection starts."""
+def by_level(overrides: Mapping[str, str] | None = None) -> dict[Level, list[str]]:
+    """every kind grouped by its level: the defaults, as a new connection
+    starts, or with a connection's overrides."""
+    overrides = overrides or {}
     return {
-        level: [kind.name for kind in KINDS if kind.default == level]
+        level: [kind.name for kind in KINDS if level_of(kind.name, overrides) == level]
         for level in LEVELS
     }
+
+
+def moved(
+    before: Mapping[str, str], after: Mapping[str, str]
+) -> list[tuple[str, Level, Level]]:
+    """the kinds whose level differs between two sets of overrides, in the
+    order of KINDS."""
+    return [
+        (kind.name, level_of(kind.name, before), level_of(kind.name, after))
+        for kind in KINDS
+        if level_of(kind.name, before) != level_of(kind.name, after)
+    ]
 
 
 def normalise(overrides: Mapping[str, str]) -> dict[str, Level]:

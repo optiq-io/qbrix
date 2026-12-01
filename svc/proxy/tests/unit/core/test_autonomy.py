@@ -126,3 +126,12 @@ def test_a_change_that_is_also_another_kind_acts_at_the_strictest(levels, expect
     assert principal.acting("context.update").level == levels.get(
         "context.update", "notify"
     )
+
+
+def test_a_connections_levels_group_with_its_overrides():
+    grouped = autonomy.by_level({"loop.launch": "notify", "note.add": "ask"})
+
+    assert "loop.launch" in grouped["notify"]
+    assert "note.add" in grouped["ask"]
+    assert "loop.launch" not in grouped["ask"]
+    assert sum(len(kinds) for kinds in grouped.values()) == len(autonomy.KINDS)

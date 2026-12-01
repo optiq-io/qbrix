@@ -105,3 +105,29 @@ def test_a_new_cycle_on_a_minor_reads_as_its_engine():
     changed = diff(_on("spinoza:1", "1.3"), _on("spinoza:1.3", "1.3", cycle="c2"))
 
     assert {"field": "engine", "before": "spinoza:1", "after": "spinoza:1.3"} in changed
+
+
+def test_a_levels_change_reads_one_chip_per_kind_that_moved():
+    before = {"name": "Claude Code", "levels": {"cycle.start": "notify"}}
+    after = {
+        "name": "Claude Code",
+        "levels": {
+            "cycle.start": "notify",
+            "loop.pause": "ask",
+            "loop.launch": "notify",
+        },
+    }
+
+    assert diff(before, after) == [
+        {"field": "loop.launch", "before": "ask", "after": "notify"},
+        {"field": "loop.pause", "before": "notify", "after": "ask"},
+    ]
+
+
+def test_returning_levels_to_the_defaults_reads_the_default_levels():
+    before = {"name": "Claude Code", "levels": {"cycle.start": "notify"}}
+    after = {"name": "Claude Code", "levels": {}}
+
+    assert diff(before, after) == [
+        {"field": "cycle.start", "before": "notify", "after": "ask"}
+    ]

@@ -3,7 +3,8 @@ import type { ChangeData, ChangeDiff, ChangeTarget } from "@qbrix/ui/next/change
 import { actorName, type Actor } from "@qbrix/ui/next/entity";
 import type { SharePin } from "@qbrix/ui/next/share-chart";
 import type { RailEntry } from "@qbrix/ui/next/time-rail";
-import type { ChangeActorMark, ChangeEntry, LoopMilestone } from "@/lib/api/types";
+import type { AutonomyLevel, ChangeActorMark, ChangeEntry, LoopMilestone } from "@/lib/api/types";
+import { kindLabel, levelWord } from "../connection/level";
 import type { HeaderEvent, Token } from "@/lib/header/token";
 
 const QBRIX: Actor = { kind: "qbrix" };
@@ -30,8 +31,19 @@ function tokens(entry: ChangeEntry): Token[] {
   });
 }
 
-function differences(entry: ChangeEntry): ChangeDiff[] {
+/** a change's fields as the console reads them: a connection's levels by their labels */
+export function changeDiff(entry: ChangeEntry): ChangeEntry["diff"] {
+  if (entry.kind !== "connection.levels") return entry.diff;
+  const word = (level: string | null) => (level === null ? null : levelWord(level as AutonomyLevel));
   return entry.diff.map(({ field, before, after }) => ({
+    field: kindLabel(field),
+    before: word(before),
+    after: word(after),
+  }));
+}
+
+function differences(entry: ChangeEntry): ChangeDiff[] {
+  return changeDiff(entry).map(({ field, before, after }) => ({
     field,
     before: before ?? undefined,
     after: after ?? undefined,
@@ -145,6 +157,6 @@ export function toPin(entry: ChangeEntry): SharePin {
     entryId: entry.id,
     actor: actorOf(entry),
     title: sentence(entry),
-    detail: [...entry.diff.map(moved), format(at, "d MMM")].join("  ·  "),
+    detail: [...changeDiff(entry).map(moved), format(at, "d MMM")].join("  ·  "),
   };
 }

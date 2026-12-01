@@ -130,6 +130,17 @@ class TestSetting:
         assert undone.json()["kind"] == "connection.levels"
         assert await _stored() == {}
 
+        read = await _request(oauth, wired_app, "user-member", "GET", "/api/v1/changes")
+        entries = {entry["id"]: entry for entry in read.json()["changes"]}
+        assert entries[change["id"]]["diff"] == [
+            {"field": "note.add", "before": "own", "after": "ask"},
+            {"field": "loop.launch", "before": "ask", "after": "notify"},
+        ]
+        assert entries[undone.json()["id"]]["diff"] == [
+            {"field": "note.add", "before": "ask", "after": "own"},
+            {"field": "loop.launch", "before": "notify", "after": "ask"},
+        ]
+
     async def test_a_later_change_merges_and_defaults_reset_everything(
         self, oauth, wired_app
     ):

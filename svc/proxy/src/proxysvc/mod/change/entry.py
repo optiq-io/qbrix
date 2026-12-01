@@ -12,6 +12,8 @@ from typing import Any
 from qbrixcore.engine import EngineSpec
 from qbrixstore.postgres.models import Change
 
+from proxysvc.core import autonomy
+
 from proxysvc.mod.change.note import NOTE_KINDS
 from proxysvc.mod.change.serialize import history_entry
 from proxysvc.mod.change.serialize import verb_for
@@ -257,6 +259,13 @@ def diff(before: dict | None, after: dict | None) -> list[dict]:
         for name in context_before
         if name not in context_after
     ]
+    if "levels" in before or "levels" in after:
+        changed += [
+            _difference(kind, was, now)
+            for kind, was, now in autonomy.moved(
+                before.get("levels") or {}, after.get("levels") or {}
+            )
+        ]
     return changed
 
 

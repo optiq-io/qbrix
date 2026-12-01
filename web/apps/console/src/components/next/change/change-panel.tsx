@@ -15,7 +15,7 @@ import type { ChangeEntry } from "@/lib/api/types";
 import { useAuth } from "@/lib/auth/context";
 import { asSentence, type Refusal } from "@/lib/change/refusal";
 import { canUndo, panelTime, undoConsequence, undoLabel } from "@/lib/change/row";
-import { actorOf, sentence } from "@/lib/loop/event";
+import { actorOf, changeDiff, sentence } from "@/lib/loop/event";
 
 const WARNING = "flex flex-col gap-2 rounded-n-control bg-n-part-bg p-3";
 
@@ -85,7 +85,7 @@ function Who({ entry }: { entry: ChangeEntry }) {
 }
 
 function WhatChanged({ entry }: { entry: ChangeEntry }) {
-  const lines = entry.diff.flatMap(({ field, before, after }) => [
+  const lines = changeDiff(entry).flatMap(({ field, before, after }) => [
     ...(before !== null ? [{ sign: "−", field, value: before }] : []),
     ...(after !== null ? [{ sign: "+", field, value: after }] : []),
   ]);

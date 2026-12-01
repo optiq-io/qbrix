@@ -66,7 +66,7 @@ export function ApprovalCard({
         <p className="n-body text-n-text-2">
           {viewer
             ? "It can read what you can read as a viewer, and can't make changes."
-            : `It can do what you can do as ${role === "admin" ? "an" : "a"} ${role}, never more, and every change it makes shows as ${person} via ${client}. It reads what you can read without asking. It starts with these levels:`}
+            : `It can do what you can do as ${role === "admin" ? "an" : "a"} ${role}, never more, and every change it makes shows as ${person} via ${client}. It reads what you can read without asking. ${request.renews ? "It keeps the levels you set for it:" : "It starts with these levels:"}`}
         </p>
         {!viewer && (
           <dl className="flex flex-col">
