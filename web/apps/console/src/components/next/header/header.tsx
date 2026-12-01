@@ -249,7 +249,7 @@ function ItemBody({ event, now }: { event: HeaderEvent; now: number }) {
   );
 }
 
-function Piece({ token }: { token: Token }) {
+export function Piece({ token }: { token: Token }) {
   switch (token.kind) {
     case "text":
       return <span className="text-n-text-2">{token.text}</span>;
@@ -264,7 +264,7 @@ function Piece({ token }: { token: Token }) {
   }
 }
 
-function Facts({ facts }: { facts: Fact[] }) {
+export function Facts({ facts }: { facts: Fact[] }) {
   return (
     <dl className="flex gap-6 border-t border-n-line-2 pt-4">
       {facts.map((fact) => (

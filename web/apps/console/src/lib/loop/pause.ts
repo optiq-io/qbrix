@@ -18,7 +18,7 @@ export type Pause = {
 
 export type PauseRow = { label: string; value: string };
 
-export function isDecisionErrors(evidence: ChangeEntry["evidence"]): evidence is DecisionErrorEvidence {
+export function isDecisionErrors(evidence: { signal?: string } | null | undefined): evidence is DecisionErrorEvidence {
   return evidence?.signal === DECISION_ERRORS;
 }
 

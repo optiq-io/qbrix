@@ -1,10 +1,12 @@
 import { format, isSameDay } from "date-fns";
 import { actorName, type Actor } from "@qbrix/ui/next/entity";
 import { bandShares, rankBands, type ShareBand } from "@qbrix/ui/next/share";
-import type { ChangeEntry, LoopLatestChange, LoopListItem } from "@/lib/api/types";
+import { alertEvents, alertLine, isOpen } from "../alert/alert";
+import type { Alert, ChangeEntry, LoopLatestChange, LoopListItem } from "@/lib/api/types";
 import type { FactValue } from "@/lib/header/fact";
 import type { LoopStatus } from "@/lib/header/status";
-import { toHeaderEvent } from "./event";
+import type { HeaderEvent } from "@/lib/header/token";
+import { isQbrixPause, toHeaderEvent } from "./event";
 import { rate } from "./fact";
 import { pauseOf, type Pause } from "./pause";
 
@@ -16,10 +18,10 @@ function updatedMs(loop: LoopListItem): number {
   return loop.updated_at ? Date.parse(loop.updated_at) : 0;
 }
 
+/** what needs a person first: an open alert or a pause, then drafts, then the rest */
 export function orderLoops(loops: LoopListItem[]): LoopListItem[] {
-  return [...loops].sort(
-    (a, b) => STATE_ORDER[a.state] - STATE_ORDER[b.state] || updatedMs(b) - updatedMs(a) || a.key.localeCompare(b.key),
-  );
+  const rank = (loop: LoopListItem) => (loop.alerts.length > 0 ? -1 : STATE_ORDER[loop.state]);
+  return [...loops].sort((a, b) => rank(a) - rank(b) || updatedMs(b) - updatedMs(a) || a.key.localeCompare(b.key));
 }
 
 export function searchLoops(loops: LoopListItem[], query: string): LoopListItem[] {
@@ -122,14 +124,22 @@ export function pausesByLoop(loops: LoopListItem[], pauses: ChangeEntry[]): Map<
   return found;
 }
 
-export function alertCount(pauses: Map<string, Pause>): number {
-  return [...pauses.values()].filter((pause) => pause.byQbrix).length;
+export function alertCount(loops: LoopListItem[]): number {
+  return loops.filter((loop) => loop.alerts.length > 0).length;
 }
 
-export function workspaceEvents(recent: ChangeEntry[], pauseEntries: ChangeEntry[], pauses: Map<string, Pause>) {
-  const alerts = new Set([...pauses.values()].filter((pause) => pause.byQbrix).map((pause) => pause.id));
-  const named = recent.filter((entry) => entry.target.type === "loop" || entry.target.type === "metric");
-  const seen = new Set(named.map((entry) => entry.id));
-  const older = pauseEntries.filter((entry) => alerts.has(entry.id) && !seen.has(entry.id));
-  return [...named, ...older].map((entry) => toHeaderEvent(entry, alerts.has(entry.id)));
+/** qbrix's own pauses are told by their alerts, so their changes aren't second items */
+export function workspaceEvents(recent: ChangeEntry[], alerts: Alert[], now: number): HeaderEvent[] {
+  const named = recent.filter(
+    (entry) => (entry.target.type === "loop" || entry.target.type === "metric") && !isQbrixPause(entry),
+  );
+  return [...named.map((entry) => toHeaderEvent(entry)), ...alertEvents(alerts, now)];
+}
+
+export function alertLines(alerts: Alert[]): Map<string, string> {
+  const lines = new Map<string, string>();
+  for (const alert of [...alerts].filter(isOpen).sort((a, b) => Date.parse(a.opened_at) - Date.parse(b.opened_at))) {
+    if (!lines.has(alert.loop.id)) lines.set(alert.loop.id, alertLine(alert));
+  }
+  return lines;
 }

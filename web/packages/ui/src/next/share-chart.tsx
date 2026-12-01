@@ -1,7 +1,7 @@
 "use client";
 
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
-import { ArrowDownRight, Bot, Cpu, GitPullRequest, User } from "lucide-react";
+import { ArrowDownRight, Bot, Cpu, GitPullRequest, TriangleAlert, User } from "lucide-react";
 import { cn } from "../lib/utils";
 import type { Actor } from "./entity";
 import { HoverCard } from "./hover-card";
@@ -35,6 +35,8 @@ export type SharePin = {
   title: string;
   /** already formatted: "all → mobile · 4 Oct · share 41% → 58%" */
   detail?: string;
+  /** a warning qbrix raised, marked in its state's colour */
+  tone?: "part";
 };
 
 const PLOT_HEIGHT = 132;
@@ -66,7 +68,8 @@ const FROZEN_TONE: Record<ShareBand["rank"], string> = {
 const percent = (share: number) => `${Math.round(share * 100)}%`;
 const easeOut = (t: number) => 1 - (1 - t) ** 3;
 
-function PinIcon({ actor }: { actor: Actor }) {
+function PinIcon({ actor, tone }: { actor: Actor; tone?: SharePin["tone"] }) {
+  if (tone === "part") return <TriangleAlert size={9} />;
   if (actor.kind === "connection") return <Bot size={9} />;
   if (actor.kind === "github") return <GitPullRequest size={9} />;
   if (actor.kind === "qbrix") return <Cpu size={9} />;
@@ -98,11 +101,20 @@ function Pin({
         type="button"
         aria-label={pin.title}
         onClick={() => onPin?.(pin.entryId)}
-        className="flex size-4 items-center justify-center rounded-full border border-n-line bg-n-surface text-n-text-2 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-n-ink group-hover:border-n-ink group-hover:bg-n-ink group-hover:text-n-on-ink group-focus-within:border-n-ink group-focus-within:bg-n-ink group-focus-within:text-n-on-ink"
+        className={cn(
+          "flex size-4 items-center justify-center rounded-full border focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-n-ink group-hover:border-n-ink group-hover:bg-n-ink group-hover:text-n-on-ink group-focus-within:border-n-ink group-focus-within:bg-n-ink group-focus-within:text-n-on-ink",
+          pin.tone === "part" ? "border-n-part-fg bg-n-part-bg text-n-part-fg" : "border-n-line bg-n-surface text-n-text-2",
+        )}
       >
-        <PinIcon actor={pin.actor} />
+        <PinIcon actor={pin.actor} tone={pin.tone} />
       </button>
-      <span aria-hidden className="h-5 w-px bg-n-line group-hover:bg-n-ink group-focus-within:bg-n-ink" />
+      <span
+        aria-hidden
+        className={cn(
+          "h-5 w-px group-hover:bg-n-ink group-focus-within:bg-n-ink",
+          pin.tone === "part" ? "bg-n-part-fg" : "bg-n-line",
+        )}
+      />
       <div
         aria-hidden
         className={cn(
@@ -194,6 +206,7 @@ export function ShareChart({
   onRangeChange,
   caption,
   frozen: paused,
+  fadeSince,
   className,
 }: {
   /** the range shown, in ms: the page clamps it to the cycle's start */
@@ -210,6 +223,8 @@ export function ShareChart({
   caption?: string;
   /** a paused loop's figures. the chart also freezes while the server isn't answering */
   frozen?: boolean;
+  /** columns from here on are drawn faded: what qbrix has warned about since, in ms */
+  fadeSince?: number;
   className?: string;
 }) {
   const unreachable = useFrozen();
@@ -320,6 +335,7 @@ export function ShareChart({
               <svg role="img" aria-label={`Share of decisions: ${summary}`} width={width} height={PLOT_HEIGHT} className="block">
                 {drawn.map((rect) => {
                   const column = shown.find(({ at }) => at === rect.at);
+                  const faded = frozen || (fadeSince !== undefined && rect.at + step > fadeSince);
                   return rect.segments.map((segment) => (
                     <rect
                       key={`${rect.at}-${segment.rank}`}
@@ -327,7 +343,7 @@ export function ShareChart({
                       y={segment.y}
                       width={Math.max(rect.width, 0)}
                       height={Math.max(segment.height, 0)}
-                      className={(frozen ? FROZEN_TONE : TONE)[segment.rank]}
+                      className={(faded ? FROZEN_TONE : TONE)[segment.rank]}
                       onPointerEnter={
                         segment.rank === 3 && column ? () => setHovered({ x: rect.x + rect.width / 2, column }) : undefined
                       }

@@ -7,12 +7,13 @@ import { latestEvent, listStatus, rowTime, shareSegments, toListActor } from "@/
 import { duration, type Pause } from "@/lib/loop/pause";
 import { ShareBar } from "./share-bar";
 
-function Subject({ loop }: { loop: LoopListItem }) {
+function Subject({ loop, alertLine }: { loop: LoopListItem; alertLine: string | undefined }) {
   const status = listStatus(loop);
+  const needsALook = loop.alerts.length > 0;
   return (
     <div className="flex items-start gap-3">
       <span className="flex h-5 w-[15px] shrink-0 items-center justify-center">
-        {status === "paused" ? (
+        {status === "paused" || needsALook ? (
           <StateDot state="part" />
         ) : status === "draft" ? (
           <span aria-hidden className="size-1.5 rounded-full bg-n-line" />
@@ -24,10 +25,19 @@ function Subject({ loop }: { loop: LoopListItem }) {
         <span className="n-body flex min-w-0 items-center gap-2">
           <LoopRef name={loop.name} className="truncate" />
           {status === "paused" && <StateBadge state="part">Paused</StateBadge>}
+          {needsALook && status !== "paused" && (
+            <StateBadge state="part" className="whitespace-nowrap">
+              Needs a look
+            </StateBadge>
+          )}
           {status === "draft" && <StateBadge>Draft</StateBadge>}
           {status === "warming_up" && <StateBadge>Warming up</StateBadge>}
         </span>
-        {loop.latest_change && <span className="n-body truncate text-n-text-2">{latestEvent(loop.latest_change)}</span>}
+        {alertLine ? (
+          <span className="n-body truncate text-n-text-2">{alertLine}</span>
+        ) : (
+          loop.latest_change && <span className="n-body truncate text-n-text-2">{latestEvent(loop.latest_change)}</span>
+        )}
       </div>
     </div>
   );
@@ -66,9 +76,13 @@ function LastChange({ loop, now }: { loop: LoopListItem; now: number }) {
   );
 }
 
-export function loopColumns(pauses: Map<string, Pause>, now: number): ListColumn<LoopListItem>[] {
+export function loopColumns(
+  pauses: Map<string, Pause>,
+  alertLines: Map<string, string>,
+  now: number,
+): ListColumn<LoopListItem>[] {
   return [
-    { key: "loop", label: "Loop", render: (loop) => <Subject loop={loop} /> },
+    { key: "loop", label: "Loop", render: (loop) => <Subject loop={loop} alertLine={alertLines.get(loop.id)} /> },
     {
       key: "share",
       label: "Share now",

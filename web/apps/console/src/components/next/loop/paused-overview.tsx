@@ -120,6 +120,7 @@ export function useResume(loopKey: string, onDone: () => void) {
     },
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.loops.all });
+      queryClient.invalidateQueries({ queryKey: queryKeys.alerts.all });
       queryClient.invalidateQueries({ queryKey: queryKeys.pins.all });
       queryClient.invalidateQueries({ queryKey: queryKeys.inbox.all });
     },

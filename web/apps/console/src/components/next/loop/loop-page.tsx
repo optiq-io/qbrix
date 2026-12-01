@@ -14,11 +14,14 @@ import { PANEL_RAIL, PANEL_RAIL_BODY } from "@/components/next/change/loading";
 import { focusRow } from "@/components/next/change/use-keyboard";
 import { usePin } from "@/components/next/shell/pinned";
 import { routes } from "@/config/routes";
+import { isOpen } from "@/lib/alert/alert";
+import { alerts as alertsApi } from "@/lib/api/alerts";
 import { loops } from "@/lib/api/loops";
 import { usePageReady } from "@/lib/api/page-ready";
 import { queryKeys } from "@/lib/api/query-keys";
 import {
   ApiError,
+  type Alert,
   type ChangeEntry,
   type HistoryCounts,
   type Loop,
@@ -50,6 +53,7 @@ import { useEditsCheck, useStagedEdits } from "./staged-edits";
 const RESULTS_POLL_MS = 10_000;
 const DETAIL_POLL_MS = 30_000;
 const CLOCK_MS = 10_000;
+const ALERTS_SHOWN = 20;
 
 function isMissing(error: unknown): boolean {
   return error instanceof ApiError && error.status === 404;
@@ -127,11 +131,21 @@ export function LoopPage({ loopKey, tab }: { loopKey: string; tab: LoopTab }) {
     refetchInterval: DETAIL_POLL_MS,
   });
 
+  const alertParams = { loop: loopKey, limit: ALERTS_SHOWN };
+  const loopAlerts = useQuery({
+    queryKey: queryKeys.alerts.list(alertParams),
+    queryFn: () => alertsApi.list(alertParams),
+    enabled: detail.isSuccess,
+    refetchInterval: RESULTS_POLL_MS,
+    staleTime: RESULTS_POLL_MS / 2,
+  });
+
   const ready = usePageReady([
     detail,
     cycle,
     changes,
     milestones,
+    loopAlerts,
     cycles.cycles,
     cycles.changes,
     ...cycles.results,
@@ -179,6 +193,7 @@ export function LoopPage({ loopKey, tab }: { loopKey: string; tab: LoopTab }) {
         results={cycle.data}
         changes={changes.data ?? []}
         milestones={milestones.data ?? []}
+        alerts={loopAlerts.data ?? []}
         now={now}
       />
     );
@@ -209,6 +224,7 @@ export function LoopPage({ loopKey, tab }: { loopKey: string; tab: LoopTab }) {
       onRangeChange={setRange}
       changes={changes.data ?? []}
       milestones={milestones.data ?? []}
+      alerts={loopAlerts.data ?? []}
       now={now}
     />
   );
@@ -228,6 +244,7 @@ function LoopFrame({
   onRangeChange,
   changes,
   milestones,
+  alerts,
   now,
 }: Omit<
   React.ComponentProps<typeof LoopOverview>,
@@ -266,7 +283,7 @@ function LoopFrame({
   const pin = usePin({ kind: "loop", ref: loop.id, name: loop.name, key: loop.key, state: loop.state });
   const status = loopStatus(loop.state, cycleResults);
   const pause = pauseOf(loop, changes);
-  const row = statusRow({ kind: "loop", status, alert: pause?.byQbrix, pausedByPerson: pause ? !pause.byQbrix : false });
+  const row = statusRow({ kind: "loop", status, alert: alerts.some(isOpen), pausedByPerson: pause ? !pause.byQbrix : false });
   const paused = loop.state === "paused";
   const retired = loop.state === "retired";
   const draft = loop.state === "draft";
@@ -415,6 +432,7 @@ function LoopFrame({
           row={row}
           status={status}
           pause={pause}
+          alerts={alerts}
           cycleResults={cycleResults}
           dayResults={dayResults}
           chartResults={chartResults}

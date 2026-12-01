@@ -14,12 +14,14 @@ import { routes } from "@/config/routes";
 import { loops as loopsApi } from "@/lib/api/loops";
 import { usePageReady } from "@/lib/api/page-ready";
 import { queryKeys } from "@/lib/api/query-keys";
-import { ApiError, type LoopListItem } from "@/lib/api/types";
+import { alerts as alertsApi } from "@/lib/api/alerts";
+import { ApiError, type Alert, type ChangeEntry, type LoopListItem } from "@/lib/api/types";
 import { useAuth } from "@/lib/auth/context";
 import { facts } from "@/lib/header/fact";
 import { eyebrow, prompts, statusRow } from "@/lib/header/status";
 import {
   alertCount,
+  alertLines,
   orderLoops,
   pausesByLoop,
   searchLoops,
@@ -35,6 +37,8 @@ import { NewLoopLink, NoLoops } from "./no-loops";
 const LIST_POLL_MS = 10_000;
 const CHANGES_POLL_MS = 30_000;
 const CLOCK_MS = 10_000;
+// open alerts and the week's recoveries across the workspace
+const ALERT_PARAMS = { limit: 200 };
 
 export function LoopsPage() {
   const list = useInfiniteQuery({
@@ -57,8 +61,14 @@ export function LoopsPage() {
     refetchInterval: CHANGES_POLL_MS,
     staleTime: CHANGES_POLL_MS / 2,
   });
+  const recentAlerts = useQuery({
+    queryKey: queryKeys.alerts.list(ALERT_PARAMS),
+    queryFn: () => alertsApi.list(ALERT_PARAMS),
+    refetchInterval: LIST_POLL_MS,
+    staleTime: LIST_POLL_MS / 2,
+  });
 
-  const ready = usePageReady([list, changes, pauseEntries]);
+  const ready = usePageReady([list, changes, pauseEntries, recentAlerts]);
   const loaded = useMemo(() => list.data?.pages.flatMap((page) => page.loops) ?? [], [list.data]);
 
   const failed = [list, changes, pauseEntries].find((query) => query.isError && !query.data);
@@ -86,6 +96,7 @@ export function LoopsPage() {
       onLoadMore={() => list.fetchNextPage()}
       recent={changes.data ?? []}
       pauseEntries={pauseEntries.data ?? []}
+      alerts={recentAlerts.data ?? []}
     />
   );
 }
@@ -97,13 +108,15 @@ function LoopsFrame({
   onLoadMore,
   recent,
   pauseEntries,
+  alerts,
 }: {
   loaded: LoopListItem[];
   more: boolean;
   loadingMore: boolean;
   onLoadMore: () => void;
-  recent: Parameters<typeof workspaceEvents>[0];
-  pauseEntries: Parameters<typeof workspaceEvents>[1];
+  recent: ChangeEntry[];
+  pauseEntries: ChangeEntry[];
+  alerts: Alert[];
 }) {
   const { user } = useAuth();
   const frozen = useFrozen();
@@ -119,15 +132,16 @@ function LoopsFrame({
 
   const pauses = useMemo(() => pausesByLoop(loaded, pauseEntries), [loaded, pauseEntries]);
   const counts = useMemo(() => workspaceCounts(loaded), [loaded]);
-  const events = useMemo(() => workspaceEvents(recent, pauseEntries, pauses), [recent, pauseEntries, pauses]);
+  const events = useMemo(() => workspaceEvents(recent, alerts, now), [recent, alerts, now]);
   const shown = useMemo(() => searchLoops(orderLoops(loaded), query), [loaded, query]);
-  const columns = useMemo(() => loopColumns(pauses, now), [pauses, now]);
+  const lines = useMemo(() => alertLines(alerts), [alerts]);
+  const columns = useMemo(() => loopColumns(pauses, lines, now), [pauses, lines, now]);
 
   const row = statusRow({
     kind: "workspace",
     loops: loaded.length,
     live: counts.learning + counts.warmingUp,
-    alerts: alertCount(pauses),
+    alerts: alertCount(loaded),
     asks: 0,
   });
   const none = loaded.length === 0;

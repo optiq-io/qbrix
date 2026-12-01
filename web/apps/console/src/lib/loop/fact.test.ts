@@ -43,8 +43,9 @@ function results(overrides: Partial<LoopResults> = {}, startedAt = NOW - 12 * DA
     calls: { live: 3600, committed: 0, outside_delivery: 0, draft: 0, paused: 0, retired: 0 },
     decisions_per_second: 38.4,
     health: {
+      alerts: [],
       decision_errors: 0,
-      outcomes: { learned: 90, late: 5, duplicate: 5 },
+      outcomes: { learned: 90, invalid: 0, late: 5, duplicate: 5 },
       last_outcome_at: new Date(NOW - 12_000).toISOString(),
       last_learned_at: new Date(NOW - 40_000).toISOString(),
       ledger_lag_ms: 100,
@@ -181,6 +182,7 @@ describe("healthSignals", () => {
   it("reads each signal from the counters", () => {
     expect(healthSignals(results(), NOW).map(({ label, value }) => [label, value])).toEqual([
       ["Decision errors", "0%"],
+      ["Calls, last hour", "3,600"],
       ["Outcomes arriving", "12 seconds ago"],
       ["Outcomes learned", "90.0%"],
       ["Waiting to seal", "30"],
@@ -195,12 +197,38 @@ describe("healthSignals", () => {
   it("dashes outcomes before any arrive", () => {
     const health = {
       ...results().health,
-      outcomes: { learned: 0, late: 0, duplicate: 0 },
+      outcomes: { learned: 0, invalid: 0, late: 0, duplicate: 0 },
       last_outcome_at: null,
     };
     const signals = healthSignals(results({ health }), NOW);
-    expect(signals[1]).toEqual({ label: "Outcomes arriving", value: "—", state: undefined });
-    expect(signals[2].value).toBe("—");
+    expect(signals[2]).toEqual({ label: "Outcomes arriving", value: "—", state: undefined });
+    expect(signals[3].value).toBe("—");
+  });
+
+  it("turns a warned signal amber with what qbrix saw", () => {
+    const warning = {
+      id: "a1",
+      signal: "outcomes_stopped" as const,
+      opened_at: new Date(NOW - 3_600_000).toISOString(),
+      resolved_at: null,
+      resolution: null,
+      resolved_by: null,
+      loop: { id: "l", key: "l", name: "L" },
+      cycle_id: "c",
+      evidence: {
+        signal: "outcomes_stopped" as const,
+        decisions_since_outcome: 1240,
+        usual_decisions_per_outcome: 20,
+        last_outcome_at: null,
+        silent_since: new Date(NOW - 7_200_000).toISOString(),
+        window_sec: 300,
+        checked_at: new Date(NOW - 3_600_000).toISOString(),
+      },
+      pieces: [],
+    };
+    const signals = healthSignals(results({ health: { ...results().health, alerts: [warning] } }), NOW);
+    expect(signals[2]).toMatchObject({ label: "Outcomes arriving", state: "part", detail: "none in its last 1,240 decisions" });
+    expect(signals[1].state).toBe("ok");
   });
 });
 
