@@ -421,7 +421,7 @@ Response, `204 No Content`. A loop that has launched is refused with `409 LOOP_N
 {"reason": "a new season"}
 ```
 
-Both answer `200 OK` with the loop. `option` is the key of one of the current cycle's options. Committing a loop that isn't live is refused with `409 LOOP_NOT_LIVE`, and reopening one that isn't committed with `409 LOOP_NOT_COMMITTED`. Both can be undone.
+Both answer `200 OK` with the loop and how soon every replica serves the change, as [pause and resume](#pause-and-resume) do. `option` is the key of one of the current cycle's options. Committing a loop that isn't live is refused with `409 LOOP_NOT_LIVE`, and reopening one that isn't committed with `409 LOOP_NOT_COMMITTED`. Both can be undone.
 
 ### Pause and resume
 
@@ -448,7 +448,7 @@ Pausing a draft, paused or retired loop is refused with `409 LOOP_NOT_PAUSABLE`,
 {"reason": "the urgency headline is built in"}
 ```
 
-Response, `200 OK`: the loop, `retired`, with its cycle's `ended_at` set. Retiring ends every alert on the loop. A draft is refused with `409 LOOP_NOT_RETIRABLE`, whose detail says to delete it instead. Retiring can't be undone.
+Response, `200 OK`: the loop, `retired`, with its cycle's `ended_at` set, and `serving_within_seconds`, how soon every replica serves the fallback. Retiring ends every alert on the loop. A draft is refused with `409 LOOP_NOT_RETIRABLE`, whose detail says to delete it instead. Retiring can't be undone.
 
 ### Start or reset a cycle
 

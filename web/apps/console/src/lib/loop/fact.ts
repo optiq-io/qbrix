@@ -1,6 +1,6 @@
 import { addDays, format, isSameDay } from "date-fns";
 import type { Signal } from "@qbrix/ui/next/health";
-import type { Loop, LoopCycle, LoopMilestone, LoopResults, ResultsRange } from "@/lib/api/types";
+import type { Loop, LoopCycle, LoopMilestone, LoopResults, LoopServing, ResultsRange } from "@/lib/api/types";
 import type { FactValue } from "@/lib/header/fact";
 import type { LoopStatus } from "@/lib/header/status";
 import { duration, pausedFor, type Pause } from "./pause";
@@ -260,6 +260,19 @@ export function retireConsequence(loop: Loop): { title: string; body: string } {
     title: "Retiring can't be undone.",
     body: `Every call gets ${fallbackName(loop)}, the fallback, from now on, and ${cycleName(loop)} ends. Decisions already made keep sealing until their windows close. ${loop.name} stays readable with its history and results, and ${loop.key} stays taken: to serve this choice again, create a new loop.`,
   };
+}
+
+export function servingSentence(
+  action: "commit" | "reopen" | "pause" | "retire",
+  { loop, serving_within_seconds: seconds }: LoopServing,
+): string {
+  const served = {
+    commit: committedName(loop) ?? "the committed option",
+    reopen: "the engine's choices",
+    pause: fallbackName(loop),
+    retire: fallbackName(loop),
+  }[action];
+  return `Serving ${served} within ${seconds} s`;
 }
 
 export function loopFacts(

@@ -950,7 +950,7 @@ export interface DecisionErrorEvidence {
   reasons: Record<string, number>;
 }
 
-/** resuming, starting a cycle and resetting one: what the loop is now, and when calls see it */
+/** a state change, starting a cycle and resetting one: what the loop is now, and when calls see it */
 export interface LoopServing {
   loop: Loop;
   serving_within_seconds: number;

@@ -15,6 +15,7 @@ import {
   readiness,
   reopenConsequence,
   retireConsequence,
+  servingSentence,
   windowLabel,
 } from "./fact";
 
@@ -319,6 +320,25 @@ const STATE_LOOP = {
   ],
   cycle: { id: "c2", number: 2, started_at: new Date(NOW - 12 * DAY).toISOString(), ended_at: null },
 } as unknown as Loop;
+
+describe("servingSentence", () => {
+  const serving = (loop: Partial<Loop>) => ({ loop: { ...STATE_LOOP, ...loop } as Loop, serving_within_seconds: 30 });
+
+  it("names the option a commit serves", () => {
+    expect(servingSentence("commit", serving({ state: "committed", committed: "b" }))).toBe(
+      "Serving Pay in one tap within 30 s",
+    );
+  });
+
+  it("serves the engine's choices after a reopen", () => {
+    expect(servingSentence("reopen", serving({}))).toBe("Serving the engine's choices within 30 s");
+  });
+
+  it("names the fallback a pause or a retire serves", () => {
+    expect(servingSentence("pause", serving({ state: "paused" }))).toBe("Serving Fewer returns within 30 s");
+    expect(servingSentence("retire", serving({ state: "retired" }))).toBe("Serving Fewer returns within 30 s");
+  });
+});
 
 describe("loopFacts, committed", () => {
   const committed = { ...STATE_LOOP, state: "committed", committed: "b" } as Loop;

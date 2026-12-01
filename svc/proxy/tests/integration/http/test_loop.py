@@ -873,7 +873,7 @@ async def _commit(client, ref: str, option: str = "urgency", **body) -> dict:
         f"/api/v1/loops/{ref}/commit", json={"option": option, **body}
     )
     assert resp.status_code == 200, resp.text
-    return resp.json()
+    return resp.json()["loop"]
 
 
 async def _committed(loops) -> dict:
@@ -894,6 +894,16 @@ class TestCommit:
         assert (committed["state"], committed["committed"]) == ("committed", "urgency")
         assert committed["cycle"] == loop["cycle"]
         assert committed["live_since"] == loop["live_since"]
+
+    async def test_says_when_serving_moves(self, loops):
+        loop = await _launch(loops, (await _create(loops))["key"])
+
+        resp = await loops.post(
+            f"/api/v1/loops/{loop['key']}/commit", json={"option": "urgency"}
+        )
+
+        expected = math.ceil(proxysvc.config.settings.experiment_cache_ttl)
+        assert resp.json()["serving_within_seconds"] == expected
 
     async def test_a_live_loop_is_committed_to_nothing(self, loops):
         loop = await _launch(loops, (await _create(loops))["key"])
@@ -916,7 +926,7 @@ class TestCommit:
         assert commit["request_id"] == "req-commit"
         assert commit["before"]["state"] == "live"
         assert commit["before"]["committed"] is None
-        assert commit["after"] == resp.json()
+        assert commit["after"] == resp.json()["loop"]
         assert commit["undoable"] is True
 
     async def test_writes_the_committed_route(self, wired_app, loops):
@@ -1024,10 +1034,18 @@ class TestReopen:
         resp = await loops.post(f"/api/v1/loops/{loop['key']}/reopen")
 
         assert resp.status_code == 200, resp.text
-        reopened = resp.json()
+        reopened = resp.json()["loop"]
         assert (reopened["state"], reopened["committed"]) == ("live", None)
         assert reopened["cycle"] == loop["cycle"]
         assert reopened["live_since"] == loop["live_since"]
+
+    async def test_says_when_serving_moves(self, loops):
+        loop = await _committed(loops)
+
+        resp = await loops.post(f"/api/v1/loops/{loop['key']}/reopen")
+
+        expected = math.ceil(proxysvc.config.settings.experiment_cache_ttl)
+        assert resp.json()["serving_within_seconds"] == expected
 
     async def test_is_a_change_by_the_person_with_their_reason(self, wired_app, loops):
         loop = await _committed(loops)
@@ -1040,7 +1058,7 @@ class TestReopen:
         assert reopen["kind"] == "loop.reopen"
         assert reopen["reason"] == "new season"
         assert reopen["before"]["committed"] == "urgency"
-        assert reopen["after"] == resp.json()
+        assert reopen["after"] == resp.json()["loop"]
 
     async def test_writes_the_live_route(self, wired_app, loops):
         loop = await _committed(loops)
@@ -1126,7 +1144,7 @@ class TestUndoCommitReopen:
 async def _retire(client, ref: str, **body) -> dict:
     resp = await client.post(f"/api/v1/loops/{ref}/retire", json=body or None)
     assert resp.status_code == 200, resp.text
-    return resp.json()
+    return resp.json()["loop"]
 
 
 async def _retired(loops) -> dict:
@@ -1160,6 +1178,14 @@ class TestRetire:
         kinds = [c["kind"] for c in await _changes(wired_app, loop["id"])]
         assert kinds[:2] == ["loop.retire", "loop.pause"]
 
+    async def test_says_when_serving_moves(self, loops):
+        loop = await _launch(loops, (await _create(loops))["key"])
+
+        resp = await loops.post(f"/api/v1/loops/{loop['key']}/retire")
+
+        expected = math.ceil(proxysvc.config.settings.experiment_cache_ttl)
+        assert resp.json()["serving_within_seconds"] == expected
+
     async def test_a_committed_loop_retires_and_drops_its_option(self, loops):
         loop = await _committed(loops)
 
@@ -1184,7 +1210,7 @@ class TestRetire:
         assert retire["reason"] == "built into the page"
         assert retire["request_id"] == "req-retire"
         assert retire["before"]["state"] == "live"
-        assert retire["after"] == resp.json()
+        assert retire["after"] == resp.json()["loop"]
         assert retire["undoable"] is False
 
     async def test_needs_no_body(self, wired_app, loops):
