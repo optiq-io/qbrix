@@ -181,6 +181,7 @@ class FakeLedger:
         event = UnitEvent(
             tenant_id=TENANT,
             metric_id=metric_id,
+            metric_version="1.0",
             unit=unit,
             event_id=event_id or f"ev-{unit}-{ledger_ms}",
             value=value,

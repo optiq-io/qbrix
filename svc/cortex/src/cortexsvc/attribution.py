@@ -65,6 +65,7 @@ def match_units(
                     option_index=decision.option_index,
                     opened_ms=decision.opened_ms,
                     metric_id=event.metric_id,
+                    metric_version=event.metric_version,
                     event_id=event.event_id,
                     value=event.value,
                     at_ms=event.at_ms,

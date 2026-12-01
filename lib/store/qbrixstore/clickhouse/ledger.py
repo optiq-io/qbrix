@@ -50,6 +50,7 @@ class UnitEvent:
 
     tenant_id: str
     metric_id: str
+    metric_version: str
     unit: str
     event_id: str
     value: float
@@ -70,6 +71,7 @@ class UnitMatch:
     option_index: int
     opened_ms: int
     metric_id: str
+    metric_version: str
     event_id: str
     value: float
     at_ms: int

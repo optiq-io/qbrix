@@ -237,6 +237,103 @@ def test_arrival_reads_every_metric_under_its_own_version(ledger):
     assert ledger.metric_arrivals("t1", [], OPENED) == []
 
 
+def arrive_by_unit(
+    ledger,
+    wait_ms: int,
+    event_id: str,
+    *,
+    decision_id: str | None = None,
+    arrived_ms: int | None = None,
+    version: str = "1.0",
+):
+    at_ms = OPENED + wait_ms
+    received_ms = OPENED + (arrived_ms if arrived_ms is not None else wait_ms)
+    event = a_metric(
+        tenant_id="t1",
+        metric_version=version,
+        decisions=[],
+        unit="user-1",
+        event_id=event_id,
+        at_ms=at_ms,
+        received_ms=received_ms,
+        source="track",
+    )
+    ledger.insert_metric_events([event], ledger_ms=[received_ms])
+    match = UnitMatch(
+        tenant_id="t1",
+        loop_id="loop-1",
+        cycle_id="cyc-1",
+        decision_id=decision_id or f"d-{event_id}",
+        option_index=0,
+        opened_ms=OPENED,
+        metric_id="m-1",
+        metric_version=version,
+        event_id=event_id,
+        value=1.0,
+        at_ms=at_ms,
+        received_ms=received_ms,
+        ledger_ms=received_ms + RACE,
+    )
+    ledger.insert_unit_matches([match, match])
+
+
+def test_arrival_counts_outcomes_matched_by_unit(ledger):
+    arrive_by_unit(ledger, 10_000, "a")
+    arrive_by_unit(ledger, 30_000, "b")
+    arrive_by_unit(ledger, 20_000, "late-arrived", arrived_ms=120_000)
+
+    (arrival,) = ledger.metric_arrivals(
+        "t1", [MetricVersion("m-1", "1.0", ARRIVAL_WINDOW)], OPENED, buckets=4
+    )
+
+    assert arrival.outcomes == 3
+    assert arrival.late == 1
+    assert arrival.half_ms == 20_000
+    assert arrival.buckets == (2, 1, 0, 0, 0)
+
+
+def test_arrival_counts_a_unit_match_on_a_named_decision_once(ledger):
+    arrive(ledger, 10_000, "carried", decision_id="shared")
+    arrive_by_unit(ledger, 30_000, "by-unit", decision_id="shared")
+    arrive(ledger, 40_000, "carried-only")
+    arrive_by_unit(ledger, 50_000, "unit-only")
+
+    (arrival,) = ledger.metric_arrivals(
+        "t1", [MetricVersion("m-1", "1.0", ARRIVAL_WINDOW)], OPENED, buckets=4
+    )
+
+    assert arrival.outcomes == 3
+    assert arrival.half_ms == 40_000
+
+
+def test_a_named_decision_before_the_range_still_makes_its_unit_match_a_duplicate(
+    ledger,
+):
+    arrive(ledger, 10_000, "carried", decision_id="shared")
+    arrive_by_unit(ledger, 30_000, "by-unit", decision_id="shared")
+
+    assert (
+        ledger.metric_arrivals(
+            "t1",
+            [MetricVersion("m-1", "1.0", ARRIVAL_WINDOW)],
+            OPENED + 20_000,
+        )
+        == []
+    )
+
+
+def test_arrival_leaves_out_unit_matches_under_an_earlier_version(ledger):
+    arrive_by_unit(ledger, 10_000, "old", version="0.1")
+    arrive_by_unit(ledger, 20_000, "current")
+
+    (arrival,) = ledger.metric_arrivals(
+        "t1", [MetricVersion("m-1", "1.0", ARRIVAL_WINDOW)], OPENED
+    )
+
+    assert arrival.outcomes == 1
+    assert arrival.half_ms == 20_000
+
+
 def test_the_pulse_counts_each_event_once_by_the_minute_it_reached_the_ledger(
     ledger,
 ):
@@ -281,7 +378,12 @@ def test_unit_events_are_judged_one_race_after_they_reached_the_ledger(ledger):
     [event] = ledger.query_unit_events(
         OPENED + RACE + 1_000, OPENED + RACE + 1_001, RACE
     )
-    assert (event.event_id, event.unit, event.metric_id) == ("u", "user-1", "m-1")
+    assert (event.event_id, event.unit, event.metric_id, event.metric_version) == (
+        "u",
+        "user-1",
+        "m-1",
+        "1.0",
+    )
 
 
 def test_unit_decisions_are_the_units_under_the_metric_seen_in_time(ledger):
@@ -309,6 +411,7 @@ def test_a_unit_match_is_an_outcome_of_its_decision(ledger):
         option_index=1,
         opened_ms=OPENED,
         metric_id="m-1",
+        metric_version="1.0",
         event_id="u",
         value=1.0,
         at_ms=OPENED + 2_000,

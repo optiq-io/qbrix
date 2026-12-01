@@ -48,6 +48,7 @@ def event(
     return UnitEvent(
         tenant_id="t1",
         metric_id=metric_id,
+        metric_version="1.0",
         unit=unit,
         event_id="order-1",
         value=1.0,
@@ -70,6 +71,12 @@ def test_the_most_recent_open_decision_in_the_loop_is_credited():
 
     assert credited(result) == {"latest"}
     assert result.unattributed == {}
+
+
+def test_a_match_keeps_the_metric_version_its_event_was_sent_under():
+    result = match_units([event(5_000_000)], [decision("latest", 4_000_000)], RACE)
+
+    assert [match.metric_version for match in result.matches] == ["1.0"]
 
 
 def test_each_loop_that_improves_the_metric_gets_its_own_match():
