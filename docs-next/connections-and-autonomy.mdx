@@ -42,7 +42,7 @@ A waiting change never expires, and one change of each kind waits on a loop at a
 You add qbrix to your client with one address, the [MCP server](/docs/mcp-server). The first time the client calls qbrix, it finds qbrix's sign-in by itself and opens your browser:
 
 1. You sign in to the console, if you aren't already.
-2. qbrix shows the client's name, where it comes from, and the levels it starts with: which kinds of change it asks first for, which it tells you about, and which it makes on its own (see [changes that ask first](#changes-that-ask-first)). A viewer's connection only reads, so it shows none.
+2. qbrix shows the client's name, where it comes from, and the levels it starts with: which kinds of change it asks first for, which it tells you about, and which it makes on its own (see [changes that ask first](#changes-that-ask-first)). A viewer's connection only reads, so it shows none. When the client signs in again, qbrix shows the levels its connection already has instead, because renewing keeps them.
 3. You approve, and the client receives its access. You can decline instead, and the client gets nothing.
 
 Nobody registers an app first: clients identify themselves, either by publishing a description of themselves at a URL or by registering when they first sign in. The access a client receives works only for your qbrix's MCP server, never for the API or anything else.

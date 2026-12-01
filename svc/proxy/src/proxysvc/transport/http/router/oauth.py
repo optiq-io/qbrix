@@ -118,13 +118,16 @@ class DecisionBody(BaseModel):
 @request_router.get("/{request_id}")
 async def get_request(
     request_id: str,
-    _person: Actor = Depends(get_person),
+    person: Actor = Depends(get_person),
     user=Depends(get_current_user),
 ):
     """what the console's approval page shows."""
     try:
         return await get_proxy_service().oauth.get_request(
-            request_id, name=user.name or user.email, email=user.email
+            request_id,
+            user_id=person.user_id,
+            name=user.name or user.email,
+            email=user.email,
         )
     except OAuthRequestNotFoundError as e:
         raise OAuthRequestNotFoundException(str(e))

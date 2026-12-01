@@ -571,8 +571,10 @@ export interface ConnectionRequest {
     registered_by_itself: boolean;
   };
   acts_for: { name: string; email: string };
-  /** the kinds of change a new connection starts with, by level */
+  /** the kinds of change by level: the defaults, or what a renewed connection keeps */
   autonomy: Record<AutonomyLevel, string[]>;
+  /** the client already has a connection for this person, which signing in renews */
+  renews: boolean;
 }
 
 export type AutonomyLevel = "own" | "notify" | "ask";

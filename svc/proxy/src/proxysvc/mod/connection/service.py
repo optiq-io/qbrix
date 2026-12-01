@@ -286,6 +286,17 @@ class ConnectionService:
             await repo.revoke(found.connection, datetime.now(timezone.utc))
             logger.info(f"connection {found.connection_id} revoked by its client")
 
+    async def overrides_for(
+        self, user_id: str, client_identity: str
+    ) -> dict[str, str] | None:
+        """the levels a person's active connection for a client has moved off
+        their defaults, or None when signing in would open a new one."""
+        async with get_session() as session:
+            connection = await ConnectionRepository(session).active_for(
+                user_id, client_identity
+            )
+            return None if connection is None else overrides_of(connection)
+
     async def list(self, tenant_id: str, *, user_id: str, role: str) -> list[dict]:
         """an admin sees every connection in the workspace; anyone else their own."""
         async with get_session() as session:

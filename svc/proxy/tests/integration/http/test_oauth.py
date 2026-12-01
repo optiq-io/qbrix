@@ -314,6 +314,7 @@ class TestSignIn:
             ],
             "ask": ["loop.launch", "cycle.start", "loop.retire"],
         }
+        assert shown.json()["renews"] is False
 
         back = await _approve(oauth, wired_app, location)
         params = _query(back)
@@ -532,6 +533,33 @@ class TestConnection:
         with pytest.raises(ConnectionTokenInvalidError):
             await wired_app.svc.connections.authenticate(first["access_token"])
         await wired_app.svc.connections.authenticate(second["access_token"])
+
+    async def test_signing_in_again_shows_the_levels_it_keeps(self, oauth, wired_app):
+        client_id, _ = await _sign_in(oauth, wired_app)
+        [connection] = await _connections()
+        with as_tenant(
+            wired_app.app, tenant_id=TENANT, user_id="user-member", role="member"
+        ):
+            resp = await oauth.put(
+                f"/api/v1/connections/{connection.id}/levels",
+                json={"levels": {"loop.launch": "notify", "note.add": "ask"}},
+            )
+            assert resp.status_code == 200, resp.text
+
+            _, challenge = _pkce()
+            location = (
+                await _authorize(oauth, wired_app, client_id, challenge)
+            ).headers["location"]
+            shown = (
+                await oauth.get(
+                    f"/api/v1/connections/requests/{_query(location)['request']}"
+                )
+            ).json()
+
+        assert shown["renews"] is True
+        assert "loop.launch" in shown["autonomy"]["notify"]
+        assert "note.add" in shown["autonomy"]["ask"]
+        assert "loop.launch" not in shown["autonomy"]["ask"]
 
     async def test_two_clients_are_two_connections(self, oauth, wired_app):
         await _sign_in(oauth, wired_app)

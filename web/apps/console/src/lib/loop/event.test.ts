@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ChangeEntry, LoopMilestone } from "@/lib/api/types";
-import { milestoneToHeaderEvent, toChangeData, toHeaderEvent, toPin, toRailEntry } from "./event";
+import { changeDiff, milestoneToHeaderEvent, toChangeData, toHeaderEvent, toPin, toRailEntry } from "./event";
 
 const NOW = new Date(2026, 9, 30, 9, 41).getTime();
 const AT = new Date(2026, 9, 4, 14, 2);
@@ -154,5 +154,20 @@ describe("milestoneToHeaderEvent", () => {
     expect(read.diff).toEqual([{ field: "leader", before: undefined, after: "Pay in one tap" }]);
     expect(read.alert).toBeUndefined();
     expect(read.at).toBe(AT.getTime());
+  });
+});
+
+describe("changeDiff", () => {
+  it("reads a connection's levels by their labels", () => {
+    const levels = entry({
+      kind: "connection.levels",
+      diff: [{ field: "loop.launch", before: "ask", after: "notify" }],
+    });
+    expect(changeDiff(levels)).toEqual([{ field: "Launch a loop", before: "asks first", after: "tells you" }]);
+    expect(toHeaderEvent(levels).diff).toEqual([{ field: "Launch a loop", before: "asks first", after: "tells you" }]);
+  });
+
+  it("leaves every other kind's fields as served", () => {
+    expect(changeDiff(entry())).toEqual([{ field: "name", before: "Old", after: "Checkout headline" }]);
   });
 });
