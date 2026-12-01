@@ -96,7 +96,7 @@ infrastructure:
     enabled: true
     image:
       repository: postgres
-      tag: "16-alpine@sha256:0cefaabd882e42bcb2a2f3dc56d3ce4770560ba62fd7f197f1a2e008fd5731ab"
+      tag: "16-alpine@sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d"
       pullPolicy: IfNotPresent
     resources:
       requests:
@@ -114,7 +114,7 @@ infrastructure:
     enabled: true
     image:
       repository: redis
-      tag: "7-alpine@sha256:8da19c7399dca900c6822a1cf30f9d2285585e2c4b457ff4095b0f4500054d3f"
+      tag: "7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe"
       pullPolicy: IfNotPresent
     # authoritative state, never a cache: noeviction and aof are fixed in the
     # template. the stream caps are sized to fit 1gb, and limits.memory stays
