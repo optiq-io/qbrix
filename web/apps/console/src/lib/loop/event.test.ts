@@ -48,13 +48,7 @@ function entry(overrides: Partial<ChangeEntry> = {}): ChangeEntry {
 }
 
 describe("toHeaderEvent", () => {
-  it("pins an alert, with its reason as context and no chips", () => {
-    const event = toHeaderEvent(entry(), true);
-    expect(event).toMatchObject({ alert: true, context: "reads better", diff: [] });
-    expect(event.reason).toBeUndefined();
-  });
-
-  it("isn't an alert unless asked", () => {
+  it("is never an alert: alerts come from their record", () => {
     const event = toHeaderEvent(entry());
     expect(event.alert).toBeUndefined();
     expect(event.context).toBeUndefined();

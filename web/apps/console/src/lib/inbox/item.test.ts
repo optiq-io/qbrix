@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Alert, ChangeEntry, Inbox, InboxItem } from "@/lib/api/types";
-import { clearEyebrow, inboxSections, itemTime, nextInboxRow } from "./item";
+import { clearEyebrow, inboxSections, isSelectable, itemTime, nextInboxRow } from "./item";
 
 const NOW = new Date(2026, 10, 30, 12, 0).getTime();
 const AT = (day: number, hour: number, minute: number) => new Date(2026, 10, day, hour, minute).toISOString();
@@ -49,6 +49,7 @@ function alert(id: string, signal: Alert["signal"], resolved: string | null = nu
     opened_at: AT(30, 3, 12),
     resolved_at: resolved,
     resolution: resolved ? "cleared" : null,
+    resolved_by: resolved ? { kind: "qbrix", user_id: null, name: null } : null,
     loop: { id: "l2", key: "search-ranking", name: "Search ranking" },
     cycle_id: null,
     evidence: null,
@@ -103,27 +104,49 @@ describe("inboxSections", () => {
     });
   });
 
-  it("leaves out warnings, recovered alerts and launch suggestions", () => {
+  it("lists warnings beside safety pauses, and only a warning opens beside the list", () => {
+    const pause = alert("a1", "decision_errors");
     const warning = alert("a2", "outcomes_stopped");
-    const recovered = alert("a3", "decision_errors", AT(30, 4, 0));
     const read = inbox({
-      alerts: [item("warning", warning.opened_at, { alert: warning })],
+      alerts: [
+        item("safety_pause", pause.opened_at, { alert: pause }),
+        item("warning", warning.opened_at, { alert: warning }),
+      ],
+    });
+    const { alerts } = inboxSections(read, NOW);
+    expect(alerts.map((row) => [row.key, row.section, isSelectable(row)])).toEqual([
+      ["a1", "alerts", false],
+      ["a2", "alerts", true],
+    ]);
+  });
+
+  it("keeps a recovered alert under for your information, saying how it ended, and leaves launch suggestions out", () => {
+    const recovered = { ...alert("a3", "decision_errors", AT(30, 5, 16)), resolution: "resumed" as const };
+    recovered.resolved_by = { kind: "member", user_id: "ada", name: "Ada" };
+    const read = inbox({
       notified: [
-        item("safety_pause", AT(30, 4, 0), { alert: recovered }),
         item("change", AT(30, 11, 40), { change: change("c2", { status: "applied", level: "notify" }) }),
+        item("safety_pause", AT(30, 5, 16), { alert: recovered }),
       ],
       suggestions: [item("launch", AT(30, 9, 0), {})],
     });
-    const sections = inboxSections(read, NOW);
-    expect(sections.alerts).toEqual([]);
-    expect(sections.notified.map((row) => row.key)).toEqual(["c2"]);
+    const { notified } = inboxSections(read, NOW);
+    expect(notified.map((row) => row.key)).toEqual(["c2", "a3"]);
+    expect(notified[1]).toMatchObject({ kind: "alert", ended: "Recovered · resumed by Ada after 2 h 4 m" });
+    expect(isSelectable(notified[1])).toBe(false);
   });
 });
 
 describe("clearEyebrow", () => {
-  it("counts what waits and what connections did on their own", () => {
+  it("counts what waits and what connections did on their own, not alerts that recovered", () => {
+    const recovered = alert("a3", "outcomes_stopped", AT(30, 4, 0));
     const sections = inboxSections(
-      inbox({ notified: [item("change", AT(30, 11, 40), { change: change("c2", { status: "applied" }) })] }),
+      inbox({
+        notified: [
+          item("change", AT(30, 11, 40), { change: change("c2", { status: "applied" }) }),
+          item("warning", AT(30, 4, 0), { alert: recovered }),
+        ],
+      }),
       NOW,
     );
     expect(clearEyebrow(sections)).toEqual([

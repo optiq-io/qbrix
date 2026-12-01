@@ -61,8 +61,9 @@ function results(shares: Record<string, number | null>, lift: LoopResults["lift"
     calls: { live: 0, committed: 0, outside_delivery: 0, draft: 0, paused: 0, retired: 0 },
     decisions_per_second: 0,
     health: {
+      alerts: [],
       decision_errors: 0,
-      outcomes: { learned: 0, late: 0, duplicate: 0 },
+      outcomes: { learned: 0, invalid: 0, late: 0, duplicate: 0 },
       last_outcome_at: null,
       last_learned_at: null,
       ledger_lag_ms: null,

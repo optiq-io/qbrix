@@ -942,6 +942,8 @@ export interface LoopListItem extends Omit<Loop, "options"> {
   options: { id: string; key: string; name: string }[];
   updated_at: string | null;
   latest_change: LoopLatestChange | null;
+  /** open only, oldest first */
+  alerts: OpenAlert[];
   results: {
     share: { key: string; share: number | null }[];
     lift: number | null;
@@ -990,8 +992,10 @@ export interface LoopResults {
   /** over the last few minutes */
   decisions_per_second: number;
   health: {
+    /** open only, oldest first */
+    alerts: Alert[];
     decision_errors: number;
-    outcomes: { learned: number; late: number; duplicate: number };
+    outcomes: { learned: number; invalid: number; late: number; duplicate: number };
     last_outcome_at: string | null;
     last_learned_at: string | null;
     ledger_lag_ms: number | null;
@@ -1021,6 +1025,37 @@ export interface DecisionErrorEvidence {
   window_start: string;
   window_end: string;
   reasons: Record<string, number>;
+}
+
+/** what an outcomes stopped alert recorded when it opened */
+export interface OutcomesStoppedEvidence {
+  signal: "outcomes_stopped";
+  decisions_since_outcome: number;
+  usual_decisions_per_outcome: number | null;
+  last_outcome_at: string | null;
+  silent_since: string;
+  window_sec: number;
+  checked_at: string;
+}
+
+/** what an outcomes not learned alert recorded when it opened */
+export interface OutcomesNotLearnedEvidence {
+  signal: "outcomes_not_learned";
+  rate: number;
+  not_learned: number;
+  outcomes: number;
+  reasons: Partial<Record<"late" | "duplicate" | "invalid", number>>;
+  window_minutes: number;
+  checked_at: string;
+}
+
+/** what a calls stopped alert recorded when it opened */
+export interface CallsStoppedEvidence {
+  signal: "calls_stopped";
+  calls_same_hour_yesterday: number;
+  silent_since: string;
+  yesterday_hour_start: string;
+  checked_at: string;
 }
 
 /** a state change, starting a cycle and resetting one: what the loop is now, and when calls see it */
@@ -1128,16 +1163,35 @@ export interface InboxAsked {
   since: string;
 }
 
+export type AlertSignal = "decision_errors" | "outcomes_stopped" | "outcomes_not_learned" | "calls_stopped";
+
+export type AlertEvidence =
+  | DecisionErrorEvidence
+  | OutcomesStoppedEvidence
+  | OutcomesNotLearnedEvidence
+  | CallsStoppedEvidence;
+
+/** GET /v1/alerts: a safety pause or a warning, open or ended */
 export interface Alert {
   id: string;
-  signal: "decision_errors" | "outcomes_stopped" | "outcomes_not_learned" | "calls_stopped";
+  signal: AlertSignal;
   opened_at: string;
   resolved_at: string | null;
   resolution: "cleared" | "resumed" | "retired" | null;
+  resolved_by: { kind: string; user_id: string | null; name: string | null } | null;
   loop: { id: string; key: string; name: string };
   cycle_id: string | null;
-  evidence: DecisionErrorEvidence | { signal?: string } | null;
+  evidence: AlertEvidence | null;
   pieces: { kind: "text" | "loop"; text: string | null; name: string | null }[];
+}
+
+export interface OpenAlert {
+  signal: AlertSignal;
+  opened_at: string;
+}
+
+export interface AlertList {
+  alerts: Alert[];
 }
 
 export interface InboxItem {

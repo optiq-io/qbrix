@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
-import type { ChangeEntry, LoopListItem } from "@/lib/api/types";
+import type { Alert, ChangeEntry, LoopListItem } from "@/lib/api/types";
 import {
   alertCount,
+  alertLines,
   latestEvent,
   listStatus,
   orderLoops,
@@ -48,6 +49,7 @@ function loop(key: string, overrides: Partial<LoopListItem> = {}): LoopListItem 
     cycle: null,
     updated_at: "2026-11-01T10:00:00Z",
     latest_change: null,
+    alerts: [],
     results: null,
     ...overrides,
   };
@@ -224,25 +226,56 @@ describe("rowTime", () => {
 });
 
 describe("alerts", () => {
-  const paused = loop("paused", { state: "paused" });
+  const warned = loop("warned", { alerts: [{ signal: "outcomes_stopped", opened_at: "2026-11-01T09:40:00Z" }] });
 
-  it("reads the newest pause, so a person's later pause clears qbrix's alert", () => {
+  function alert(id: string, loopId: string, opened: string, resolved: string | null = null): Alert {
+    return {
+      id,
+      signal: "outcomes_stopped",
+      opened_at: opened,
+      resolved_at: resolved,
+      resolution: resolved ? "cleared" : null,
+      resolved_by: resolved ? { kind: "qbrix", user_id: null, name: null } : null,
+      loop: { id: loopId, key: loopId, name: loopId.toUpperCase() },
+      cycle_id: null,
+      evidence: null,
+      pieces: [
+        { kind: "loop", text: null, name: loopId.toUpperCase() },
+        { kind: "text", text: ` stopped receiving outcomes (${id}).`, name: null },
+      ],
+    };
+  }
+
+  it("reads a paused loop's newest pause, and none for a loop that resumed", () => {
+    const paused = loop("paused", { state: "paused" });
     const entries = [pause("new", "paused", "member", "2026-11-02T00:00:00Z"), pause("old", "paused", "qbrix")];
-    expect(alertCount(pausesByLoop([paused], entries))).toBe(0);
+    expect(pausesByLoop([paused], entries).get("paused")?.id).toBe("new");
+    expect(pausesByLoop([loop("paused")], entries).size).toBe(0);
   });
 
-  it("counts qbrix's pause, however the loop changed since", () => {
-    expect(alertCount(pausesByLoop([paused], [pause("p", "paused", "qbrix")]))).toBe(1);
+  it("counts loops with an open alert in the record, not pauses read from changes", () => {
+    expect(alertCount([warned, loop("calm"), loop("paused", { state: "paused" })])).toBe(1);
   });
 
-  it("ignores a pause on a loop that has resumed", () => {
-    expect(pausesByLoop([loop("paused")], [pause("p", "paused", "qbrix")]).size).toBe(0);
+  it("puts a loop that needs a look first, ahead of paused ones", () => {
+    const loops = [loop("paused", { state: "paused" }), loop("calm"), warned];
+    expect(orderLoops(loops).map((l) => l.key)).toEqual(["warned", "paused", "calm"]);
   });
 
-  it("keeps an open alert older than the recent changes, and hides other kinds of target", () => {
-    const entries = [pause("p", "paused", "qbrix")];
+  it("pins open alerts and leaves qbrix's own pause change out", () => {
+    const now = Date.parse("2026-11-01T12:00:00Z");
+    const qbrixPause = pause("p", "paused", "qbrix");
     const pool = { ...pause("x", "pool", "member"), kind: "pool.update", target: { type: "pool", id: "x", key: null, name: "x" } };
-    const events = workspaceEvents([pool], entries, pausesByLoop([paused], entries));
-    expect(events.map((event) => [event.id, event.alert])).toEqual([["p", true]]);
+    const events = workspaceEvents([qbrixPause, pool], [alert("a1", "warned", "2026-11-01T09:40:00Z")], now);
+    expect(events.map((event) => [event.id, event.alert])).toEqual([["a1", true]]);
+  });
+
+  it("reads each loop's oldest open alert as its line", () => {
+    const lines = alertLines([
+      alert("newer", "warned", "2026-11-01T10:00:00Z"),
+      alert("older", "warned", "2026-11-01T09:00:00Z"),
+      alert("ended", "calm", "2026-11-01T08:00:00Z", "2026-11-01T09:00:00Z"),
+    ]);
+    expect([...lines]).toEqual([["warned", "WARNED stopped receiving outcomes (older)."]]);
   });
 });

@@ -33,6 +33,7 @@ export function useAnswer() {
       queryClient.invalidateQueries({ queryKey: queryKeys.changes.all });
       queryClient.invalidateQueries({ queryKey: queryKeys.inbox.all });
       queryClient.invalidateQueries({ queryKey: queryKeys.loops.all });
+      queryClient.invalidateQueries({ queryKey: queryKeys.alerts.all });
       queryClient.invalidateQueries({ queryKey: queryKeys.metrics.all });
       queryClient.invalidateQueries({ queryKey: queryKeys.connections.all });
     },

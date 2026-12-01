@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@qbrix/ui/next/button";
 import { AskYourAgent, Code } from "@qbrix/ui/next/empty";
@@ -10,20 +10,23 @@ import { useFrozen } from "@qbrix/ui/next/offline";
 import { CouldntLoad } from "@qbrix/ui/next/page-error";
 import { Header } from "@/components/next/header/header";
 import { routes } from "@/config/routes";
+import { metricsStoppedSince } from "@/lib/alert/alert";
+import { alerts as alertsApi } from "@/lib/api/alerts";
 import { metrics as metricsApi } from "@/lib/api/metrics";
 import { usePageReady } from "@/lib/api/page-ready";
 import { queryKeys } from "@/lib/api/query-keys";
-import { ApiError, type Metric } from "@/lib/api/types";
+import { ApiError, type Alert, type Metric } from "@/lib/api/types";
 import { useAuth } from "@/lib/auth/context";
 import { facts } from "@/lib/header/fact";
 import { eyebrow, prompts, statusRow } from "@/lib/header/status";
 import { metricsCounters, metricsFacts } from "@/lib/metric/list";
 import { MetricsLoading } from "./loading";
 import { MetricFields, useMetricForm } from "./metric-form";
-import { METRIC_COLUMNS } from "./metric-row";
+import { metricColumns } from "./metric-row";
 
 const LIST_POLL_MS = 10_000;
 const CLOCK_MS = 10_000;
+const OPEN_ALERTS = { open: true, limit: 200 };
 
 export function MetricsPage() {
   const list = useQuery({
@@ -32,7 +35,13 @@ export function MetricsPage() {
     refetchInterval: LIST_POLL_MS,
     staleTime: LIST_POLL_MS / 2,
   });
-  const ready = usePageReady([list]);
+  const openAlerts = useQuery({
+    queryKey: queryKeys.alerts.list(OPEN_ALERTS),
+    queryFn: () => alertsApi.list(OPEN_ALERTS),
+    refetchInterval: LIST_POLL_MS,
+    staleTime: LIST_POLL_MS / 2,
+  });
+  const ready = usePageReady([list, openAlerts]);
 
   if (list.isError && !list.data) {
     return (
@@ -46,10 +55,10 @@ export function MetricsPage() {
 
   if (!ready || !list.data) return <MetricsLoading />;
 
-  return <MetricsFrame metrics={list.data} updatedAt={list.dataUpdatedAt} />;
+  return <MetricsFrame metrics={list.data} alerts={openAlerts.data ?? []} updatedAt={list.dataUpdatedAt} />;
 }
 
-function MetricsFrame({ metrics, updatedAt }: { metrics: Metric[]; updatedAt: number }) {
+function MetricsFrame({ metrics, alerts, updatedAt }: { metrics: Metric[]; alerts: Alert[]; updatedAt: number }) {
   const { user } = useAuth();
   const frozen = useFrozen();
   const [now, setNow] = useState(() => Date.now());
@@ -60,7 +69,9 @@ function MetricsFrame({ metrics, updatedAt }: { metrics: Metric[]; updatedAt: nu
 
   const viewer = user?.role === "viewer";
   const canEdit = !viewer && !frozen;
-  const row = statusRow({ kind: "metrics", count: metrics.length, alerts: 0 });
+  const stoppedSince = useMemo(() => metricsStoppedSince(metrics, alerts), [metrics, alerts]);
+  const columns = useMemo(() => metricColumns(stoppedSince, now), [stoppedSince, now]);
+  const row = statusRow({ kind: "metrics", count: metrics.length, alerts: stoppedSince.size });
   const none = metrics.length === 0;
 
   return (
@@ -88,7 +99,7 @@ function MetricsFrame({ metrics, updatedAt }: { metrics: Metric[]; updatedAt: nu
             <List
               items={metrics}
               rowKey={(metric) => metric.id}
-              columns={METRIC_COLUMNS}
+              columns={columns}
               rowLabel={(metric) => metric.name}
               align="start"
             />

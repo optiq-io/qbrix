@@ -86,6 +86,7 @@ export function StateConsequence({
     },
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.loops.all });
+      queryClient.invalidateQueries({ queryKey: queryKeys.alerts.all });
       queryClient.invalidateQueries({ queryKey: queryKeys.pins.all });
     },
   });

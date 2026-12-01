@@ -16,10 +16,12 @@ import { queryKeys } from "@/lib/api/query-keys";
 import { ApiError, type Inbox } from "@/lib/api/types";
 import { useAuth } from "@/lib/auth/context";
 import { canUndo } from "@/lib/change/row";
-import { clearEyebrow, inboxSections, type InboxRow, type InboxSections } from "@/lib/inbox/item";
+import { isWarning } from "@/lib/alert/alert";
+import { clearEyebrow, inboxSections, isSelectable, type InboxRow, type InboxSections } from "@/lib/inbox/item";
 import { ChangeBody } from "../change/change-page";
 import { PhoneFrame } from "../shell/phone-frame";
 import { useChangeKeys } from "../change/use-keyboard";
+import { AlertBody } from "./alert-body";
 import { InboxList, WebhookHint } from "./inbox-list";
 import { InboxRowView } from "./inbox-row";
 import { PhoneInboxRow } from "./phone-row";
@@ -98,13 +100,18 @@ function InboxFrame({ read }: { read: Inbox }) {
   const now = useClock();
 
   const sections: InboxSections = useMemo(() => inboxSections(read, now), [read, now]);
-  const changeRows = useMemo(() => [...sections.waiting, ...sections.notified], [sections]);
+  const selectable = useMemo(
+    () => [...sections.waiting, ...sections.alerts, ...sections.notified].filter(isSelectable),
+    [sections],
+  );
 
   const [picked, setPicked] = useState<string | null>(null);
   const [step, setStep] = useState<Step>(null);
-  const chosen = picked ?? params.get("change");
+  const addressedAlert = params.get("alert");
+  const chosen = picked ?? params.get("change") ?? addressedAlert;
   const selected = chosen ?? sections.waiting[0]?.key ?? null;
-  const listed = changeRows.find((row) => row.key === selected);
+  const listed = selectable.find((row) => row.key === selected);
+  const warning = listed?.kind === "alert" ? listed.alert : undefined;
 
   // holds the first waiting change open once it is answered and leaves the list
   useEffect(() => {
@@ -114,14 +121,15 @@ function InboxFrame({ read }: { read: Inbox }) {
   const direct = useQuery({
     queryKey: queryKeys.changes.detail(selected ?? ""),
     queryFn: () => changes.get(selected ?? ""),
-    enabled: Boolean(selected) && !listed,
+    enabled: Boolean(selected) && !listed && selected !== addressedAlert,
   });
-  const entry = listed && listed.section !== "alerts" ? listed.entry : direct.data;
+  const entry = listed?.kind === "change" ? listed.entry : listed ? undefined : direct.data;
 
   const select = (key: string) => {
+    const row = selectable.find((candidate) => candidate.key === key);
     setPicked(key);
     setStep(null);
-    window.history.replaceState(null, "", `${routes.next.inbox}?change=${key}`);
+    window.history.replaceState(null, "", `${routes.next.inbox}?${row?.kind === "alert" ? "alert" : "change"}=${key}`);
   };
 
   const openUndo = (row: InboxRow) => {
@@ -130,18 +138,26 @@ function InboxFrame({ read }: { read: Inbox }) {
   };
 
   useChangeKeys({
-    keys: changeRows.map((row) => row.key),
+    keys: selectable.map((row) => row.key),
     selected,
     onSelect: select,
     onUndo: () => {
-      if (canEdit && listed?.section === "notified" && canUndo(listed.entry)) openUndo(listed);
+      if (canEdit && listed?.kind === "change" && listed.section === "notified" && canUndo(listed.entry)) openUndo(listed);
     },
     onEscape: () => setStep(null),
   });
 
   const renderRow = (row: InboxRow) => {
     const open = step?.key === row.key;
-    if (row.section === "alerts") {
+    if (row.kind === "alert" && row.section === "notified") {
+      return <InboxRowView key={row.key} row={row} selected={false} />;
+    }
+    if (row.kind === "alert" && isWarning(row.alert)) {
+      return (
+        <InboxRowView key={row.key} row={row} selected={row.key === selected} action="open" onSelect={() => select(row.key)} />
+      );
+    }
+    if (row.kind === "alert") {
       return (
         <InboxRowView
           key={row.key}
@@ -185,7 +201,9 @@ function InboxFrame({ read }: { read: Inbox }) {
         )}
       </div>
       <div className={INBOX_PANE}>
-        {entry ? (
+        {warning ? (
+          <AlertBody key={warning.id} alert={warning} now={now} />
+        ) : entry ? (
           <ChangeBody key={entry.id} entry={entry} now={now} />
         ) : selected && chosen && direct.isError ? (
           <p className="n-body text-n-text-2">This change doesn&apos;t exist, or isn&apos;t in this workspace.</p>

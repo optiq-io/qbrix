@@ -154,14 +154,32 @@ export function RailSection({
   );
 }
 
-export function Property({ label, value, state }: { label: string; value: React.ReactNode; state?: State }) {
-  return (
+export function Property({
+  label,
+  value,
+  state,
+  detail,
+}: {
+  label: string;
+  value: React.ReactNode;
+  state?: State;
+  /** one line under the row, in its state's colour: what a warned signal reads */
+  detail?: React.ReactNode;
+}) {
+  const row = (
     <div className="n-body flex items-center gap-2">
       <span className="shrink-0 text-n-text-3">{label}</span>
       <span className="ml-auto flex min-w-0 items-center gap-2">
         {state && <StateDot state={state} />}
         <span className="truncate text-n-text-1">{value}</span>
       </span>
+    </div>
+  );
+  if (!detail) return row;
+  return (
+    <div className="flex flex-col gap-0.5">
+      {row}
+      <span className={cn("n-meta text-right", state === "part" ? "text-n-part-fg" : "text-n-text-2")}>{detail}</span>
     </div>
   );
 }

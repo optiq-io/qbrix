@@ -1,12 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { Play, Undo2 } from "lucide-react";
+import { ArrowRight, Check, Play, Undo2 } from "lucide-react";
 import { cn } from "@qbrix/ui/lib/utils";
-import { Button } from "@qbrix/ui/next/button";
+import { Button, buttonClass } from "@qbrix/ui/next/button";
 import { ActorMark } from "@qbrix/ui/next/entity";
 import { routes } from "@/config/routes";
-import type { InboxRow } from "@/lib/inbox/item";
+import { isSelectable, type InboxRow } from "@/lib/inbox/item";
 import { changeRowId } from "../change/use-keyboard";
 
 const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-n-ink";
@@ -32,7 +32,22 @@ function Lines({ row, href }: { row: InboxRow; href?: string }) {
       >
         {row.line}
       </span>
+      {row.kind === "alert" && row.ended && (
+        <span className="n-meta flex items-center gap-1 text-n-text-3">
+          <Check size={12} aria-hidden className="shrink-0 text-n-ok-fg" />
+          {row.ended}
+        </span>
+      )}
     </>
+  );
+}
+
+export function OpenLoop({ loopKey, size = "sm" }: { loopKey: string; size?: "sm" | "md" }) {
+  return (
+    <Link href={routes.next.loop(loopKey)} className={buttonClass("secondary", size, "w-fit")}>
+      Open loop
+      <ArrowRight size={12} />
+    </Link>
   );
 }
 
@@ -46,12 +61,12 @@ export function InboxRowView({
 }: {
   row: InboxRow;
   selected: boolean;
-  action?: "undo" | "resume";
+  action?: "undo" | "resume" | "open";
   onSelect?: () => void;
   onAction?: () => void;
   children?: React.ReactNode;
 }) {
-  const selectable = row.section !== "alerts";
+  const selectable = isSelectable(row);
   return (
     <li id={changeRowId(row.key)} className={cn("flex flex-col gap-2 rounded-n-panel", selected && "bg-n-fill-2")}>
       <div className={cn("flex gap-2 rounded-n-panel px-3 py-2", selectable && !selected && "hover:bg-n-fill-1")}>
@@ -67,9 +82,14 @@ export function InboxRowView({
               <Lines row={row} />
             </button>
           ) : (
-            <Lines row={row} href={row.section === "alerts" ? routes.next.loop(row.alert.loop.key) : undefined} />
+            <Lines row={row} href={row.kind === "alert" ? routes.next.loop(row.alert.loop.key) : undefined} />
           )}
-          {action && !children && (
+          {action === "open" && row.kind === "alert" && (
+            <div className="pt-0.5">
+              <OpenLoop loopKey={row.alert.loop.key} />
+            </div>
+          )}
+          {action && action !== "open" && !children && (
             <div className="pt-0.5">
               <Button variant="secondary" size="sm" onClick={onAction}>
                 {action === "undo" ? <Undo2 size={12} /> : <Play size={12} />}

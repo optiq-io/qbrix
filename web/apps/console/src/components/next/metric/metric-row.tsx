@@ -48,20 +48,32 @@ function MetricMenu({ metric }: { metric: Metric }) {
   return <Menu items={[pin.menuItem]} label={`More actions for ${metric.name}`} />;
 }
 
-export const METRIC_COLUMNS: ListColumn<Metric>[] = [
-  { key: "metric", label: "Metric", render: (metric) => <Subject metric={metric} /> },
-  {
-    key: "arrival",
-    label: "When outcomes arrive, across the window",
-    width: "250px",
-    render: (metric) => metric.health && <ArrivalStrip health={metric.health} windowSeconds={metric.window_seconds} />,
-  },
-  {
-    key: "pulse",
-    label: "Last 30 minutes",
-    width: "120px",
-    render: (metric) => metric.health && <Pulse pulse={metric.health.pulse} name={metric.name} />,
-  },
-  { key: "used", label: "Used by", width: "128px", render: (metric) => <UsedBy metric={metric} /> },
-  { key: "menu", label: "", width: "28px", render: (metric) => <MetricMenu metric={metric} /> },
-];
+export function metricColumns(stoppedSince: Map<string, number>, now: number): ListColumn<Metric>[] {
+  return [
+    { key: "metric", label: "Metric", render: (metric) => <Subject metric={metric} /> },
+    {
+      key: "arrival",
+      label: "When outcomes arrive, across the window",
+      width: "250px",
+      render: (metric) =>
+        metric.health && (
+          <ArrivalStrip
+            health={metric.health}
+            windowSeconds={metric.window_seconds}
+            faded={stoppedSince.has(metric.id)}
+          />
+        ),
+    },
+    {
+      key: "pulse",
+      label: "Last 30 minutes",
+      width: "120px",
+      render: (metric) =>
+        metric.health && (
+          <Pulse pulse={metric.health.pulse} name={metric.name} stoppedSince={stoppedSince.get(metric.id)} now={now} />
+        ),
+    },
+    { key: "used", label: "Used by", width: "128px", render: (metric) => <UsedBy metric={metric} /> },
+    { key: "menu", label: "", width: "28px", render: (metric) => <MetricMenu metric={metric} /> },
+  ];
+}

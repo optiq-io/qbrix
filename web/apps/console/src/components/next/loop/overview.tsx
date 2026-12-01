@@ -3,11 +3,12 @@
 import { useCallback, useMemo, useState } from "react";
 import { ShareChart } from "@qbrix/ui/next/share-chart";
 import { Header } from "@/components/next/header/header";
-import type { ChangeEntry, Loop, LoopMilestone, LoopResults, ResultsRange } from "@/lib/api/types";
+import { alertEvents, alertPins, warnedSince } from "@/lib/alert/alert";
+import type { Alert, ChangeEntry, Loop, LoopMilestone, LoopResults, ResultsRange } from "@/lib/api/types";
 import type { HeaderEvent } from "@/lib/header/token";
 import { facts } from "@/lib/header/fact";
 import { eyebrow, type StatusRow, type LoopStatus } from "@/lib/header/status";
-import { milestoneToHeaderEvent, toHeaderEvent, toPin } from "@/lib/loop/event";
+import { isQbrixPause, milestoneToHeaderEvent, toHeaderEvent, toPin } from "@/lib/loop/event";
 import { chartCaption, loopCounters, loopFacts } from "@/lib/loop/fact";
 import type { Pause } from "@/lib/loop/pause";
 import { DraftOverview } from "./draft-overview";
@@ -18,12 +19,13 @@ import { isStateAction, StateConsequence } from "./state-action";
 
 const RECENT = 5;
 
-export function alertIdOf(pause: Pause | null): string | null {
-  return pause?.byQbrix ? pause.id : null;
-}
-
-export function loopEvents(changes: ChangeEntry[], milestones: LoopMilestone[], alertId: string | null): HeaderEvent[] {
-  return [...changes.map((entry) => toHeaderEvent(entry, entry.id === alertId)), ...milestones.map(milestoneToHeaderEvent)];
+/** qbrix's own pause is told by its alert, so its change isn't a second item */
+export function loopEvents(changes: ChangeEntry[], milestones: LoopMilestone[], alerts: Alert[], now: number): HeaderEvent[] {
+  return [
+    ...changes.filter((entry) => !isQbrixPause(entry)).map((entry) => toHeaderEvent(entry)),
+    ...milestones.map(milestoneToHeaderEvent),
+    ...alertEvents(alerts, now),
+  ];
 }
 
 export function LoopOverview({
@@ -31,6 +33,7 @@ export function LoopOverview({
   row,
   status,
   pause,
+  alerts,
   cycleResults,
   dayResults,
   chartResults,
@@ -50,6 +53,8 @@ export function LoopOverview({
   row: StatusRow;
   status: LoopStatus;
   pause: Pause | null;
+  /** the loop's alerts, open or ended, newest first */
+  alerts: Alert[];
   cycleResults: LoopResults | undefined;
   dayResults: LoopResults | undefined;
   chartResults: LoopResults | undefined;
@@ -66,12 +71,14 @@ export function LoopOverview({
   onDone: () => void;
 }) {
   const [selected, setSelected] = useState<string | null>(null);
-  const alertId = alertIdOf(pause);
-  const events = useMemo(() => loopEvents(changes, milestones, alertId), [changes, milestones, alertId]);
+  const events = useMemo(() => loopEvents(changes, milestones, alerts, now), [changes, milestones, alerts, now]);
   const started = loop.cycle?.started_at ? Date.parse(loop.cycle.started_at) : null;
   const pins = useMemo(
-    () => changes.filter((entry) => started !== null && entry.at && Date.parse(entry.at) >= started).map(toPin),
-    [changes, started],
+    () => [
+      ...changes.filter((entry) => started !== null && entry.at && Date.parse(entry.at) >= started).map(toPin),
+      ...alertPins(alerts, now).filter((pin) => started !== null && pin.at >= started),
+    ],
+    [changes, alerts, started, now],
   );
   const onPin = useCallback((entryId: string) => {
     setSelected(entryId);
@@ -104,6 +111,7 @@ export function LoopOverview({
           onRangeChange={onRangeChange}
           caption={chartCaption(chartResults, range, status === "warming_up")}
           frozen={loop.state === "paused" || loop.state === "retired"}
+          fadeSince={warnedSince(alerts)}
         />
       )}
       {loop.state === "paused" && (

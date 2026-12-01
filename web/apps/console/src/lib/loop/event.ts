@@ -56,21 +56,21 @@ function atMs(entry: ChangeEntry): number {
   return entry.at ? Date.parse(entry.at) : 0;
 }
 
-/** an alert reads as what happened and its stored reason, with no chips or quote */
-export function toHeaderEvent(entry: ChangeEntry, alert = false): HeaderEvent {
-  const reason = entry.reason ?? undefined;
+export function toHeaderEvent(entry: ChangeEntry): HeaderEvent {
   return {
     id: entry.id,
     kind: entry.kind,
     at: atMs(entry),
     firstAt: entry.count > 1 && entry.first_at ? Date.parse(entry.first_at) : undefined,
     pieces: tokens(entry),
-    diff: alert ? [] : differences(entry),
-    reason: alert ? undefined : reason,
-    context: alert ? reason : undefined,
+    diff: differences(entry),
+    reason: entry.reason ?? undefined,
     source: actorName(actorOf(entry)),
-    alert: alert || undefined,
   };
+}
+
+export function isQbrixPause(entry: ChangeEntry): boolean {
+  return entry.kind === "loop.pause" && actorOf(entry).kind === "qbrix";
 }
 
 /** a milestone: nobody's change, so it has no actor, reason or undo */

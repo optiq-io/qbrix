@@ -1,6 +1,7 @@
 import { addDays, format, isSameDay } from "date-fns";
 import type { Signal } from "@qbrix/ui/next/health";
-import type { Loop, LoopCycle, LoopMilestone, LoopResults, LoopServing, ResultsRange } from "@/lib/api/types";
+import { signalDetail } from "../alert/alert";
+import type { AlertSignal, Loop, LoopCycle, LoopMilestone, LoopResults, LoopServing, ResultsRange } from "@/lib/api/types";
 import type { FactValue } from "@/lib/header/fact";
 import type { LoopStatus } from "@/lib/header/status";
 import { duration, pausedFor, type Pause } from "./pause";
@@ -351,24 +352,43 @@ export function loopFacts(
   };
 }
 
+function warned(results: LoopResults, signal: AlertSignal, now: number): Pick<Signal, "state" | "detail"> | null {
+  const alert = results.health.alerts?.find((open) => open.signal === signal);
+  if (!alert) return null;
+  return { state: "part", detail: signalDetail(alert, results.health, now) };
+}
+
 /** `unmeasured` replaces the error rate when there is none: a paused loop makes no decisions */
 export function healthSignals(results: LoopResults | undefined, now: number, unmeasured?: Signal): Signal[] {
   if (!results) return [];
   const { decision_errors: errors, outcomes, last_outcome_at: lastOutcome } = results.health;
   const calls = results.calls.live + errors;
   const errorRate = calls ? errors / calls : 0;
-  const arrived = outcomes.learned + outcomes.late + outcomes.duplicate;
+  const arrived = outcomes.learned + outcomes.invalid + outcomes.late + outcomes.duplicate;
+  const answered = Object.values(results.calls).reduce((total, count) => total + count, 0);
   return [
     unmeasured ?? {
       label: "Decision errors",
       value: preciseRate(errorRate),
       state: errorRate >= ERRORS_NEED_A_LOOK ? "part" : "ok",
     },
-    { label: "Outcomes arriving", value: ago(lastOutcome, now) ?? "—", state: lastOutcome ? "ok" : undefined },
+    {
+      label: "Calls, last hour",
+      value: answered.toLocaleString("en"),
+      state: answered ? "ok" : undefined,
+      ...warned(results, "calls_stopped", now),
+    },
+    {
+      label: "Outcomes arriving",
+      value: ago(lastOutcome, now) ?? "—",
+      state: lastOutcome ? "ok" : undefined,
+      ...warned(results, "outcomes_stopped", now),
+    },
     {
       label: "Outcomes learned",
       value: arrived ? preciseRate(outcomes.learned / arrived) : "—",
       state: arrived ? "ok" : undefined,
+      ...warned(results, "outcomes_not_learned", now),
     },
     { label: "Waiting to seal", value: sum(results, "waiting").toLocaleString("en") },
   ];
