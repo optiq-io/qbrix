@@ -12,13 +12,18 @@ function Step({ title, children }: { title: string; children: React.ReactNode })
   );
 }
 
-export function AfterCreate({ loopKey }: { loopKey: string }) {
+export function AfterCreate({ loopKey, metricName }: { loopKey: string; metricName: string | null }) {
+  const calls = wireCalls({ loopKey: loopKey || "your-loop", metricName: metricName || "your_metric" });
   return (
     <>
       <RailSection title="After you create it">
         <Step title="1  It's a draft">Calls to select already work and get the fallback, so wiring it is safe.</Step>
-        <Step title="2  Wire it">Send the decision and its outcome:</Step>
-        <Code>{wireCalls({ loopKey: loopKey || "your-loop", metricKind: "outcome" }).join("\n")}</Code>
+        <Step title="2  Wire it">Ask for the decision:</Step>
+        <Code>{calls.select}</Code>
+        <p className="n-meta text-n-text-2">Then send the result where it happens: in the code that called select,</p>
+        <Code>{calls.outcome}</Code>
+        <p className="n-meta text-n-text-2">or somewhere else, with the decisions token or the unit from a server:</p>
+        <Code>{calls.track}</Code>
         <Step title="3  Launch">Starts cycle 1 at an even split.</Step>
       </RailSection>
       <div className="mt-auto flex flex-col gap-2">

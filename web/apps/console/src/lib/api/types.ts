@@ -849,6 +849,9 @@ export interface MetricListHealth {
   late_share: number | null;
   /** 30 counts, a minute each, oldest first */
   pulse: number[];
+  /** the last 7 days under the current version: 24 slices of the window, then one for after it */
+  buckets: number[];
+  counts: MetricCounts;
 }
 
 /** GET /v1/metrics */

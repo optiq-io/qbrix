@@ -202,6 +202,15 @@ class MetricListHealthResponse(BaseModel):
     pulse: list[int] = Field(
         description="Outcomes a minute over the last 30 minutes, oldest first."
     )
+    buckets: list[int] = Field(
+        description="The last 7 days' outcomes under the current version by "
+        "when they happened after their decision: equal slices of the window, "
+        "then one bucket for after it."
+    )
+    counts: MetricCountsResponse = Field(
+        description="Outcomes over the last 7 days by how they ended, across "
+        "every loop that improves the metric."
+    )
 
 
 class MetricInUseResponse(MetricResponse):

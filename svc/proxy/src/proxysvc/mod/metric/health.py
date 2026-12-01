@@ -59,7 +59,15 @@ def pulse_of(rows: Sequence[MetricPulse], until_ms: int) -> dict[str, list[int]]
     return pulses
 
 
-def list_health(arrival: MetricArrival | None, pulse: list[int] | None) -> dict:
+def _buckets(arrival: MetricArrival | None) -> list[int]:
+    if arrival is None or not arrival.outcomes:
+        return [0] * (ARRIVAL_BUCKETS + 1)
+    return list(arrival.buckets)
+
+
+def list_health(
+    arrival: MetricArrival | None, pulse: list[int] | None, counts: dict[str, int]
+) -> dict:
     pulse = pulse or [0] * PULSE_MINUTES
     return {
         "outcomes_per_minute": sum(pulse[-RATE_MINUTES:]) / RATE_MINUTES,
@@ -68,6 +76,8 @@ def list_health(arrival: MetricArrival | None, pulse: list[int] | None) -> dict:
         ),
         "late_share": _late_share(arrival),
         "pulse": pulse,
+        "buckets": _buckets(arrival),
+        "counts": counts,
     }
 
 
@@ -78,7 +88,7 @@ def arrival_of(arrival: MetricArrival | None, window_seconds: int) -> dict:
     return {
         "outcomes": arrival.outcomes if has else 0,
         "bucket_seconds": window_seconds / ARRIVAL_BUCKETS,
-        "buckets": (list(arrival.buckets) if has else [0] * (ARRIVAL_BUCKETS + 1)),
+        "buckets": _buckets(arrival),
         "half_seconds": arrival.half_ms / 1000 if has else None,
         "p99_seconds": arrival.p99_ms / 1000 if has else None,
         "late_share": _late_share(arrival),
@@ -90,8 +100,8 @@ class MetricHealthService:
     that improves it.
 
     arrival and the pulse are read from the ledger for the whole workspace
-    at once and kept a minute: a list of fifty metrics is two queries.
-    counts come from redis, by the hour.
+    at once, and counts from redis by the hour; all three are kept a minute,
+    so a list of fifty metrics is two queries and one read.
     """
 
     def __init__(
@@ -109,16 +119,20 @@ class MetricHealthService:
     async def list_health(
         self, tenant_id: str, metrics: Sequence[dict]
     ) -> dict[str, dict]:
-        """each metric's outcomes a minute now, median wait, share late and
-        its pulse, keyed by metric id."""
+        """each metric's outcomes a minute now, median wait, share late, its
+        pulse, how its outcomes arrive across the window and its counts over
+        the last seven days, keyed by metric id."""
         if not metrics:
             return {}
-        arrivals, pulses = await asyncio.gather(
+        arrivals, pulses, counts = await asyncio.gather(
             self._arrivals(tenant_id, [_version(m) for m in metrics]),
             self._pulses(tenant_id),
+            self._counts(tenant_id, [m["id"] for m in metrics]),
         )
         return {
-            m["id"]: list_health(arrivals.get(m["id"]), pulses.get(m["id"]))
+            m["id"]: list_health(
+                arrivals.get(m["id"]), pulses.get(m["id"]), counts[m["id"]]
+            )
             for m in metrics
         }
 
@@ -160,3 +174,14 @@ class MetricHealthService:
         pulses = pulse_of(rows, until)
         self._cache[key] = pulses
         return pulses
+
+    async def _counts(
+        self, tenant_id: str, metric_ids: list[str]
+    ) -> dict[str, dict[str, int]]:
+        key = ("counts", tenant_id, tuple(metric_ids))
+        cached = self._cache.get(key)
+        if cached is not None:
+            return cached
+        counts = await self._redis.metric_outcomes(tenant_id, metric_ids, COUNT_HOURS)
+        self._cache[key] = counts
+        return counts

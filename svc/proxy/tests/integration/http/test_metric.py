@@ -203,8 +203,14 @@ class TestHealth:
         purchase = await _create(metrics)
         await _create(metrics, name="signup", semantic="an account created")
         minute = _last_minute()
+        buckets = tuple(range(25))
         wired_app.ledger.metric_arrival[purchase["id"]] = MetricArrival(
-            purchase["id"], 200, 8, 90_000, 600_000, (0,) * 25
+            purchase["id"], 200, 8, 90_000, 600_000, buckets
+        )
+        await wired_app.svc._redis.count_metric_outcomes(
+            TENANT,
+            purchase["id"],
+            {OutcomeDisposition.LEARNED: 7, OutcomeDisposition.LATE: 1},
         )
         wired_app.ledger.pulse = [
             MetricPulse(purchase["id"], minute, 10),
@@ -220,12 +226,28 @@ class TestHealth:
             "median_wait_seconds": 90.0,
             "late_share": 0.04,
             "pulse": [3] + [0] * 28 + [10],
+            "buckets": list(buckets),
+            "counts": {
+                "learned": 7,
+                "late": 1,
+                "duplicate": 0,
+                "unattributed": 0,
+                "invalid": 0,
+            },
         }
         assert health["signup"] == {
             "outcomes_per_minute": 0.0,
             "median_wait_seconds": None,
             "late_share": None,
             "pulse": [0] * 30,
+            "buckets": [0] * 25,
+            "counts": {
+                "learned": 0,
+                "late": 0,
+                "duplicate": 0,
+                "unattributed": 0,
+                "invalid": 0,
+            },
         }
 
     async def test_a_metrics_page_carries_arrival_and_seven_days_of_counts(
@@ -290,6 +312,22 @@ class TestHealth:
 
         assert len(first.json()["metrics"]) == 50
         assert sorted(wired_app.ledger.queries) == ["metric_arrivals", "metric_pulse"]
+
+    async def test_listed_counts_are_kept_a_minute(self, wired_app, metrics):
+        purchase = await _create(metrics)
+        redis = wired_app.svc._redis
+        learned = {OutcomeDisposition.LEARNED: 1}
+        await redis.count_metric_outcomes(TENANT, purchase["id"], learned)
+        first = await metrics.get("/api/v1/metrics")
+        await redis.count_metric_outcomes(TENANT, purchase["id"], learned)
+
+        second = await metrics.get("/api/v1/metrics")
+
+        counts = [
+            r.json()["metrics"][0]["health"]["counts"]["learned"]
+            for r in (first, second)
+        ]
+        assert counts == [1, 1]
 
 
 class TestChange:

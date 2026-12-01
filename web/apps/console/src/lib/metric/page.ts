@@ -35,13 +35,13 @@ export function share(value: number): string {
   return `${Number.isInteger(tenths) ? tenths : tenths.toFixed(1)}%`;
 }
 
-function total(counts: MetricCounts): number {
+export function outcomeTotal(counts: MetricCounts): number {
   return counts.learned + counts.late + counts.duplicate + counts.unattributed + counts.invalid;
 }
 
 export function metricFacts(metric: MetricDetail): Record<string, FactValue | undefined> {
   const { arrival, counts } = metric.health;
-  const outcomes = total(counts);
+  const outcomes = outcomeTotal(counts);
   return {
     window: { value: windowLabel(metric.window_seconds), caption: metricTypeLabel(metric.type).toLowerCase() },
     halfArrive: arrival.half_seconds === null ? undefined : shortSpan(arrival.half_seconds),
@@ -84,7 +84,7 @@ export type HealthRead = {
 };
 
 export function healthRead(counts: MetricCounts): HealthRead | null {
-  const outcomes = total(counts);
+  const outcomes = outcomeTotal(counts);
   if (outcomes === 0) return null;
   const taught = counts.learned === 1 ? "outcome taught" : "outcomes taught";
   return {

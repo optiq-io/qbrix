@@ -147,7 +147,7 @@ function NewLoopForm({ ownerName }: { ownerName: string }) {
   return (
     <ObjectPage
       crumbs={CRUMBS}
-      rail={<AfterCreate loopKey={key} />}
+      rail={<AfterCreate loopKey={key} metricName={draft.metric} />}
       staged={
         <StagedBar
           label="New loop"

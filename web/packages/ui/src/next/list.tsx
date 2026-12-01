@@ -47,6 +47,8 @@ export type ListProps<T> = Source<T> &
     /** false for a person who can't make changes: actions are absent, never disabled */
     canEdit?: boolean;
     empty?: React.ReactNode;
+    /** "start" for rows whose cells differ in height */
+    align?: "center" | "start";
     className?: string;
   };
 
@@ -55,7 +57,7 @@ const STRETCHED =
 const ABOVE_ROW = "min-w-0 [&_a]:relative [&_a]:z-10 [&_button]:relative [&_button]:z-10";
 
 export function List<T>(props: ListProps<T>) {
-  const { rowKey, controls, actions, canEdit = true, empty, className } = props;
+  const { rowKey, controls, actions, canEdit = true, empty, align = "center", className } = props;
   const groups: ListGroup<T>[] = props.groups ?? [{ key: "", label: "", items: props.items }];
   const hasRows = groups.some((group) => group.items.length > 0);
   const columns = props.columns;
@@ -72,7 +74,8 @@ export function List<T>(props: ListProps<T>) {
         aria-selected={selected}
         style={{ gridTemplateColumns: template }}
         className={cn(
-          "relative grid items-center gap-6 border-b border-n-line-2 py-3 transition-colors",
+          "relative grid gap-6 border-b border-n-line-2 py-3 transition-colors",
+          align === "start" ? "items-start" : "items-center",
           (props.href || props.onSelect) && "hover:bg-n-fill-1",
           selected && "bg-n-fill-1",
         )}

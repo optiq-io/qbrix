@@ -54,7 +54,7 @@ export function LoopRail({
         <Property label="Fallback" value={fallbackName(loop)} />
       </RailSection>
       {signals.length > 0 && <Health signals={signals} />}
-      {loop.state !== "retired" && <Wire loopKey={loop.key} metricKind="outcome" />}
+      {loop.state !== "retired" && <Wire loopKey={loop.key} metricName={loop.metric.name} />}
       <AskYourAgent label="Ask your agent · about what's happening" prompts={prompts} className="mt-auto" />
     </>
   );
