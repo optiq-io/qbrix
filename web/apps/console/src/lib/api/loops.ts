@@ -83,22 +83,22 @@ export const loops = {
     });
   },
 
-  async commit(key: string, option: string, reason?: string): Promise<Loop> {
-    return apiFetch<Loop>(`${path(key)}/commit`, {
+  async commit(key: string, option: string, reason?: string): Promise<LoopServing> {
+    return apiFetch<LoopServing>(`${path(key)}/commit`, {
       method: "POST",
       body: JSON.stringify({ option, reason }),
     });
   },
 
-  async reopen(key: string, reason?: string): Promise<Loop> {
-    return apiFetch<Loop>(`${path(key)}/reopen`, {
+  async reopen(key: string, reason?: string): Promise<LoopServing> {
+    return apiFetch<LoopServing>(`${path(key)}/reopen`, {
       method: "POST",
       body: JSON.stringify({ reason }),
     });
   },
 
-  async retire(key: string, reason?: string): Promise<Loop> {
-    return apiFetch<Loop>(`${path(key)}/retire`, {
+  async retire(key: string, reason?: string): Promise<LoopServing> {
+    return apiFetch<LoopServing>(`${path(key)}/retire`, {
       method: "POST",
       body: JSON.stringify({ reason }),
     });

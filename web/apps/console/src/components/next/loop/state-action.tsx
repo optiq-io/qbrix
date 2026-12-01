@@ -13,11 +13,11 @@ import { ApiError, type Loop, type LoopResults, type LoopServing } from "@/lib/a
 import { useApiErrorToast } from "@/lib/api/use-api-error-toast";
 import {
   commitConsequence,
-  fallbackName,
   pauseConsequence,
   percent,
   reopenConsequence,
   retireConsequence,
+  servingSentence,
 } from "@/lib/loop/fact";
 import { StagedPanel, type StagedAction } from "./staged-action";
 
@@ -61,7 +61,7 @@ export function StateConsequence({
   const [option, setOption] = useState(() => leading(loop, results));
 
   const change = useMutation({
-    mutationFn: async (): Promise<Loop | LoopServing> => {
+    mutationFn: async (): Promise<LoopServing> => {
       const why = reason.trim() || undefined;
       switch (action) {
         case "commit":
@@ -75,9 +75,8 @@ export function StateConsequence({
       }
     },
     onSuccess: (answer) => {
-      const serving = "serving_within_seconds" in answer ? answer : null;
-      queryClient.setQueryData(queryKeys.loops.detail(loop.key), serving ? serving.loop : answer);
-      if (serving) toast.success(`Serving ${fallbackName(loop)} within ${serving.serving_within_seconds} s`);
+      queryClient.setQueryData(queryKeys.loops.detail(loop.key), answer.loop);
+      toast.success(servingSentence(action, answer));
       onDone();
     },
     // replaces the global toast, so anything but a lost race has to show it itself

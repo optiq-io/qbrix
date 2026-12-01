@@ -995,7 +995,7 @@ async def rename_loop(
 @router.post(
     "/{loop}/commit",
     status_code=status.HTTP_200_OK,
-    response_model=LoopResponse,
+    response_model=ServingResponse,
 )
 async def commit_loop(
     loop: str,
@@ -1005,7 +1005,8 @@ async def commit_loop(
     _scoped=Depends(require_scopes(["loop:write"])),
 ):
     """commit a live loop to one option for everyone. it still decides, so
-    that option keeps learning; reopen returns it to live."""
+    that option keeps learning; reopen returns it to live. serving moves on
+    every replica within serving_within_seconds."""
     try:
         committed = await get_proxy_service().commit_loop(
             tenant_id, loop, option=body.option, actor=actor, reason=body.reason
@@ -1017,13 +1018,13 @@ async def commit_loop(
     if committed is None:
         raise _not_found(loop)
     logger.info(f"loop committed: {committed.value['id']} by user {actor.user_id}")
-    return LoopResponse(**committed.value)
+    return _serving(committed.value)
 
 
 @router.post(
     "/{loop}/reopen",
     status_code=status.HTTP_200_OK,
-    response_model=LoopResponse,
+    response_model=ServingResponse,
 )
 async def reopen_loop(
     loop: str,
@@ -1032,7 +1033,8 @@ async def reopen_loop(
     actor: Actor = Depends(get_person),
     _scoped=Depends(require_scopes(["loop:write"])),
 ):
-    """reopen a committed loop: live again in the same cycle."""
+    """reopen a committed loop: live again in the same cycle. serving moves
+    on every replica within serving_within_seconds."""
     try:
         reopened = await get_proxy_service().reopen_loop(
             tenant_id, loop, actor=actor, reason=body.reason if body else None
@@ -1042,13 +1044,13 @@ async def reopen_loop(
     if reopened is None:
         raise _not_found(loop)
     logger.info(f"loop reopened: {reopened.value['id']} by user {actor.user_id}")
-    return LoopResponse(**reopened.value)
+    return _serving(reopened.value)
 
 
 @router.post(
     "/{loop}/retire",
     status_code=status.HTTP_200_OK,
-    response_model=LoopResponse,
+    response_model=ServingResponse,
 )
 async def retire_loop(
     loop: str,
@@ -1058,7 +1060,8 @@ async def retire_loop(
     _scoped=Depends(require_scopes(["loop:write"])),
 ):
     """retire a live or committed loop when its choice has left the product.
-    apps that still call it get its fallback; it can't be undone."""
+    apps that still call it get its fallback; it can't be undone. serving
+    moves on every replica within serving_within_seconds."""
     try:
         retired = await get_proxy_service().retire_loop(
             tenant_id, loop, actor=actor, reason=body.reason if body else None
@@ -1068,7 +1071,7 @@ async def retire_loop(
     if retired is None:
         raise _not_found(loop)
     logger.info(f"loop retired: {retired.value['id']} by user {actor.user_id}")
-    return LoopResponse(**retired.value)
+    return _serving(retired.value)
 
 
 @router.post(
