@@ -107,13 +107,15 @@ jobs:
           # NEXT_PUBLIC_* is inlined at build time, so the console's sentry
           # identity is fixed here. the release matches the image tag the python
           # services report, so one sentry release spans all six projects.
+          refreshed="PACKAGES_REFRESHED=$(date -u +%F)"
           build_args() {
             if [ "$1" = "console" ]; then
-              printf '%s\n%s\n%s\n%s' \
+              printf '%s\n%s\n%s\n%s\n%s' \
                 "NEXT_PUBLIC_SENTRY_DSN=${CONSOLE_SENTRY_DSN:-}" \
                 "NEXT_PUBLIC_SENTRY_ENVIRONMENT=production" \
                 "NEXT_PUBLIC_SENTRY_RELEASE=sha-${GITHUB_SHA::7}" \
-                "NEXT_PUBLIC_CONSOLE_NEXT=${CONSOLE_NEXT:-}"
+                "NEXT_PUBLIC_CONSOLE_NEXT=${CONSOLE_NEXT:-}" \
+                "$refreshed"
             else
               echo ""
             fi
@@ -128,14 +130,16 @@ jobs:
               --arg ctx "$(context "$svc")" \
               --arg ba "$(build_args "$svc")" \
               '. + [{service:$s, dockerfile:$df, context:$ctx, build_args:$ba}]')
-            # meter is the cloud's alone. the public console gets no build args:
-            # it calls same-origin /api and ships without a sentry dsn
+            # meter is the cloud's alone. the public console gets only the
+            # package refresh: it calls same-origin /api and ships without a
+            # sentry dsn
             if [ "$svc" != "meter" ]; then
               publish=$(echo "$publish" | jq -c \
                 --arg s "$svc" \
                 --arg df "$(dockerfile "$svc")" \
                 --arg ctx "$(context "$svc")" \
-                '. + [{service:$s, dockerfile:$df, context:$ctx}]')
+                --arg ba "$([ "$svc" = "console" ] && echo "$refreshed" || echo "")" \
+                '. + [{service:$s, dockerfile:$df, context:$ctx, build_args:$ba}]')
             fi
           done
 
@@ -337,6 +341,7 @@ jobs:
           provenance: mode=max
           sbom: true
           labels: ${{ steps.meta.outputs.labels }}
+          build-args: ${{ matrix.build_args }}
           cache-from: type=gha,scope=release-${{ matrix.service }}-${{ matrix.arch }}
           cache-to: type=gha,mode=max,scope=release-${{ matrix.service }}-${{ matrix.arch }}
 
