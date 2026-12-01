@@ -5,7 +5,9 @@ import { usePathname } from "next/navigation";
 import { ChevronRight } from "lucide-react";
 import { cn } from "@qbrix/ui/lib/utils";
 import { useWorkspace } from "@/components/next/shell/data";
-import { settingsHref, settingsSections, type SettingsScope } from "./section";
+import { useAuth } from "@/lib/auth/context";
+import { settingsHref, settingsSections, visibleSections, type SettingsScope } from "./section";
+import { SettingsSlots, SlotTarget } from "./settings-slot";
 
 const CAPTION: Record<SettingsScope, (workspace: string) => string> = {
   you: () => "Only you see these.",
@@ -13,27 +15,50 @@ const CAPTION: Record<SettingsScope, (workspace: string) => string> = {
 };
 
 export function SettingsFrame({ children }: { children: React.ReactNode }) {
+  return (
+    <SettingsSlots>
+      <Frame>{children}</Frame>
+    </SettingsSlots>
+  );
+}
+
+function Frame({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const { user } = useAuth();
   const { data } = useWorkspace();
   const workspace = data ? data.name || data.slug : "";
   const scopeName = (scope: SettingsScope) => (scope === "you" ? "You" : workspace);
 
-  const [scope, slug] = pathname.split("/").slice(3) as [SettingsScope | undefined, string | undefined];
-  const current = scope && settingsSections[scope]?.find((section) => section.slug === slug);
+  const [scope, slug, id] = pathname.split("/").slice(3) as [SettingsScope | undefined, string | undefined, string | undefined];
+  const current = scope && visibleSections(scope, user?.role).find((section) => section.slug === slug);
 
   return (
     <div className="flex min-h-screen flex-col">
-      <nav aria-label="Breadcrumb" className="flex h-[52px] shrink-0 items-center gap-2 px-6 n-body">
-        {scope && current && (
-          <>
-            <span className="text-n-text-2">{scopeName(scope)}</span>
-            <ChevronRight size={13} className="text-n-text-3" />
-            <span aria-current="page" className="text-n-text-1">
-              {current.label}
-            </span>
-          </>
-        )}
-      </nav>
+      <div className="flex h-[52px] shrink-0 items-center gap-3 px-6">
+        <nav aria-label="Breadcrumb" className="flex min-w-0 flex-1 items-center gap-2 n-body">
+          {scope && current && (
+            <>
+              <span className="text-n-text-2">{scopeName(scope)}</span>
+              <ChevronRight size={13} className="text-n-text-3" />
+              {id ? (
+                <>
+                  <Link href={settingsHref(scope, current.slug)} className="text-n-text-1 hover:underline">
+                    {current.label}
+                  </Link>
+                  <ChevronRight size={13} className="text-n-text-3" />
+                  <SlotTarget name="crumb" className="min-w-0 truncate text-n-text-1" />
+                </>
+              ) : (
+                <span aria-current="page" className="text-n-text-1">
+                  {current.label}
+                </span>
+              )}
+            </>
+          )}
+        </nav>
+        <SlotTarget name="actions" className="flex shrink-0 items-center gap-2" />
+      </div>
+      <SlotTarget name="staged" />
 
       <div className="flex flex-1">
         <nav aria-label="Settings" className="flex w-[220px] shrink-0 flex-col gap-0.5 px-3 py-6">
@@ -43,7 +68,7 @@ export function SettingsFrame({ children }: { children: React.ReactNode }) {
                 <span>{scopeName(group)}</span>
                 <span>{CAPTION[group](workspace)}</span>
               </div>
-              {settingsSections[group].map((section) => {
+              {visibleSections(group, user?.role).map((section) => {
                 const active = group === scope && section.slug === slug;
                 return (
                   <Link

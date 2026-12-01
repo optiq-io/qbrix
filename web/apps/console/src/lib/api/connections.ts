@@ -1,5 +1,16 @@
 import { apiFetch } from "./client";
-import type { Connection, ConnectionDecision, ConnectionRequest } from "./types";
+import type {
+  AutonomyLevel,
+  Connection,
+  ConnectionDecision,
+  ConnectionLevel,
+  ConnectionLevelsResult,
+  ConnectionRequest,
+} from "./types";
+
+function path(id: string): string {
+  return `/v1/connections/${encodeURIComponent(id)}`;
+}
 
 export const connections = {
   /** an admin gets every connection in the workspace; anyone else their own */
@@ -16,5 +27,20 @@ export const connections = {
       method: "POST",
       body: JSON.stringify({ approve }),
     });
+  },
+
+  async revoke(id: string): Promise<void> {
+    await apiFetch<void>(path(id), { method: "DELETE" });
+  },
+
+  async levels(id: string): Promise<ConnectionLevel[]> {
+    return (await apiFetch<{ levels: ConnectionLevel[] }>(`${path(id)}/levels`)).levels;
+  },
+
+  async setLevels(
+    id: string,
+    body: { levels: Record<string, AutonomyLevel> } | { defaults: true },
+  ): Promise<ConnectionLevelsResult> {
+    return apiFetch<ConnectionLevelsResult>(`${path(id)}/levels`, { method: "PUT", body: JSON.stringify(body) });
   },
 };

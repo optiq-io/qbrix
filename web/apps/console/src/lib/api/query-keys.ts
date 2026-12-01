@@ -141,6 +141,7 @@ export const queryKeys = {
     all: ["connections"] as const,
     list: ["connections", "list"] as const,
     request: (id: string) => ["connections", "request", id] as const,
+    levels: (id: string) => ["connections", "levels", id] as const,
   },
 
   // resource: pins (qbrix next)

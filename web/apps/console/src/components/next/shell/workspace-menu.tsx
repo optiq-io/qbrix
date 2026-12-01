@@ -1,6 +1,6 @@
 "use client";
 
-import { Bell, ChevronsUpDown, Github, KeyRound, Settings, UserPlus, Users } from "lucide-react";
+import { Bell, ChevronsUpDown, Github, KeyRound, Plug, Settings, UserPlus, Users } from "lucide-react";
 import { useAuth } from "@/lib/auth/context";
 import { planLabel } from "@/lib/edition";
 import { statusProblem } from "@/lib/workspace/status";
@@ -74,6 +74,9 @@ export function WorkspaceMenu() {
             href={settingsHref("workspace", "members")}
             close={close}
           />
+          {user?.role === "admin" && (
+            <MenuRow icon={Plug} label="Connections" href={settingsHref("workspace", "connections")} close={close} />
+          )}
           <MenuRow icon={KeyRound} label="Keys" href={settingsHref("workspace", "keys")} close={close} />
           <MenuRow icon={Bell} label="Alerts" href={settingsHref("workspace", "alerts")} close={close} />
           <MenuRow icon={Github} label="GitHub" href={settingsHref("workspace", "github")} close={close} />

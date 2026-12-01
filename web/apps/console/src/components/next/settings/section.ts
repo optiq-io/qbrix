@@ -1,8 +1,10 @@
-import { routes } from "@/config/routes";
+import { routes } from "../../../config/routes";
+import type { User } from "@/lib/api/types";
 
 export type SettingsScope = "you" | "workspace";
 
-export type SettingsSection = { slug: string; label: string };
+/** `admin`: absent for members and viewers, and not found at its address */
+export type SettingsSection = { slug: string; label: string; admin?: boolean };
 
 export const settingsSections: Record<SettingsScope, SettingsSection[]> = {
   you: [
@@ -13,6 +15,7 @@ export const settingsSections: Record<SettingsScope, SettingsSection[]> = {
   workspace: [
     { slug: "general", label: "General" },
     { slug: "members", label: "Members" },
+    { slug: "connections", label: "Connections", admin: true },
     { slug: "keys", label: "Keys" },
     { slug: "alerts", label: "Alerts" },
     { slug: "github", label: "GitHub" },
@@ -23,12 +26,17 @@ export function isSettingsScope(value: string): value is SettingsScope {
   return value === "you" || value === "workspace";
 }
 
-export function findSection(scope: SettingsScope, slug: string): SettingsSection | undefined {
-  return settingsSections[scope].find((section) => section.slug === slug);
+export function visibleSections(scope: SettingsScope, role: User["role"] | undefined): SettingsSection[] {
+  return settingsSections[scope].filter((section) => !section.admin || role === "admin");
 }
 
-export function settingsHref(scope: SettingsScope, slug: string): string {
-  return scope === "you" ? routes.next.yourSettings(slug) : routes.next.workspaceSettings(slug);
+export function findSection(scope: SettingsScope, slug: string, role: User["role"] | undefined): SettingsSection | undefined {
+  return visibleSections(scope, role).find((section) => section.slug === slug);
+}
+
+export function settingsHref(scope: SettingsScope, slug: string, id?: string): string {
+  const href = scope === "you" ? routes.next.yourSettings(slug) : routes.next.workspaceSettings(slug);
+  return id ? `${href}/${encodeURIComponent(id)}` : href;
 }
 
 export const yourSettingsHome = settingsHref("you", settingsSections.you[0].slug);

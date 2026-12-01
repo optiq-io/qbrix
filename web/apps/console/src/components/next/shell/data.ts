@@ -38,13 +38,19 @@ export function useWorkspaceStatus() {
   });
 }
 
-export function useYourConnections() {
+/** an admin's holds everyone's connections in the workspace; anyone else's their own */
+export function useConnections() {
   const { user } = useAuth();
-  const query = useQuery({
+  return useQuery({
     queryKey: queryKeys.connections.list,
     queryFn: connections.list,
     enabled: !!user,
     staleTime: 60_000,
   });
+}
+
+export function useYourConnections() {
+  const { user } = useAuth();
+  const query = useConnections();
   return { ...query, data: query.data ? yours(query.data, user?.id) : undefined };
 }
