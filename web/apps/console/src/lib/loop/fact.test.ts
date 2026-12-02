@@ -295,6 +295,14 @@ describe("a draft", () => {
     expect(required).toBe(3);
   });
 
+  it("marks the webhook done once the workspace has one, still without counting it", () => {
+    const without = readiness(DRAFT, draftResults(214)).checks.find((check) => check.optional);
+    const { checks, done } = readiness(DRAFT, draftResults(214), true);
+    expect(without?.done).toBe(false);
+    expect(checks.find((check) => check.optional)?.done).toBe(true);
+    expect(done).toBe(3);
+  });
+
   it("counts one option as not ready", () => {
     const [check] = readiness({ ...DRAFT, options: DRAFT.options.slice(0, 1) }, draftResults(1)).checks;
     expect(check).toMatchObject({ label: "One option", done: false });

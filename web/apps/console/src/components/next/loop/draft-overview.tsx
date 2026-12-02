@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { CircleCheck, CircleDashed, Rocket, Trash2 } from "lucide-react";
 import { Button } from "@qbrix/ui/next/button";
+import { useWebhook } from "@/components/next/shell/data";
 import { routes } from "@/config/routes";
 import { loops } from "@/lib/api/loops";
 import { queryKeys } from "@/lib/api/query-keys";
@@ -25,7 +26,8 @@ export function DraftOverview({
   onCancel: () => void;
   onDone: () => void;
 }) {
-  const { checks, done, required } = readiness(loop, results);
+  const webhook = useWebhook();
+  const { checks, done, required } = readiness(loop, results, webhook.data?.configured);
 
   return (
     <div className="flex flex-col gap-5">

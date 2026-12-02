@@ -317,7 +317,7 @@ class TestURLRule:
         sent = await _test(api)
 
         assert sent["status"] == "failed"
-        assert "public internet" in sent["last_error"]
+        assert "private address" in sent["last_error"]
         assert receiver.requests == []
 
 

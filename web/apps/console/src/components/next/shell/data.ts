@@ -6,6 +6,7 @@ import { auth } from "@/lib/api/auth";
 import { connections } from "@/lib/api/connections";
 import { queryKeys } from "@/lib/api/query-keys";
 import { runtime } from "@/lib/api/runtime";
+import { webhook } from "@/lib/api/webhook";
 import { useAuth } from "@/lib/auth/context";
 import { yours } from "@/lib/connection/health";
 
@@ -53,4 +54,15 @@ export function useYourConnections() {
   const { user } = useAuth();
   const query = useConnections();
   return { ...query, data: query.data ? yours(query.data, user?.id) : undefined };
+}
+
+export function useWebhook({ poll = false }: { poll?: boolean } = {}) {
+  const { user } = useAuth();
+  return useQuery({
+    queryKey: queryKeys.webhook,
+    queryFn: webhook.get,
+    enabled: !!user,
+    staleTime: poll ? 0 : 60_000,
+    refetchInterval: poll ? 30_000 : false,
+  });
 }

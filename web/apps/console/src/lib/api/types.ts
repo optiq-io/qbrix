@@ -1218,3 +1218,33 @@ export interface Inbox {
   suggestions: InboxItem[];
   webhook: { configured: boolean };
 }
+
+export type WebhookDeliveryStatus = "pending" | "delivered" | "failing" | "gave_up" | "failed";
+
+export interface WebhookDelivery {
+  id: string;
+  kind: "alert" | "test";
+  /** the message's text: one line per alert, under a first line when there are several */
+  summary: string;
+  status: WebhookDeliveryStatus;
+  attempts: number;
+  results: { at: string; status_code?: number | null; error?: string | null }[];
+  last_status_code?: number;
+  last_error?: string;
+  sent_by?: { id: string; name: string };
+  created_at: string;
+  delivered_at?: string;
+}
+
+/** GET /v1/webhook. `url` only when an admin reveals it, `secret` only in the answer that made it */
+export interface Webhook {
+  configured: boolean;
+  url_masked?: string;
+  url?: string;
+  secret_hint?: string;
+  secret?: string;
+  created_by?: { id: string; name: string };
+  created_at?: string;
+  updated_at?: string;
+  deliveries: WebhookDelivery[];
+}

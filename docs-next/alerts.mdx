@@ -234,6 +234,8 @@ Its `text` reads "Search ranking resumed by Ada after 2 h on the fallback."
 
 When a message carries several alerts, `text` has one line per alert under a first line such as "3 loops need a look in Acme".
 
+An alert message also carries `blocks`, which is how Slack lays it out: the first line in bold, then one section per alert with its sentence and an **Open** button to the loop. Any other receiver can ignore it and read `text`.
+
 ### Retries
 
 If the receiver doesn't answer with a `2xx`, qbrix tries again after 30 seconds, then 1, 2, 5, 15 and 30 minutes, then every hour, until a day after the first try. After that the delivery is marked as given up. Every retry carries the same `qbrix-delivery` id, so a receiver can drop a message it has already handled. Only `sent_at` and the signature change.

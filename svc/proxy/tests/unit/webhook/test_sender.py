@@ -141,5 +141,5 @@ async def test_the_cloud_rechecks_the_rule_at_send_and_sends_nothing():
     )
 
     assert not attempt.ok
-    assert "public internet" in attempt.error
+    assert "private address" in attempt.error
     assert receiver.requests == []
