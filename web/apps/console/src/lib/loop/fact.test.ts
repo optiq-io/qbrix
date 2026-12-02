@@ -297,9 +297,12 @@ describe("a draft", () => {
 
   it("marks the webhook done once the workspace has one, still without counting it", () => {
     const without = readiness(DRAFT, draftResults(214)).checks.find((check) => check.optional);
-    const { checks, done } = readiness(DRAFT, draftResults(214), true);
+    const { checks, done } = readiness(DRAFT, draftResults(214), "hooks.slack.com");
     expect(without?.done).toBe(false);
-    expect(checks.find((check) => check.optional)?.done).toBe(true);
+    expect(checks.find((check) => check.optional)).toMatchObject({
+      done: true,
+      detail: "set up · alerts also go to hooks.slack.com",
+    });
     expect(done).toBe(3);
   });
 

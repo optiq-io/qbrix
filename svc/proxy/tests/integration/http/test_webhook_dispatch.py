@@ -267,7 +267,7 @@ async def test_a_warning_sends_once_while_open_and_once_when_it_clears(
 
 
 async def test_alerts_on_three_loops_in_one_minute_are_one_message(
-    wired_app, dispatch, receiver
+    wired_app, webhooks, dispatch, receiver
 ):
     for name in ("Search ranking", "Checkout button", "Home banner"):
         await _safety_pause(wired_app, await _loop(wired_app, name))
@@ -281,6 +281,8 @@ async def test_alerts_on_three_loops_in_one_minute_are_one_message(
         "Checkout button",
         "Home banner",
     ]
+    (read,) = (await webhooks.read(TENANT))["deliveries"]
+    assert read["loops"] == ["Search ranking", "Checkout button", "Home banner"]
 
 
 async def test_a_failing_delivery_retries_and_holds_later_ones_behind_it(

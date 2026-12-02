@@ -56,6 +56,7 @@ class Delivery(BaseModel):
     id: str
     kind: Literal["alert", "test"]
     summary: str
+    loops: list[str] = []
     status: Literal["pending", "delivered", "failing", "gave_up", "failed"]
     attempts: int
     results: list[AttemptResult]

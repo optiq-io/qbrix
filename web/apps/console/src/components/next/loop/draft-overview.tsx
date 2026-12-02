@@ -11,6 +11,7 @@ import { loops } from "@/lib/api/loops";
 import { queryKeys } from "@/lib/api/query-keys";
 import type { Loop, LoopResults } from "@/lib/api/types";
 import { deleteConsequence, launchConsequence, readiness, type ReadyCheck } from "@/lib/loop/fact";
+import { host } from "@/lib/webhook/delivery";
 import { StagedPanel, type StagedAction } from "./staged-action";
 
 export function DraftOverview({
@@ -27,7 +28,7 @@ export function DraftOverview({
   onDone: () => void;
 }) {
   const webhook = useWebhook();
-  const { checks, done, required } = readiness(loop, results, webhook.data?.configured);
+  const { checks, done, required } = readiness(loop, results, webhook.data?.configured ? host(webhook.data.url_masked) : undefined);
 
   return (
     <div className="flex flex-col gap-5">

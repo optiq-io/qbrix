@@ -1226,6 +1226,8 @@ export interface WebhookDelivery {
   kind: "alert" | "test";
   /** the message's text: one line per alert, under a first line when there are several */
   summary: string;
+  /** the loops a message carried, by name */
+  loops?: string[];
   status: WebhookDeliveryStatus;
   attempts: number;
   results: { at: string; status_code?: number | null; error?: string | null }[];

@@ -244,6 +244,7 @@ class TestTestSend:
         assert request.headers["host"] == "hooks.slack.com"
         assert sent["status"] == "delivered"
         assert sent["summary"] == "Test from Ada · qbrix"
+        assert sent["loops"] == []
         assert sent["sent_by"] == {"id": ADA, "name": "Ada"}
         assert sent["results"][0]["status_code"] == 200
 
