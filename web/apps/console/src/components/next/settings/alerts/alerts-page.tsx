@@ -3,10 +3,9 @@
 import { useEffect, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { format, isSameYear } from "date-fns";
-import { BellOff, CircleCheck, CircleX, Copy, Send } from "lucide-react";
+import { BellOff, CircleCheck, CircleX, Send } from "lucide-react";
 import { useToast } from "@qbrix/ui/components/toast";
 import { Button } from "@qbrix/ui/next/button";
-import { useCopy } from "@qbrix/ui/next/copy";
 import { TextField } from "@qbrix/ui/next/field";
 import { Consequence } from "@qbrix/ui/next/staged";
 import { StateDot } from "@qbrix/ui/next/state";
@@ -27,6 +26,7 @@ import {
   when,
   type TestAnswer,
 } from "@/lib/webhook/delivery";
+import { SecretLine, SecretPanel } from "../secret";
 import { SettingsTitle } from "../settings-frame";
 
 /** the read as the cache may keep it: never the whole address, never the secret */
@@ -180,22 +180,14 @@ function AddWebhook({ onSecret }: { onSecret: (shown: Shown) => void }) {
 }
 
 function SecretOnce({ shown }: { shown: Shown }) {
-  const [copied, copy] = useCopy();
   return (
-    <div className="mb-4 flex flex-col gap-2 rounded-n-panel border border-n-new-fg bg-n-new-bg px-3.5 py-3">
-      <p className="n-body font-medium text-n-new-fg">{shown.title}</p>
-      <div className="flex items-center gap-2 rounded-n-control bg-n-surface px-2.5 py-2">
-        <code className="n-mono n-meta min-w-0 flex-1 break-all text-n-text-1">{shown.secret}</code>
-        <Button variant="secondary" size="sm" onClick={() => copy(shown.secret)}>
-          <Copy size={12} />
-          {copied ? "Copied" : "Copy"}
-        </Button>
-      </div>
+    <SecretPanel title={shown.title}>
+      <SecretLine value={shown.secret} />
       <p className="n-meta text-n-text-2">
         Slack doesn&rsquo;t need it. Give it to a receiver you built, so it can check each message came from this
         install.
       </p>
-    </div>
+    </SecretPanel>
   );
 }
 

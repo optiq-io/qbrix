@@ -1250,3 +1250,16 @@ export interface Webhook {
   updated_at?: string;
   deliveries: WebhookDelivery[];
 }
+
+export interface Key {
+  id: string;
+  app: string;
+  environment: string;
+  created_by?: { id: string; name: string };
+  created_at: string;
+  rotated_at?: string;
+}
+
+export interface MintedKey extends Key {
+  secret: string;
+}
