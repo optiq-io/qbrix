@@ -261,6 +261,10 @@ def _delivery(delivery: WebhookDelivery, people: People) -> dict:
         "id": delivery.id,
         "kind": delivery.kind,
         "summary": delivery.summary,
+        "loops": [
+            alert["loop"]["name"]
+            for alert in (delivery.payload or {}).get("alerts", [])
+        ],
         "status": delivery.status,
         "attempts": delivery.attempts,
         "results": delivery.results,

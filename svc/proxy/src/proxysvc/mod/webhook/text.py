@@ -108,9 +108,37 @@ def _item(notice: Notice, console_origin: str) -> dict:
     return item
 
 
+def _mrkdwn(text: str) -> str:
+    return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
+
+def _section(text: str) -> dict:
+    return {"type": "section", "text": {"type": "mrkdwn", "text": text}}
+
+
+def blocks(
+    notices: Sequence[Notice], workspace: str, console_origin: str
+) -> list[dict]:
+    """how Slack lays the message out: the first line in bold, then each
+    alert's sentence with an Open button to its loop."""
+    found = []
+    if len(notices) > 1:
+        found.append(_section(f"*{_mrkdwn(headline(notices, workspace))}*"))
+    for notice in notices:
+        section = _section(_mrkdwn(line(notice)))
+        section["accessory"] = {
+            "type": "button",
+            "text": {"type": "plain_text", "text": "Open"},
+            "url": loop_url(console_origin, notice.entry["loop"]["key"]),
+        }
+        found.append(section)
+    return found
+
+
 def message(notices: Sequence[Notice], workspace: str, console_origin: str) -> dict:
     """one webhook message for alerts that opened or ended together: a text
-    line Slack shows as it is, and the same alerts as data."""
+    line every receiver can show, Slack's layout of it, and the same alerts
+    as data."""
     lines = [
         f"{line(n)} {loop_url(console_origin, n.entry['loop']['key'])}" for n in notices
     ]
@@ -118,6 +146,7 @@ def message(notices: Sequence[Notice], workspace: str, console_origin: str) -> d
         lines.insert(0, headline(notices, workspace))
     return {
         "text": "\n".join(lines),
+        "blocks": blocks(notices, workspace, console_origin),
         "kind": "alert",
         "workspace": {"name": workspace},
         "alerts": [_item(n, console_origin) for n in notices],

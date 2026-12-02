@@ -249,3 +249,36 @@ def test_no_text_uses_words_people_dont_use():
         for word in NEVER:
             assert word not in text.lower().split(), (word, text)
         assert "error rate" not in text.lower()
+
+
+def test_slack_shows_each_alert_with_an_open_button_and_no_link_in_the_sentence():
+    (section,) = message([Notice(_entry(DECISION_ERRORS), OPENED)], "Acme", ORIGIN)[
+        "blocks"
+    ]
+
+    assert section["text"]["text"] == line(Notice(_entry(DECISION_ERRORS), OPENED))
+    assert ORIGIN not in section["text"]["text"]
+    assert section["accessory"] == {
+        "type": "button",
+        "text": {"type": "plain_text", "text": "Open"},
+        "url": f"{ORIGIN}/next/loops/search-ranking",
+    }
+
+
+def test_slack_shows_the_first_line_in_bold_above_the_alerts():
+    first, *alerts = message(_three(OPENED), "Acme", ORIGIN)["blocks"]
+
+    assert first == {
+        "type": "section",
+        "text": {"type": "mrkdwn", "text": "*3 loops need a look in Acme*"},
+    }
+    assert [a["accessory"]["url"] for a in alerts] == [
+        f"{ORIGIN}/next/loops/loop-{i}" for i in range(3)
+    ]
+
+
+def test_slack_shows_a_loop_name_as_written():
+    entry = _entry(OUTCOMES_STOPPED, loop=LoopName("cta", "Pricing <b> & CTA"))
+    (section,) = message([Notice(entry, OPENED)], "Acme", ORIGIN)["blocks"]
+
+    assert section["text"]["text"].startswith("Pricing &lt;b&gt; &amp; CTA ")

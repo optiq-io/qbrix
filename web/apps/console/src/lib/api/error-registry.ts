@@ -138,6 +138,14 @@ export const errorRegistry: Record<string, ErrorEntry> = {
         ? "It was revoked since it asked, so its level can't be raised. Approve without raising it."
         : "It may have been revoked. Refresh to see the connections there are now.",
   },
+  WEBHOOK_NOT_FOUND: {
+    title: "The webhook was removed",
+    description: () => "Another admin removed it since the page loaded. Add it again to send alerts outside the console.",
+  },
+  INVALID_WEBHOOK_URL: {
+    title: "qbrix can't send to that address",
+    description: (detail) => detail,
+  },
   GATE_ALREADY_EXISTS: {
     title: "This experiment already has a gate",
     description: () =>

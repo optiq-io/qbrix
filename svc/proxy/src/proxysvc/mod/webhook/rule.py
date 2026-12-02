@@ -11,6 +11,7 @@ from proxysvc.core.outbound import pinned_target
 from proxysvc.core.outbound import public_address
 
 MAX_URL_LENGTH = 2048
+PUBLIC_ONLY = "qbrix's cloud only sends alerts to public https addresses."
 
 
 @dataclass(frozen=True, slots=True)
@@ -30,35 +31,36 @@ async def route(url: str, *, public_only: bool, resolver: Resolver) -> Route:
     workspace can't make qbrix reach into the network it runs in.
     """
     if len(url) > MAX_URL_LENGTH:
-        raise WebhookURLError("the webhook's address is longer than 2048 characters")
+        raise WebhookURLError("This address is longer than 2048 characters.")
     try:
         parts = urlsplit(url)
         parts.port  # raises on a malformed port
     except ValueError as e:
-        raise WebhookURLError("the webhook's address isn't a valid url") from e
-    allowed = ("https",) if public_only else ("http", "https")
-    if parts.scheme not in allowed or not parts.hostname:
+        raise WebhookURLError("This isn't a valid address.") from e
+    if not parts.hostname or (
+        not public_only and parts.scheme not in ("http", "https")
+    ):
         raise WebhookURLError(
-            "the webhook needs an https address"
+            PUBLIC_ONLY
             if public_only
-            else "the webhook needs an http or https address"
+            else "qbrix sends alerts to an http or https address."
         )
     if parts.username or parts.password:
-        raise WebhookURLError(
-            "the webhook's address can't carry a user name or password"
-        )
+        raise WebhookURLError("The address can't carry a user name or password.")
     if not public_only:
         return Route(target=url)
 
     host = parts.hostname
+    wrong = [] if parts.scheme == "https" else [f"This one is {parts.scheme}"]
+    address = None
     try:
         address = await public_address(host, resolver)
-    except HostUnresolvedError as e:
-        raise WebhookURLError(f"the webhook's host {host} doesn't resolve") from e
-    except HostNotPublicError as e:
-        raise WebhookURLError(
-            f"the webhook's host {host} isn't on the public internet"
-        ) from e
+    except HostUnresolvedError:
+        wrong.append(f"{host} doesn't resolve")
+    except HostNotPublicError:
+        wrong.append(f"{host} is a private address")
+    if wrong:
+        raise WebhookURLError(f"{PUBLIC_ONLY} {', and '.join(wrong)}.")
     return Route(target=pinned_target(parts, address), host=host)
 
 

@@ -156,7 +156,8 @@ function optionCount(count: number): string {
 }
 
 /** what a draft has so far. it informs and gates nothing: launching is always possible */
-export function readiness(loop: Loop, results: LoopResults | undefined): Readiness {
+/** webhook: where alerts also go, when the workspace has one */
+export function readiness(loop: Loop, results: LoopResults | undefined, webhook?: string): Readiness {
   const calls = results?.calls.draft ?? 0;
   const required: ReadyCheck[] = [
     {
@@ -182,8 +183,10 @@ export function readiness(loop: Loop, results: LoopResults | undefined): Readine
       ...required,
       {
         label: "Alerts webhook",
-        detail: "optional · not set up · alerts only reach the console without it",
-        done: false,
+        detail: webhook
+          ? `set up · alerts also go to ${webhook}`
+          : "optional · not set up · alerts only reach the console without it",
+        done: !!webhook,
         optional: true,
       },
     ],

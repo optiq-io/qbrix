@@ -46,10 +46,14 @@ async def test_self_hosted_accepts_any_http_address(url):
     "url, resolves, message",
     [
         ("http://hooks.example/x", (PUBLIC,), "https"),
-        ("https://10.0.0.5/", ("10.0.0.5",), "isn't on the public internet"),
-        ("https://inward.example/x", ("192.168.1.4",), "public internet"),
-        ("https://mixed.example/x", (PUBLIC, "127.0.0.1"), "public internet"),
-        ("https://[::ffff:10.0.0.1]/", ("::ffff:10.0.0.1",), "public internet"),
+        ("https://10.0.0.5/", ("10.0.0.5",), "10.0.0.5 is a private address"),
+        (
+            "https://inward.example/x",
+            ("192.168.1.4",),
+            "inward.example is a private address",
+        ),
+        ("https://mixed.example/x", (PUBLIC, "127.0.0.1"), "private address"),
+        ("https://[::ffff:10.0.0.1]/", ("::ffff:10.0.0.1",), "private address"),
     ],
 )
 async def test_cloud_refuses_what_isnt_public_https(url, resolves, message):
@@ -82,7 +86,7 @@ async def test_cloud_pins_the_vetted_address():
         ("ftp://hooks.example/x", "address"),
         ("https://", "address"),
         ("https://user:pw@hooks.example/x", "user name or password"),
-        ("https://hooks.example:99999/x", "isn't a valid url"),
+        ("https://hooks.example:99999/x", "isn't a valid address"),
         ("https://hooks.example/" + "a" * 2048, "2048"),
     ],
 )
@@ -104,7 +108,28 @@ def test_masked_stops_at_the_host(url, shown):
 
 
 async def test_an_address_literal_is_judged_as_written_not_resolved():
-    with pytest.raises(WebhookURLError, match="public internet"):
+    with pytest.raises(WebhookURLError, match="private address"):
         await route(
             "https://10.0.0.5/", public_only=True, resolver=_resolving_to(PUBLIC)
         )
+
+
+async def test_the_cloud_names_everything_wrong_with_an_address_at_once():
+    with pytest.raises(WebhookURLError) as refused:
+        await route(
+            "http://10.0.4.12/hook", public_only=True, resolver=_resolving_to(PUBLIC)
+        )
+
+    assert str(refused.value) == (
+        "qbrix's cloud only sends alerts to public https addresses."
+        " This one is http, and 10.0.4.12 is a private address."
+    )
+
+
+async def test_the_cloud_names_a_wrong_scheme_alone():
+    with pytest.raises(WebhookURLError) as refused:
+        await route(
+            "http://hooks.example/x", public_only=True, resolver=_resolving_to(PUBLIC)
+        )
+
+    assert str(refused.value).endswith(" This one is http.")

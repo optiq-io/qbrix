@@ -244,6 +244,7 @@ class TestTestSend:
         assert request.headers["host"] == "hooks.slack.com"
         assert sent["status"] == "delivered"
         assert sent["summary"] == "Test from Ada · qbrix"
+        assert sent["loops"] == []
         assert sent["sent_by"] == {"id": ADA, "name": "Ada"}
         assert sent["results"][0]["status_code"] == 200
 
@@ -317,7 +318,7 @@ class TestURLRule:
         sent = await _test(api)
 
         assert sent["status"] == "failed"
-        assert "public internet" in sent["last_error"]
+        assert "private address" in sent["last_error"]
         assert receiver.requests == []
 
 

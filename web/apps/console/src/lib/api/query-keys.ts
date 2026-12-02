@@ -175,6 +175,8 @@ export const queryKeys = {
     list: (params: { loop?: string; open?: boolean; limit?: number }) => ["alerts", "list", params] as const,
   },
 
+  webhook: ["webhook"] as const,
+
   inbox: {
     all: ["inbox"] as const,
     count: ["inbox", "count"] as const,

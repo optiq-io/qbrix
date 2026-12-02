@@ -5,11 +5,13 @@ import { useRouter } from "next/navigation";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { CircleCheck, CircleDashed, Rocket, Trash2 } from "lucide-react";
 import { Button } from "@qbrix/ui/next/button";
+import { useWebhook } from "@/components/next/shell/data";
 import { routes } from "@/config/routes";
 import { loops } from "@/lib/api/loops";
 import { queryKeys } from "@/lib/api/query-keys";
 import type { Loop, LoopResults } from "@/lib/api/types";
 import { deleteConsequence, launchConsequence, readiness, type ReadyCheck } from "@/lib/loop/fact";
+import { host } from "@/lib/webhook/delivery";
 import { StagedPanel, type StagedAction } from "./staged-action";
 
 export function DraftOverview({
@@ -25,7 +27,8 @@ export function DraftOverview({
   onCancel: () => void;
   onDone: () => void;
 }) {
-  const { checks, done, required } = readiness(loop, results);
+  const webhook = useWebhook();
+  const { checks, done, required } = readiness(loop, results, webhook.data?.configured ? host(webhook.data.url_masked) : undefined);
 
   return (
     <div className="flex flex-col gap-5">
