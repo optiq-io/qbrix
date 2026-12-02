@@ -146,6 +146,13 @@ export const errorRegistry: Record<string, ErrorEntry> = {
     title: "qbrix can't send to that address",
     description: (detail) => detail,
   },
+  INVALID_KEY_LABEL: {
+    title: "An app and an environment are 1 to 40 characters",
+  },
+  KEY_NOT_FOUND: {
+    title: "That key is gone",
+    description: () => "Another admin may have revoked it. The list shows the keys there are now.",
+  },
   GATE_ALREADY_EXISTS: {
     title: "This experiment already has a gate",
     description: () =>

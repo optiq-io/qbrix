@@ -177,6 +177,8 @@ export const queryKeys = {
 
   webhook: ["webhook"] as const,
 
+  keys: ["keys"] as const,
+
   inbox: {
     all: ["inbox"] as const,
     count: ["inbox", "count"] as const,
