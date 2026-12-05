@@ -125,7 +125,7 @@ dev-next-tunnel:
 		kill -0 $$T 2>/dev/null || { cat $$LOG; exit 1; }; sleep 1; \
 	done; \
 	echo "GitHub reaches this install at $$URL"; \
-	PROXY_NEXT_ENABLED=true PROXY_PUBLIC_URL=$$URL $(MAKE) dev-proxy
+	PROXY_NEXT_ENABLED=true PROXY_PUBLIC_URL=$$URL PROXY_DOCS_PATH=$(CURDIR) $(MAKE) dev-proxy
 
 dev-motor:
 	MOTOR_REDIS_HOST=localhost \
