@@ -153,6 +153,18 @@ export const errorRegistry: Record<string, ErrorEntry> = {
     title: "That key is gone",
     description: () => "Another admin may have revoked it. The list shows the keys there are now.",
   },
+  GITHUB_ALREADY_CONNECTED: {
+    title: "GitHub is already connected",
+    description: () => "Another admin connected it since the page loaded. The page shows the connection now.",
+  },
+  GITHUB_NOT_CONNECTED: {
+    title: "GitHub isn't connected",
+    description: () => "Another admin disconnected it since the page loaded.",
+  },
+  GITHUB_UNAVAILABLE: {
+    title: "GitHub didn't answer",
+    description: () => "Nothing changed. Try again in a minute.",
+  },
   GATE_ALREADY_EXISTS: {
     title: "This experiment already has a gate",
     description: () =>

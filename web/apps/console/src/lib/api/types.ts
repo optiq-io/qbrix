@@ -1263,3 +1263,33 @@ export interface Key {
 export interface MintedKey extends Key {
   secret: string;
 }
+
+export interface GitHubRepository {
+  full_name: string;
+  mentions: number;
+  last_mention: string | null;
+}
+
+/** GET /v1/github. `reachable` is null while nothing says either way; `repositories` is null when GitHub couldn't be asked */
+export interface GitHub {
+  connected: boolean;
+  owner?: string;
+  set_up_by?: { id: string; name: string };
+  at?: string;
+  repositories: GitHubRepository[] | null;
+  reachable: boolean | null;
+  reach_note?: string;
+  manage_url?: string;
+  /** admins only, while the app exists on GitHub but isn't installed */
+  install_url?: string;
+}
+
+/** posted to GitHub as a browser form: `manifest`, as JSON, is its only field */
+export interface GitHubConnect {
+  form_action: string;
+  manifest: Record<string, unknown>;
+}
+
+export interface GitHubDisconnected {
+  app_settings_url: string;
+}

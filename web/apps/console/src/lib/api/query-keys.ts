@@ -179,6 +179,8 @@ export const queryKeys = {
 
   keys: ["keys"] as const,
 
+  github: ["github"] as const,
+
   inbox: {
     all: ["inbox"] as const,
     count: ["inbox", "count"] as const,
