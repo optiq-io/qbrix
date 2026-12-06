@@ -306,6 +306,30 @@ describe("a draft", () => {
     expect(done).toBe(3);
   });
 
+  it("names the merged pull request as its code, optional, before the webhook", () => {
+    const code = {
+      type: "mention",
+      id: "m1",
+      kind: "pull_request",
+      repository: "acme/shop",
+      number: 491,
+      sha: null,
+      title: "Track checkout",
+      author: "ada",
+      state: "merged",
+      url: "https://github.com/acme/shop/pull/491",
+      at: "2026-10-04T13:31:00Z",
+      opened_at: "2026-10-02T08:14:00Z",
+      merged_at: "2026-10-04T13:31:00Z",
+      closed_at: null,
+      merged_by: "grace",
+    } as const;
+    const { checks, done, required } = readiness(DRAFT, draftResults(0), undefined, code);
+    expect(checks.map((check) => check.label).slice(-2)).toEqual(["Its code", "Alerts webhook"]);
+    expect(checks.at(-2)).toMatchObject({ done: true, optional: true, detail: "merged by grace, 4 Oct  ·  optional" });
+    expect([done, required]).toEqual([2, 3]);
+  });
+
   it("counts one option as not ready", () => {
     const [check] = readiness({ ...DRAFT, options: DRAFT.options.slice(0, 1) }, draftResults(1)).checks;
     expect(check).toMatchObject({ label: "One option", done: false });

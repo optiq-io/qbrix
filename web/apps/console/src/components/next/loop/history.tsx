@@ -1,23 +1,37 @@
 import { Change, HISTORY_LINE_INSET } from "@qbrix/ui/next/change";
+import { MentionRow } from "@qbrix/ui/next/github";
 import { RailLine, TimeRail, type RailEntry } from "@qbrix/ui/next/time-rail";
-import type { ChangeEntry, LoopCycle } from "@/lib/api/types";
+import type { ChangeEntry, HistoryEntry, LoopCycle, MentionEntry } from "@/lib/api/types";
 import { toChangeData, toRailEntry } from "@/lib/loop/event";
 import { nowLine } from "@/lib/loop/fact";
+import { toMentionData, toMentionRailEntry } from "@/lib/loop/mention";
 import type { LoopStatus } from "@/lib/header/status";
 
 export function historyRowId(entryId: string) {
   return `change-${entryId}`;
 }
 
+/** the newest few of a loop's changes and mentions together, newest first */
+export function recentEntries(changes: ChangeEntry[], mentions: MentionEntry[], count: number): HistoryEntry[] {
+  const time = (entry: HistoryEntry) => (entry.at ? Date.parse(entry.at) : 0);
+  return [
+    ...changes.slice(0, count).map((entry): HistoryEntry => ({ ...entry, type: "change" })),
+    ...mentions.slice(0, count),
+  ]
+    .sort((a, b) => time(b) - time(a))
+    .slice(0, count);
+}
+
 export function RecentHistory({
-  changes,
+  entries,
   cycle,
   status,
   selected,
   now,
   heading = true,
 }: {
-  changes: ChangeEntry[];
+  /** newest first */
+  entries: HistoryEntry[];
   /** a draft has none, and so no Now on its rail */
   cycle: LoopCycle | null;
   status: LoopStatus;
@@ -28,24 +42,30 @@ export function RecentHistory({
 }) {
   const started = cycle?.started_at ? Date.parse(cycle.started_at) : now;
   const running = cycle && !cycle.ended_at;
-  const entries: RailEntry[] = [
+  const rail: RailEntry[] = [
     ...(running ? [{ key: "now", kind: "now", at: "Now", state: "live" } satisfies RailEntry] : []),
-    ...changes.map((entry) => toRailEntry(entry, started, now)),
+    ...entries.map((entry) =>
+      entry.type === "mention" ? toMentionRailEntry(entry, started, now) : toRailEntry(entry, started, now),
+    ),
   ];
 
   return (
     <section className="flex flex-col gap-3">
       {heading && <h2 className="n-support font-medium text-n-text-1">History</h2>}
-      <TimeRail entries={entries}>
+      <TimeRail entries={rail}>
         {running && (
           <RailLine entry="now" className="n-meta pb-2 pl-3 text-n-text-3">
             {nowLine(status, cycle, now)}
           </RailLine>
         )}
-        {changes.map((entry) => (
+        {entries.map((entry) => (
           <RailLine key={entry.id} entry={entry.id} inset={HISTORY_LINE_INSET} className="n-body">
             <div id={historyRowId(entry.id)}>
-              <Change layout="history" change={toChangeData(entry, now)} selected={selected === entry.id} />
+              {entry.type === "mention" ? (
+                <MentionRow mention={toMentionData(entry, now)} selected={selected === entry.id} />
+              ) : (
+                <Change layout="history" change={toChangeData(entry, now)} selected={selected === entry.id} />
+              )}
             </div>
           </RailLine>
         ))}

@@ -95,15 +95,15 @@ export function cycleDates(cycle: Pick<LoopCycleDetail, "started_at" | "ended_at
   return `${from} – ${format(ended, "d MMM")} · ${lasted(ended - started)}`;
 }
 
-function cycleNumberAfter(entry: ChangeEntry): number | null {
-  const after = entry.diff.find((change) => change.field === "cycle")?.after;
+function cycleNumberAfter(entry: { diff?: ChangeEntry["diff"] }): number | null {
+  const after = entry.diff?.find((change) => change.field === "cycle")?.after;
   return after ? Number(after) : null;
 }
 
-/** the cycle a change belongs to: the one it started, which its diff names, or the one running when it was made */
+/** the cycle an entry belongs to: the one a change started, which its diff names, or the one running at the time */
 export function cycleOf<C extends Pick<LoopCycleDetail, "number" | "started_at" | "ended_at">>(
   cycles: C[],
-  entry: ChangeEntry,
+  entry: { at: string | null; diff?: ChangeEntry["diff"] },
 ): C | undefined {
   const number = cycleNumberAfter(entry);
   if (number !== null) return cycles.find((candidate) => candidate.number === number);

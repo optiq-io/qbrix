@@ -5,6 +5,7 @@ import { useInfiniteQuery } from "@tanstack/react-query";
 import { MessageSquarePlus, Users } from "lucide-react";
 import { Button } from "@qbrix/ui/next/button";
 import { Change, HISTORY_LINE_INSET } from "@qbrix/ui/next/change";
+import { MentionRow } from "@qbrix/ui/next/github";
 import { FilterChoice } from "@qbrix/ui/next/list";
 import { Segmented } from "@qbrix/ui/next/segmented";
 import { StateBadge } from "@qbrix/ui/next/state";
@@ -12,7 +13,7 @@ import { RailLine, TimeRail } from "@qbrix/ui/next/time-rail";
 import { changeRowId, useChangeKeys } from "@/components/next/change/use-keyboard";
 import { loops } from "@/lib/api/loops";
 import { queryKeys } from "@/lib/api/query-keys";
-import type { ChangeEntry, HistoryCounts, Loop, LoopCycleDetail } from "@/lib/api/types";
+import type { HistoryCounts, HistoryEntry, Loop, LoopCycleDetail } from "@/lib/api/types";
 import type { ChangeWho } from "@/lib/change/filter";
 import { canUndo } from "@/lib/change/row";
 import type { LoopStatus } from "@/lib/header/status";
@@ -21,6 +22,7 @@ import { engineLabel } from "@/lib/loop/engine";
 import { toChangeData } from "@/lib/loop/event";
 import { nowLine } from "@/lib/loop/fact";
 import {
+  choose,
   historyParams,
   historyRail,
   historySections,
@@ -30,6 +32,7 @@ import {
   type HistoryFilters,
   type HistoryShow,
 } from "@/lib/loop/history";
+import { toMentionData } from "@/lib/loop/mention";
 import { LOOP_STATE } from "@/lib/loop/status";
 import type { HistorySelection } from "./history-selection";
 import { NoteComposer } from "./note-composer";
@@ -83,7 +86,7 @@ export function HistoryTab({
   /** newest first */
   cycles: LoopCycleDetail[];
   /** newest first, across the pages read so far */
-  entries: ChangeEntry[];
+  entries: HistoryEntry[];
   counts: HistoryCounts | undefined;
   filters: HistoryFilters;
   selection: HistorySelection;
@@ -98,7 +101,7 @@ export function HistoryTab({
   const sections = useMemo(() => historySections(entries, cycles), [entries, cycles]);
   const rail = useMemo(() => historyRail(sections, running, now), [sections, running, now]);
   const filtered = historyParams(filters).size > 0;
-  const onlyCreation = !filtered && !more && entries.length === 1 && entries[0].kind === "loop.create";
+  const onlyCreation = !filtered && !more && entries.length === 1 && entries[0].type === "change" && entries[0].kind === "loop.create";
 
   const keys = useMemo(() => entries.map((entry) => entry.id), [entries]);
   useChangeKeys({
@@ -106,7 +109,7 @@ export function HistoryTab({
     selected: selection.selected,
     onSelect: selection.open,
     onUndo: () => {
-      if (canEdit && selection.entry && canUndo(selection.entry)) selection.confirmUndo(selection.entry.id);
+      if (canEdit && selection.change && canUndo(selection.change)) selection.confirmUndo(selection.change.id);
     },
     onEscape: () => {
       if (selection.selected) selection.close();
@@ -144,11 +147,12 @@ export function HistoryTab({
           boxed
           value={filters.show}
           options={[
-            { value: "all", label: "All", count: counts && counts.changes + counts.notes },
+            { value: "all", label: "All", count: counts?.all },
             { value: "changes", label: "Changes", count: counts?.changes },
             { value: "notes", label: "Notes", count: counts?.notes },
+            { value: "github", label: "GitHub", count: counts?.github },
           ]}
-          onChange={(show) => selection.filter({ ...filters, show })}
+          onChange={(show) => selection.filter(choose(filters, { show }))}
         />
         <FilterChoice<WhoChoice>
           label="Who"
@@ -161,7 +165,7 @@ export function HistoryTab({
             { value: "connection", label: "Agents" },
             { value: "qbrix", label: "qbrix" },
           ]}
-          onChange={(who) => selection.filter({ ...filters, who: who === "everyone" ? null : who })}
+          onChange={(who) => selection.filter(choose(filters, { who: who === "everyone" ? null : who }))}
         />
       </div>
 
@@ -198,6 +202,19 @@ export function HistoryTab({
                 </RailLine>
               )}
               {section.entries.map((entry) => {
+                if (entry.type === "mention") {
+                  return (
+                    <RailLine key={entry.id} entry={entry.id} inset={HISTORY_LINE_INSET} className="n-body">
+                      <div id={changeRowId(entry.id)}>
+                        <MentionRow
+                          mention={toMentionData(entry, now)}
+                          selected={selection.selected === entry.id}
+                          onSelect={() => selection.select(entry.id)}
+                        />
+                      </div>
+                    </RailLine>
+                  );
+                }
                 const data = toChangeData(entry, now);
                 return (
                   <RailLine key={entry.id} entry={entry.id} inset={HISTORY_LINE_INSET} className="n-body">

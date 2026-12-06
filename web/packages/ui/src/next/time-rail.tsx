@@ -5,7 +5,7 @@ import { cn } from "../lib/utils";
 
 export type RailEntry = {
   key: string;
-  kind: "now" | "cycle" | "began" | "tick" | "declined" | "pause" | "origin";
+  kind: "now" | "cycle" | "began" | "tick" | "declined" | "pause" | "origin" | "github";
   /** already formatted: "12 Oct", "Cycle 2", "Now". a date repeated within a cycle shows once */
   at?: string;
   cycle?: number;
@@ -14,7 +14,7 @@ export type RailEntry = {
 
 const HOLLOW = "border-[1.5px] bg-n-surface";
 
-const MARK: Record<RailEntry["kind"], Record<RailEntry["state"], string>> = {
+const MARK: Record<Exclude<RailEntry["kind"], "github">, Record<RailEntry["state"], string>> = {
   now: {
     live: "size-[9px] bg-n-ok-fg shadow-[0_0_6px_var(--n-ok-fg)]",
     sealed: cn("size-[9px] border-n-text-3", HOLLOW),
@@ -38,6 +38,17 @@ const MARK: Record<RailEntry["kind"], Record<RailEntry["state"], string>> = {
     sealed: cn("size-[9px] border-n-viz-2", HOLLOW),
   },
 };
+
+function CommitNode({ state }: { state: RailEntry["state"] }) {
+  const tone = state === "live" ? "border-n-text-1" : "border-n-viz-2";
+  return (
+    <span className="absolute left-16 flex -translate-x-1/2 -translate-y-1/2 items-center">
+      <span className={cn("h-0 w-[3px] border-t-[1.5px]", tone)} />
+      <span className={cn("size-[9px] rounded-full", HOLLOW, tone)} />
+      <span className={cn("h-0 w-[3px] border-t-[1.5px]", tone)} />
+    </span>
+  );
+}
 
 function dateTone({ kind, state }: RailEntry) {
   if (kind === "now" || kind === "began") return "text-n-text-1";
@@ -114,12 +125,16 @@ export function TimeRail({
                     {entry.at}
                   </span>
                 )}
-                <span
-                  className={cn(
-                    "absolute left-16 -translate-x-1/2 -translate-y-1/2 rounded-full",
-                    MARK[entry.kind][entry.state],
-                  )}
-                />
+                {entry.kind === "github" ? (
+                  <CommitNode state={entry.state} />
+                ) : (
+                  <span
+                    className={cn(
+                      "absolute left-16 -translate-x-1/2 -translate-y-1/2 rounded-full",
+                      MARK[entry.kind][entry.state],
+                    )}
+                  />
+                )}
               </div>
             );
           })}

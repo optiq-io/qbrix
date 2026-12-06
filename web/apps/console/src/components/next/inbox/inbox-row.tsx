@@ -32,6 +32,7 @@ function Lines({ row, href }: { row: InboxRow; href?: string }) {
       >
         {row.line}
       </span>
+      {row.sub && <span className="n-meta truncate text-n-text-3">{row.sub}</span>}
       {row.kind === "alert" && row.ended && (
         <span className="n-meta flex items-center gap-1 text-n-text-3">
           <Check size={12} aria-hidden className="shrink-0 text-n-ok-fg" />

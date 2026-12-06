@@ -4,15 +4,16 @@ import { useCallback, useMemo, useState } from "react";
 import { ShareChart } from "@qbrix/ui/next/share-chart";
 import { Header } from "@/components/next/header/header";
 import { alertEvents, alertPins, warnedSince } from "@/lib/alert/alert";
-import type { Alert, ChangeEntry, Loop, LoopMilestone, LoopResults, ResultsRange } from "@/lib/api/types";
+import type { Alert, ChangeEntry, Loop, LoopMilestone, LoopResults, MentionEntry, ResultsRange } from "@/lib/api/types";
 import type { HeaderEvent } from "@/lib/header/token";
 import { facts } from "@/lib/header/fact";
 import { eyebrow, type StatusRow, type LoopStatus } from "@/lib/header/status";
 import { isQbrixPause, milestoneToHeaderEvent, toHeaderEvent, toPin } from "@/lib/loop/event";
 import { chartCaption, loopCounters, loopFacts } from "@/lib/loop/fact";
+import { newestMergedPullRequest } from "@/lib/loop/mention";
 import type { Pause } from "@/lib/loop/pause";
 import { DraftOverview } from "./draft-overview";
-import { historyRowId, RecentHistory } from "./history";
+import { historyRowId, recentEntries, RecentHistory } from "./history";
 import { PausedOverview } from "./paused-overview";
 import type { StagedAction } from "./staged-action";
 import { isStateAction, StateConsequence } from "./state-action";
@@ -40,6 +41,7 @@ export function LoopOverview({
   range,
   onRangeChange,
   changes,
+  mentions,
   milestones,
   committedAt,
   decisionsInTotal,
@@ -61,6 +63,7 @@ export function LoopOverview({
   range: ResultsRange;
   onRangeChange: (range: ResultsRange) => void;
   changes: ChangeEntry[];
+  mentions: MentionEntry[];
   milestones: LoopMilestone[];
   committedAt: number | undefined;
   decisionsInTotal: number | undefined;
@@ -97,7 +100,14 @@ export function LoopOverview({
         facts={facts(row, loopFacts(status, loop, { cycle: cycleResults, day: dayResults, pause, milestones, committedAt, decisionsInTotal, launchedAt }, now))}
       />
       {loop.state === "draft" && (
-        <DraftOverview loop={loop} results={cycleResults} staging={staging} onCancel={onCancel} onDone={onDone} />
+        <DraftOverview
+          loop={loop}
+          results={cycleResults}
+          code={newestMergedPullRequest(mentions)}
+          staging={staging}
+          onCancel={onCancel}
+          onDone={onDone}
+        />
       )}
       {share && chartResults && (
         <ShareChart
@@ -137,7 +147,7 @@ export function LoopOverview({
       )}
       {loop.cycle && loop.state !== "draft" && (
         <RecentHistory
-          changes={changes.slice(0, RECENT)}
+          entries={recentEntries(changes, mentions, RECENT)}
           cycle={loop.cycle}
           status={status}
           selected={selected}

@@ -17,7 +17,14 @@ import { ApiError, type Inbox } from "@/lib/api/types";
 import { useAuth } from "@/lib/auth/context";
 import { canUndo } from "@/lib/change/row";
 import { isWarning } from "@/lib/alert/alert";
-import { clearEyebrow, inboxSections, isSelectable, type InboxRow, type InboxSections } from "@/lib/inbox/item";
+import {
+  clearEyebrow,
+  inboxSections,
+  isSelectable,
+  launchKey,
+  type InboxRow,
+  type InboxSections,
+} from "@/lib/inbox/item";
 import { ChangeBody } from "../change/change-page";
 import { PhoneFrame } from "../shell/phone-frame";
 import { useChangeKeys } from "../change/use-keyboard";
@@ -26,6 +33,7 @@ import { InboxList, WebhookHint } from "./inbox-list";
 import { InboxRowView } from "./inbox-row";
 import { PhoneInboxRow } from "./phone-row";
 import { ResumeStep, UndoStep } from "./inbox-step";
+import { SuggestionBody } from "./suggestion-body";
 import { INBOX_BODY, INBOX_LIST, INBOX_PANE, InboxLoading } from "./loading";
 
 const POLL_MS = 30_000;
@@ -101,17 +109,20 @@ function InboxFrame({ read }: { read: Inbox }) {
 
   const sections: InboxSections = useMemo(() => inboxSections(read, now), [read, now]);
   const selectable = useMemo(
-    () => [...sections.waiting, ...sections.alerts, ...sections.notified].filter(isSelectable),
+    () => [...sections.waiting, ...sections.alerts, ...sections.notified, ...sections.suggestions].filter(isSelectable),
     [sections],
   );
 
   const [picked, setPicked] = useState<string | null>(null);
   const [step, setStep] = useState<Step>(null);
   const addressedAlert = params.get("alert");
-  const chosen = picked ?? params.get("change") ?? addressedAlert;
+  const suggestion = params.get("suggestion");
+  const addressedSuggestion = suggestion ? launchKey(suggestion) : null;
+  const chosen = picked ?? params.get("change") ?? addressedAlert ?? addressedSuggestion;
   const selected = chosen ?? sections.waiting[0]?.key ?? null;
   const listed = selectable.find((row) => row.key === selected);
   const warning = listed?.kind === "alert" ? listed.alert : undefined;
+  const launch = listed?.kind === "launch" ? listed : undefined;
 
   // holds the first waiting change open once it is answered and leaves the list
   useEffect(() => {
@@ -121,7 +132,7 @@ function InboxFrame({ read }: { read: Inbox }) {
   const direct = useQuery({
     queryKey: queryKeys.changes.detail(selected ?? ""),
     queryFn: () => changes.get(selected ?? ""),
-    enabled: Boolean(selected) && !listed && selected !== addressedAlert,
+    enabled: Boolean(selected) && !listed && selected !== addressedAlert && selected !== addressedSuggestion,
   });
   const entry = listed?.kind === "change" ? listed.entry : listed ? undefined : direct.data;
 
@@ -129,7 +140,8 @@ function InboxFrame({ read }: { read: Inbox }) {
     const row = selectable.find((candidate) => candidate.key === key);
     setPicked(key);
     setStep(null);
-    window.history.replaceState(null, "", `${routes.next.inbox}?${row?.kind === "alert" ? "alert" : "change"}=${key}`);
+    const param = row?.kind === "launch" ? `suggestion=${row.loopKey}` : `${row?.kind === "alert" ? "alert" : "change"}=${key}`;
+    window.history.replaceState(null, "", `${routes.next.inbox}?${param}`);
   };
 
   const openUndo = (row: InboxRow) => {
@@ -149,6 +161,9 @@ function InboxFrame({ read }: { read: Inbox }) {
 
   const renderRow = (row: InboxRow) => {
     const open = step?.key === row.key;
+    if (row.kind === "launch") {
+      return <InboxRowView key={row.key} row={row} selected={row.key === selected} onSelect={() => select(row.key)} />;
+    }
     if (row.kind === "alert" && row.section === "notified") {
       return <InboxRowView key={row.key} row={row} selected={false} />;
     }
@@ -203,6 +218,8 @@ function InboxFrame({ read }: { read: Inbox }) {
       <div className={INBOX_PANE}>
         {warning ? (
           <AlertBody key={warning.id} alert={warning} now={now} />
+        ) : launch ? (
+          <SuggestionBody key={launch.key} row={launch} canEdit={canEdit} />
         ) : entry ? (
           <ChangeBody key={entry.id} entry={entry} now={now} />
         ) : selected && chosen && direct.isError ? (
