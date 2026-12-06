@@ -26,7 +26,7 @@ type Deployment = {
 };
 
 export function useDeployment(): Deployment {
-  const { data, isLoading } = useQuery({
+  const { data, isPending } = useQuery({
     queryKey: queryKeys.deployment.config,
     queryFn: auth.config,
     // not Infinity: in first-user mode signup closes the moment somebody
@@ -43,6 +43,8 @@ export function useDeployment(): Deployment {
     signupOpen: data?.signup_open ?? true,
     emailEnabled: data?.email_enabled ?? true,
     next: data?.next ?? false,
-    isLoading,
+    // pending, not loading: while the persisted cache restores, the query is
+    // neither fetching nor answered, and a gate must not read that as "off"
+    isLoading: isPending,
   };
 }
