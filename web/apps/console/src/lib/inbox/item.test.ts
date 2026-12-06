@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { Alert, ChangeEntry, Inbox, InboxItem } from "@/lib/api/types";
-import { clearEyebrow, inboxSections, isSelectable, itemTime, nextInboxRow } from "./item";
+import type { Alert, ChangeEntry, Inbox, InboxItem, MentionEntry } from "@/lib/api/types";
+import { clearEyebrow, inboxSections, INBOX_ORDER, isSelectable, itemTime, nextInboxRow } from "./item";
 
 const NOW = new Date(2026, 10, 30, 12, 0).getTime();
 const AT = (day: number, hour: number, minute: number) => new Date(2026, 10, day, hour, minute).toISOString();
@@ -120,7 +120,7 @@ describe("inboxSections", () => {
     ]);
   });
 
-  it("keeps a recovered alert under for your information, saying how it ended, and leaves launch suggestions out", () => {
+  it("keeps a recovered alert under for your information, saying how it ended", () => {
     const recovered = { ...alert("a3", "decision_errors", AT(30, 5, 16)), resolution: "resumed" as const };
     recovered.resolved_by = { kind: "member", user_id: "ada", name: "Ada" };
     const read = inbox({
@@ -128,12 +128,62 @@ describe("inboxSections", () => {
         item("change", AT(30, 11, 40), { change: change("c2", { status: "applied", level: "notify" }) }),
         item("safety_pause", AT(30, 5, 16), { alert: recovered }),
       ],
-      suggestions: [item("launch", AT(30, 9, 0), {})],
     });
     const { notified } = inboxSections(read, NOW);
     expect(notified.map((row) => row.key)).toEqual(["c2", "a3"]);
     expect(notified[1]).toMatchObject({ kind: "alert", ended: "Recovered · resumed by Ada after 2 h 4 m" });
     expect(isSelectable(notified[1])).toBe(false);
+  });
+});
+
+describe("launch suggestions", () => {
+  const merged: MentionEntry = {
+    type: "mention",
+    id: "m1",
+    kind: "pull_request",
+    repository: "acme/shop",
+    number: 491,
+    sha: null,
+    title: "Track checkout on the new payment sheet",
+    author: "ada",
+    state: "merged",
+    url: "https://github.com/acme/shop/pull/491",
+    at: AT(29, 15, 31),
+    opened_at: AT(28, 10, 14),
+    merged_at: AT(29, 15, 31),
+    closed_at: null,
+    merged_by: "grace",
+  };
+  const launch = item("launch", AT(29, 15, 31), {
+    loop: { id: "l3", key: "checkout-headline", name: "Checkout headline" },
+    pull_request: merged,
+    pieces: [
+      { kind: "text", text: "The code for ", name: null },
+      { kind: "loop", text: null, name: "Checkout headline" },
+      { kind: "text", text: " is merged. Launch it?", name: null },
+    ],
+  });
+
+  it("reads as the merge's sentence, from GitHub, under Suggestions, last", () => {
+    const { suggestions } = inboxSections(inbox({ suggestions: [launch] }), NOW);
+    expect(suggestions[0]).toMatchObject({
+      kind: "launch",
+      key: "launch-checkout-headline",
+      section: "suggestions",
+      actor: { kind: "github" },
+      loop: "Checkout headline",
+      loopKey: "checkout-headline",
+      time: "Sun",
+      line: "The code for Checkout headline is merged. Launch it?",
+      sub: "acme/shop#491 merged by grace",
+    });
+    expect(isSelectable(suggestions[0])).toBe(true);
+    expect(INBOX_ORDER.at(-1)).toBe("suggestions");
+  });
+
+  it("leaves out an item without its loop or pull request", () => {
+    const { suggestions } = inboxSections(inbox({ suggestions: [item("launch", AT(29, 9, 0), {})] }), NOW);
+    expect(suggestions).toEqual([]);
   });
 });
 

@@ -3,32 +3,41 @@
 import { useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { CircleCheck, CircleDashed, Rocket, Trash2 } from "lucide-react";
+import { CircleCheck, CircleDashed, GitMerge, Rocket, Trash2 } from "lucide-react";
 import { Button } from "@qbrix/ui/next/button";
+import { GitHubReference } from "@qbrix/ui/next/github";
 import { useWebhook } from "@/components/next/shell/data";
 import { routes } from "@/config/routes";
 import { loops } from "@/lib/api/loops";
 import { queryKeys } from "@/lib/api/query-keys";
-import type { Loop, LoopResults } from "@/lib/api/types";
+import type { Loop, LoopResults, MentionEntry } from "@/lib/api/types";
 import { deleteConsequence, launchConsequence, readiness, type ReadyCheck } from "@/lib/loop/fact";
+import { mentionLabel } from "@/lib/loop/mention";
 import { host } from "@/lib/webhook/delivery";
 import { StagedPanel, type StagedAction } from "./staged-action";
 
 export function DraftOverview({
   loop,
   results,
+  code,
   staging,
   onCancel,
   onDone,
 }: {
   loop: Loop;
   results: LoopResults | undefined;
+  code: MentionEntry | undefined;
   staging: StagedAction | null;
   onCancel: () => void;
   onDone: () => void;
 }) {
   const webhook = useWebhook();
-  const { checks, done, required } = readiness(loop, results, webhook.data?.configured ? host(webhook.data.url_masked) : undefined);
+  const { checks, done, required } = readiness(
+    loop,
+    results,
+    webhook.data?.configured ? host(webhook.data.url_masked) : undefined,
+    code,
+  );
 
   return (
     <div className="flex flex-col gap-5">
@@ -52,14 +61,24 @@ export function DraftOverview({
 }
 
 function Check({ check }: { check: ReadyCheck }) {
-  const Icon = check.done ? CircleCheck : CircleDashed;
+  const Icon = check.mention ? GitMerge : check.done ? CircleCheck : CircleDashed;
   return (
     <li className="flex items-center gap-3 border-b border-n-line-2 px-4 py-3 last:border-b-0">
       <Icon size={16} className={check.done ? "shrink-0 text-n-ok-fg" : "shrink-0 text-n-text-3"} />
-      <span className={`n-body w-[190px] shrink-0 font-medium ${check.optional ? "text-n-text-2" : "text-n-text-1"}`}>
+      <span className={`n-body w-[190px] shrink-0 font-medium ${check.optional && !check.done ? "text-n-text-2" : "text-n-text-1"}`}>
         {check.label}
       </span>
-      <span className="n-meta min-w-0 text-n-text-3">{check.detail}</span>
+      <span className="n-meta flex min-w-0 items-center gap-1.5 text-n-text-3">
+        {check.mention && (
+          <GitHubReference
+            label={mentionLabel(check.mention)}
+            url={check.mention.url}
+            state="merged"
+            hover={<span className="n-meta leading-[1.45] text-n-text-1">“{check.mention.title}”</span>}
+          />
+        )}
+        <span className="min-w-0">{check.detail}</span>
+      </span>
     </li>
   );
 }

@@ -9,6 +9,7 @@ const TITLES: Record<InboxSection, string> = {
   waiting: "Needs your decision",
   alerts: "Alerts",
   notified: "For your information",
+  suggestions: "Suggestions",
 };
 
 export function InboxList({

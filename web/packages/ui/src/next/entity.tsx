@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Bot, GitPullRequest } from "lucide-react";
+import { Bot, GitMerge } from "lucide-react";
 import { cn } from "../lib/utils";
 
 function Ref({ href, className, children }: { href?: string; className: string; children: React.ReactNode }) {
@@ -91,7 +91,7 @@ export function ActorMark({ actor, size = 24, className }: { actor: Actor; size?
         </span>
       )}
       {actor.kind === "connection" && <Bot size={icon} />}
-      {actor.kind === "github" && <GitPullRequest size={icon} />}
+      {actor.kind === "github" && <GitMerge size={icon} />}
       {actor.kind === "qbrix" && (
         <span className="rounded-full border-[1.5px] border-n-on-ink" style={{ width: size / 3, height: size / 3 }} />
       )}

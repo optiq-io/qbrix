@@ -1,9 +1,19 @@
 import { addDays, format, isSameDay } from "date-fns";
 import type { Signal } from "@qbrix/ui/next/health";
 import { signalDetail } from "../alert/alert";
-import type { AlertSignal, Loop, LoopCycle, LoopMilestone, LoopResults, LoopServing, ResultsRange } from "@/lib/api/types";
+import type {
+  AlertSignal,
+  Loop,
+  LoopCycle,
+  LoopMilestone,
+  LoopResults,
+  LoopServing,
+  MentionEntry,
+  ResultsRange,
+} from "@/lib/api/types";
 import type { FactValue } from "@/lib/header/fact";
 import type { LoopStatus } from "@/lib/header/status";
+import { mergedLine } from "./mention";
 import { duration, pausedFor, type Pause } from "./pause";
 
 const MINUTE = 60;
@@ -146,7 +156,8 @@ export function committedName(loop: Pick<Loop, "committed" | "options">): string
   return loop.options.find((option) => option.key === loop.committed)?.name ?? loop.committed;
 }
 
-export type ReadyCheck = { label: string; detail: string; done: boolean; optional?: boolean };
+/** `mention` is the merged pull request a code check names, drawn as its reference before the detail */
+export type ReadyCheck = { label: string; detail: string; done: boolean; optional?: boolean; mention?: MentionEntry };
 
 export type Readiness = { checks: ReadyCheck[]; done: number; required: number };
 
@@ -157,7 +168,8 @@ function optionCount(count: number): string {
 
 /** what a draft has so far. it informs and gates nothing: launching is always possible */
 /** webhook: where alerts also go, when the workspace has one */
-export function readiness(loop: Loop, results: LoopResults | undefined, webhook?: string): Readiness {
+/** `code` is the draft's merged pull request: optional, so it never holds a launch back */
+export function readiness(loop: Loop, results: LoopResults | undefined, webhook?: string, code?: MentionEntry): Readiness {
   const calls = results?.calls.draft ?? 0;
   const required: ReadyCheck[] = [
     {
@@ -181,6 +193,9 @@ export function readiness(loop: Loop, results: LoopResults | undefined, webhook?
   return {
     checks: [
       ...required,
+      ...(code
+        ? [{ label: "Its code", detail: `${mergedLine(code, false)}  ·  optional`, done: true, optional: true, mention: code }]
+        : []),
       {
         label: "Alerts webhook",
         detail: webhook

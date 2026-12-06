@@ -1126,9 +1126,32 @@ export interface LoopMilestone {
   diff: { field: string; before: string | null; after: string | null }[];
 }
 
-/** GET /v1/loops/{loop}/history: changes and notes, and the mentions shown from story F */
+/** a pull request or commit that names a loop: not a change, it never altered the loop. `at` is when it last moved */
+export interface MentionEntry {
+  type: "mention";
+  id: string;
+  kind: "pull_request" | "commit";
+  repository: string;
+  number: number | null;
+  sha: string | null;
+  title: string;
+  /** a GitHub login, never a qbrix person */
+  author: string;
+  /** null for a commit */
+  state: "open" | "merged" | "closed" | null;
+  url: string;
+  at: string;
+  opened_at: string | null;
+  merged_at: string | null;
+  closed_at: string | null;
+  merged_by: string | null;
+}
+
+export type HistoryEntry = (ChangeEntry & { type: "change" }) | MentionEntry;
+
+/** GET /v1/loops/{loop}/history: changes, notes and mentions, newest first */
 export interface LoopHistoryPage {
-  entries: ((ChangeEntry & { type: "change" }) | { type: "mention"; id: string; at: string })[];
+  entries: HistoryEntry[];
   next_cursor: string | null;
 }
 
@@ -1201,7 +1224,8 @@ export interface InboxItem {
   asked: InboxAsked | null;
   loop: { id: string; key: string; name: string } | null;
   alert: Alert | null;
-  pull_request: unknown;
+  /** a launch suggestion's merged pull request */
+  pull_request: MentionEntry | null;
   pieces: { kind: "text" | "loop"; text: string | null; name: string | null }[] | null;
 }
 

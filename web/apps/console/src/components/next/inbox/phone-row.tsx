@@ -18,6 +18,9 @@ export function PhoneInboxRow({ row }: { row: InboxRow }) {
   const [open, setOpen] = useState(false);
   const canEdit = user?.role !== "viewer" && !frozen;
 
+  if (row.kind === "launch") {
+    return <InboxRowView row={row} selected={false} onSelect={() => router.push(routes.next.loop(row.loopKey))} />;
+  }
   if (row.kind === "alert") {
     if (row.section === "notified") return <InboxRowView row={row} selected={false} />;
     if (isWarning(row.alert)) return <InboxRowView row={row} selected={false} action="open" />;

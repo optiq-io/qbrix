@@ -19,6 +19,7 @@ import type {
   LoopPreviewBody,
   LoopResults,
   LoopServing,
+  MentionEntry,
   ResultsRange,
 } from "./types";
 
@@ -27,6 +28,7 @@ const RECENT_CHANGES = LOOP_CHANGES;
 const LIST_PAGE = 200;
 const HISTORY_PAGE = 50;
 const PAUSES = 200;
+const RECENT_MENTIONS = 10;
 
 function path(key: string) {
   return `/v1/loops/${encodeURIComponent(key)}`;
@@ -157,16 +159,20 @@ export const loops = {
     return readChanges(new URLSearchParams({ loop: key, fold: "false", limit: String(RECENT_CHANGES) }));
   },
 
-  /** changes and notes newest first; mentions wait for the GitHub filter */
-  async history(key: string, filters: HistoryFilters, cursor?: string): Promise<{ entries: ChangeEntry[]; next_cursor: string | null }> {
+  /** changes, notes and mentions, newest first */
+  async history(key: string, filters: HistoryFilters, cursor?: string): Promise<LoopHistoryPage> {
     const params = withListed(historyParams(filters));
     params.set("limit", String(HISTORY_PAGE));
     if (cursor) params.set("cursor", cursor);
+    return apiFetch<LoopHistoryPage>(`${path(key)}/history?${params}`);
+  },
+
+  /** the newest pull requests and commits that name the loop */
+  async mentions(key: string): Promise<MentionEntry[]> {
+    const params = historyParams({ show: "github", who: null });
+    params.set("limit", String(RECENT_MENTIONS));
     const page = await apiFetch<LoopHistoryPage>(`${path(key)}/history?${params}`);
-    return {
-      entries: page.entries.filter((entry): entry is ChangeEntry & { type: "change" } => entry.type === "change"),
-      next_cursor: page.next_cursor,
-    };
+    return page.entries.filter((entry): entry is MentionEntry => entry.type === "mention");
   },
 
   async historyCounts(key: string, who: HistoryFilters["who"]): Promise<HistoryCounts> {

@@ -6,13 +6,13 @@ import { Button } from "@qbrix/ui/next/button";
 import { TextArea } from "@qbrix/ui/next/field";
 import { loops } from "@/lib/api/loops";
 import { queryKeys } from "@/lib/api/query-keys";
-import type { ChangeEntry } from "@/lib/api/types";
+import type { LoopHistoryPage } from "@/lib/api/types";
 import { showsNotesByPeople, type HistoryFilters } from "@/lib/loop/history";
 import { StagedPanel } from "./staged-action";
 
 const NOTE_MAX_LENGTH = 4000;
 
-type HistoryData = InfiniteData<{ entries: ChangeEntry[]; next_cursor: string | null }, string | undefined>;
+type HistoryData = InfiniteData<LoopHistoryPage, string | undefined>;
 
 export function NoteComposer({
   loopKey,
@@ -34,7 +34,7 @@ export function NoteComposer({
       if (showsNotesByPeople(filters)) {
         queryClient.setQueryData<HistoryData>(queryKeys.loops.history(loopKey, filters), (data) =>
           data && data.pages.length > 0
-            ? { ...data, pages: [{ ...data.pages[0], entries: [entry, ...data.pages[0].entries] }, ...data.pages.slice(1)] }
+            ? { ...data, pages: [{ ...data.pages[0], entries: [{ ...entry, type: "change" as const }, ...data.pages[0].entries] }, ...data.pages.slice(1)] }
             : data,
         );
       }

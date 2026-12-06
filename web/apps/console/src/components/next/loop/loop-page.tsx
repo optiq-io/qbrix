@@ -24,6 +24,7 @@ import {
   type Alert,
   type ChangeEntry,
   type HistoryCounts,
+  type HistoryEntry,
   type Loop,
   type LoopCycleDetail,
   type LoopResults,
@@ -31,7 +32,7 @@ import {
 } from "@/lib/api/types";
 import { useAuth } from "@/lib/auth/context";
 import { prompts, statusRow } from "@/lib/header/status";
-import { parseHistoryFilters, type HistoryFilters } from "@/lib/loop/history";
+import { addressedEntry, parseHistoryFilters, type HistoryFilters, type HistoryOpen } from "@/lib/loop/history";
 import { pauseOf } from "@/lib/loop/pause";
 import { activeEdits, stagedOn } from "@/lib/loop/edits";
 import { committedName } from "@/lib/loop/fact";
@@ -42,6 +43,7 @@ import { DeliveryTab } from "./delivery-tab";
 import { useHistorySelection } from "./history-selection";
 import { HistoryTab, useHistory } from "./history-tab";
 import { LoopLoading } from "./loading";
+import { MentionPanel } from "./mention-panel";
 import { LoopOverview } from "./overview";
 import { PhoneLoop } from "./phone-loop";
 import { Preview } from "./preview";
@@ -80,7 +82,8 @@ export function LoopPage({ loopKey, tab }: { loopKey: string; tab: LoopTab }) {
   const [range, setRange] = useState<ResultsRange>("cycle");
   const params = useSearchParams();
   const filters = useMemo(() => parseHistoryFilters(params), [params]);
-  const addressed = tab === "history" ? params.get("change") : null;
+  const addressed = useMemo(() => (tab === "history" ? addressedEntry(params) : null), [tab, params]);
+  const launchAsked = tab === "overview" && params.has("launch");
   const phone = usePhone();
 
   const detail = useQuery({
@@ -123,6 +126,13 @@ export function LoopPage({ loopKey, tab }: { loopKey: string; tab: LoopTab }) {
     enabled: detail.isSuccess,
     refetchInterval: DETAIL_POLL_MS,
     staleTime: DETAIL_POLL_MS / 2,
+  });
+
+  const mentions = useQuery({
+    queryKey: queryKeys.loops.mentions(loopKey),
+    queryFn: () => loops.mentions(loopKey),
+    enabled: detail.isSuccess && overview,
+    refetchInterval: DETAIL_POLL_MS,
   });
 
   const milestones = useQuery({
@@ -223,8 +233,10 @@ export function LoopPage({ loopKey, tab }: { loopKey: string; tab: LoopTab }) {
       range={range}
       onRangeChange={setRange}
       changes={changes.data ?? []}
+      mentions={mentions.data ?? []}
       milestones={milestones.data ?? []}
       alerts={loopAlerts.data ?? []}
+      launchAsked={launchAsked}
       now={now}
     />
   );
@@ -243,8 +255,10 @@ function LoopFrame({
   range,
   onRangeChange,
   changes,
+  mentions,
   milestones,
   alerts,
+  launchAsked,
   now,
 }: Omit<
   React.ComponentProps<typeof LoopOverview>,
@@ -256,20 +270,27 @@ function LoopFrame({
   cycleChanges: ChangeEntry[];
   history: {
     cycles: LoopCycleDetail[];
-    entries: ChangeEntry[];
+    entries: HistoryEntry[];
     counts: HistoryCounts | undefined;
     total: HistoryCounts | undefined;
     filters: HistoryFilters;
-    addressed: string | null;
+    addressed: HistoryOpen | null;
     more: boolean;
     loadingMore: boolean;
     onLoadMore: () => void;
   };
   loop: Loop;
+  /** the inbox's Launch: open the draft's launch confirmation once */
+  launchAsked: boolean;
 }) {
   const { user } = useAuth();
   const { staging, actionRef, triggerRef, open, cancel, finish } = useStagedAction(loop.state);
   const canEdit = user?.role !== "viewer";
+  useEffect(() => {
+    if (!launchAsked) return;
+    if (canEdit && loop.state === "draft") open("launch");
+    window.history.replaceState(null, "", routes.next.loop(loop.key));
+  }, [launchAsked, canEdit, loop.state, loop.key, open]);
   const { edits: staged } = useStagedEdits();
   const edits = useMemo(() => activeEdits(staged), [staged]);
   const check = useEditsCheck(loop, edits, canEdit);
@@ -279,7 +300,8 @@ function LoopFrame({
     filters: history.filters,
     addressed: history.addressed,
   });
-  const panel = tab === "history" ? selection.entry : undefined;
+  const panel = tab === "history" ? selection.change : undefined;
+  const mentionPanel = tab === "history" ? selection.mention : undefined;
   const pin = usePin({ kind: "loop", ref: loop.id, name: loop.name, key: loop.key, state: loop.state });
   const status = loopStatus(loop.state, cycleResults);
   const pause = pauseOf(loop, changes);
@@ -322,7 +344,7 @@ function LoopFrame({
     {
       key: "history",
       label: "History",
-      count: history.total && history.total.changes + history.total.notes,
+      count: history.total?.all,
       href: routes.next.loopHistory(loop.key),
     },
   ];
@@ -368,10 +390,12 @@ function LoopFrame({
       }
       canEdit={canEdit}
       viewOnly={`Ask ${loop.owner.name} to ${paused ? "resume" : "change"} this loop`}
-      railClassName={panel ? PANEL_RAIL : undefined}
-      railBodyClassName={panel ? PANEL_RAIL_BODY : undefined}
+      railClassName={panel || mentionPanel ? PANEL_RAIL : undefined}
+      railBodyClassName={panel || mentionPanel ? PANEL_RAIL_BODY : undefined}
       rail={
-        panel ? (
+        mentionPanel ? (
+          <MentionPanel mention={mentionPanel} loop={loop} />
+        ) : panel ? (
           <ChangePanel
             entry={panel}
             canEdit={canEdit}
@@ -439,6 +463,7 @@ function LoopFrame({
           range={range}
           onRangeChange={onRangeChange}
           changes={changes}
+          mentions={mentions}
           milestones={milestones}
           committedAt={committedAt}
           decisionsInTotal={decisionsInTotal}
