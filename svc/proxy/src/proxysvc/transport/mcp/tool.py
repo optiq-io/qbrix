@@ -32,6 +32,7 @@ from proxysvc.core.actor import Actor
 from proxysvc.core.console import change_url
 from proxysvc.core.console import change_page_url
 from proxysvc.core.console import history_url
+from proxysvc.core.console import loop_url
 from proxysvc.core.error import ChangeAnsweredError
 from proxysvc.core.error import ChangeNoLongerAppliesError
 from proxysvc.core.error import ChangeWaitingError
@@ -436,7 +437,24 @@ def _difference_line(difference: dict) -> str:
     return f"{difference['field']} {before} -> {after}"
 
 
-def _change_line(entry: dict) -> str:
+def _change_link(origin: str, entry: dict) -> str:
+    """where a person reads a change: opened at it in its loop or metric, or on
+    its own page while it waits or when it touched neither."""
+    target = entry["target"]
+    if entry["status"] not in ("waiting", "declined") and target["type"] in (
+        "loop",
+        "metric",
+    ):
+        return change_url(
+            origin,
+            target["type"],
+            target["key"] or target["name"] or target["id"],
+            entry["id"],
+        )
+    return change_page_url(origin, entry["id"])
+
+
+def _change_line(entry: dict, url: Optional[str] = None) -> str:
     parts = [entry["at"], _sentence(entry)]
     if entry["note"] is not None:
         parts.append(f"note {json.dumps(entry['note'], ensure_ascii=False)}")
@@ -463,6 +481,8 @@ def _change_line(entry: dict) -> str:
     elif entry["undoable"]:
         parts.append("can be undone")
     parts.append(f"change {entry['id']}")
+    if url:
+        parts.append(url)
     return " · ".join(parts)
 
 
@@ -510,8 +530,10 @@ def _mention_hint(key: str) -> str:
     )
 
 
-def _history_line(entry: dict) -> str:
-    return _mention_line(entry) if entry["type"] == "mention" else _change_line(entry)
+def _history_line(entry: dict, origin: str) -> str:
+    if entry["type"] == "mention":
+        return _mention_line(entry)
+    return _change_line(entry, _change_link(origin, entry))
 
 
 def _milestone_line(milestone: dict) -> str:
@@ -729,7 +751,7 @@ def _group_line(group: dict) -> str:
     )
 
 
-def _week_lines(week: dict) -> list[str]:
+def _week_lines(week: dict, origin: str) -> list[str]:
     """the week in product words: a header, then each loop with an open safety
     pause first and the others by how far their share moved."""
     states = {state: 0 for state in ("live", "paused", "committed")}
@@ -768,7 +790,8 @@ def _week_lines(week: dict) -> list[str]:
         )
         lines.append(
             f"{loop['name']} ({loop['key']}) · {state} · {loop['metric']['name']}: "
-            f"{_week_share(loop, week['since'])}; {lift}"
+            f"{_week_share(loop, week['since'])}; {lift} · "
+            f"{loop_url(origin, loop['key'])}"
         )
         lines += [f"  {_alert_line(alert)}" for alert in loop["alerts"]]
         lines += [
@@ -1014,16 +1037,7 @@ def register(
         status: ChangeStatus = (
             entry["status"] if entry["status"] in ("waiting", "declined") else "applied"
         )
-        target = entry["target"]
-        if status == "applied" and target["type"] in ("loop", "metric"):
-            url = change_url(
-                settings.console_origin,
-                target["type"],
-                target["key"] or target["name"] or target["id"],
-                entry["id"],
-            )
-        else:
-            url = change_page_url(settings.console_origin, entry["id"])
+        url = _change_link(settings.console_origin, entry)
         change = {
             "id": entry["id"],
             "kind": entry["kind"],
@@ -1172,10 +1186,19 @@ def register(
                 )
         except Refusal as refusal:
             return _refused(refusal)
-        loops = [_concise(_listed(loop), detail) for loop in page["loops"]]
+        loops = [
+            _concise(
+                {
+                    **_listed(loop),
+                    "url": loop_url(settings.console_origin, loop["key"]),
+                },
+                detail,
+            )
+            for loop in page["loops"]
+        ]
         lines = []
         for loop in loops:
-            line = _loop_line(loop)
+            line = f"{_loop_line(loop)} · {loop['url']}"
             if loop["alerts"]:
                 line += f" · {_list_alerts_line(loop['alerts'])}"
             share = _share_line((loop.get("results") or {}).get("share") or [])
@@ -1236,7 +1259,9 @@ def register(
             if found["state"] == "draft"
             else None
         )
+        url = loop_url(settings.console_origin, found["key"])
         view = LoopView(
+            url=url,
             **_concise(found, detail),
             alerts=open_alerts,
             recovered=recovered,
@@ -1272,10 +1297,14 @@ def register(
             f"{_delivery_line(found, datetime.now(timezone.utc))}\n"
             f"{_context_line(found)}\n"
             f"Owner: {found['owner']['name']} · engine {found['engine']}\n"
+            f"In the console: {url}\n"
             f"{_autonomy_line(levels)}\n"
             + (
                 "Declined recently, read before proposing again:\n"
-                + "\n".join(f"- {_change_line(entry)}" for entry in declines)
+                + "\n".join(
+                    f"- {_change_line(entry, _change_link(settings.console_origin, entry))}"
+                    for entry in declines
+                )
                 + "\n"
                 if declines
                 else ""
@@ -1500,9 +1529,10 @@ def register(
                 raise await refused_metric(principal, metric) from e
         except Refusal as refusal:
             return _refused(refusal)
-        lines = [_change_line(entry) for entry in page["changes"]] or [
-            "No changes match."
-        ]
+        lines = [
+            _change_line(entry, _change_link(settings.console_origin, entry))
+            for entry in page["changes"]
+        ] or ["No changes match."]
         if page["next_cursor"]:
             lines.append(f"More changes: call again with cursor {page['next_cursor']}.")
         return _result("\n".join(lines), ChangePage(**page))
@@ -1559,9 +1589,9 @@ def register(
         except Refusal as refusal:
             return _refused(refusal)
         url = history_url(settings.console_origin, page["loop"])
-        lines = [_history_line(entry) for entry in page["entries"]] or [
-            "Nothing in this loop's history matches."
-        ]
+        lines = [
+            _history_line(entry, settings.console_origin) for entry in page["entries"]
+        ] or ["Nothing in this loop's history matches."]
         if page["next_cursor"]:
             lines.append(f"More history: call again with cursor {page['next_cursor']}.")
         lines.append(f"In the console: {url}")
@@ -1634,11 +1664,17 @@ def register(
         except Refusal as refusal:
             return _refused(refusal)
         return _result(
-            "\n".join(_week_lines(week)),
+            "\n".join(_week_lines(week, settings.console_origin)),
             WeekView(
                 **{
                     **week,
-                    "loops": [_with_lift_percent(loop) for loop in week["loops"]],
+                    "loops": [
+                        {
+                            **_with_lift_percent(loop),
+                            "url": loop_url(settings.console_origin, loop["key"]),
+                        }
+                        for loop in week["loops"]
+                    ],
                 }
             ),
         )

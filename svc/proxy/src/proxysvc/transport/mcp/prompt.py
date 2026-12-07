@@ -8,6 +8,11 @@ from mcp.server.mcpserver.prompts.base import Prompt
 from pydantic import Field
 
 _NO_CHANGE = "Make no change until I agree."
+_LINKS = (
+    "Give the console link for the loop and for each change you name, as the "
+    "tools returned them, and keep links out of tables. State only what a "
+    "tool returned."
+)
 
 
 def _steps(opening: str, steps: list[str]) -> str:
@@ -57,10 +62,11 @@ def explain_loop(
         [
             "Read it with `loop_get`, `loop_results` and `loop_history`.",
             "Say what is happening: each option's share of decisions, lift over "
-            "an even split, the loop's health and any open alert, and how many "
-            "decisions are waiting to seal.",
-            "Say what changed and by whom. Where a shift follows a change, put "
-            'the two side by side with both times and say "likely" at most.',
+            "an even split, the loop's health, any open alert and any alert that "
+            "recovered, and how many decisions are waiting to seal.",
+            "Say what changed and by whom, and say so when a change was an undo "
+            "of an earlier one. Where a shift follows a change, put the two "
+            'side by side with both times and say "likely" at most.',
             "Read its declined changes and their reasons.",
             "If qbrix paused the loop for safety, find the cause with me first. "
             "Propose `loop_resume` only once the cause is understood, never as "
@@ -68,6 +74,7 @@ def explain_loop(
             "Propose one next step with its reason, one that doesn't repeat a "
             "declined change whose reason still holds, or say that none is "
             f"needed. {_NO_CHANGE}",
+            _LINKS,
         ],
     )
 
@@ -89,16 +96,18 @@ def weekly_review(
         f"Review my qbrix workspace {span}.",
         [
             read,
-            "Start with the loops that need a look: open alerts and safety pauses.",
+            "Start with the loops that need a look: open alerts and safety pauses, "
+            "then the warnings that opened or recovered within the period.",
             "Say what moved, with the change beside it and both times, "
             '"likely" at most.',
             "Name the loops where one option has held most of the decisions, in "
             "share and lift. If committing one seems right, propose "
             "`loop_commit` with your reason; whether to commit is mine to decide.",
-            "Say what changed and by whom.",
+            "Say what changed and by whom, and name every undo as an undo.",
             "Propose at most one change per loop, each with its reason, after "
             "reading the loop's declined changes in `loop_get`; leave out any a "
             f"declined change's reason still rules out. {_NO_CHANGE}",
+            _LINKS,
         ],
     )
 
