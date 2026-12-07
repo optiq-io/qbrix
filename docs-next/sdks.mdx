@@ -1,0 +1,78 @@
+---
+title: SDKs
+description: The Python and JavaScript clients your app uses to ask a loop for a decision and report what happened.
+order: 9
+---
+
+Your app talks to qbrix through an SDK: it asks a [loop](/docs/loops) for a decision with `select`, and reports what happened with `track` or `outcome`. Both SDKs do only that. Creating and changing loops and metrics happens in the console, over [MCP](/docs/mcp-server) or through the API, never from your app's key.
+
+| Language | Package | Runs on | Reference |
+|---|---|---|---|
+| Python | [`qbrix`](https://pypi.org/project/qbrix/) | Python 3.10+, sync and async | [Python SDK](/docs/python-sdk) |
+| JavaScript and TypeScript | [`@optiqio/qbrix`](https://www.npmjs.com/package/@optiqio/qbrix) | The browser, Node 18+, Deno, Bun and edge runtimes | [JavaScript SDK](/docs/javascript-sdk) |
+
+## The calls
+
+| Call | What it does |
+|---|---|
+| `select(loop, context, settings)` | Asks a loop for a decision: the option to render, a `request_id` when the decision can learn, and the reason. |
+| `track(metric, value, ...)` | Reports a result for a metric wherever it happens, carrying the decisions it belongs to, or the unit it happened to. |
+| `outcome(request_id, value)` | Reports the result of one decision, in code that holds its `request_id`. |
+| `decisions(metric)` | JavaScript only: the decisions a browser was served, as one token to send along to your server. |
+
+Both SDKs need a key and your install's address. Create a key in the console under **Settings**, then **Keys**. The address is your install's origin, such as `http://localhost:8000` or `https://qbrix.example.com`, without `/api`: the SDKs add the path themselves. Both read `QBRIX_API_KEY` and `QBRIX_BASE_URL` from the environment when you don't pass them.
+
+A key reaches only `select`, `outcome` and `track`, so a page can hold one. Anyone can read a key in a page, though, and send events with it. Report revenue and other results a visitor mustn't fake from your server.
+
+## Where to report the result
+
+Wire a loop by where `select` runs, and report the result where it happens.
+
+**`select` runs on your server,** during a render or in an API route. Render the decision's option, and carry its `request_id` to wherever the result happens: in the session, the cart, the order or a payment's metadata. A `request_id` is itself a decisions token, so `track` takes it as it is:
+
+```python
+decision = client.select("checkout-headline", context={"unit": user_id})
+cart.metadata["qbrix_decisions"] = decision.request_id
+
+# in the order webhook
+client.track("purchase", 1, decisions=order.metadata.get("qbrix_decisions"), id=order.id)
+```
+
+**`select` runs in the browser.** The JavaScript SDK remembers the decisions it served, the latest per loop, until each one's window closes. A `track` on any later page of the site carries the ones made for its metric:
+
+```ts
+await qbrix.select("checkout-headline", { unit: visitorId });
+
+// later, on the cart page
+qbrix.track("add_to_cart", 1);
+```
+
+To credit a result that happens on your server, such as a paid order, send `qbrix.decisions("purchase")` from the browser with the order, and track there with it.
+
+**The result happens in the code that called `select`.** Report it with `outcome(request_id, value)`, the shorthand for an event for that one decision.
+
+**The result never passed through anything that holds decisions,** such as a renewal billed months later. Send the `unit` the decision was made for, and qbrix credits that unit's most recent open decision in each loop that improves the metric.
+
+A result sent with decisions is never also matched by its unit, so the same order sent both ways counts once. See [events from anywhere](/docs/metrics-and-outcomes#events-from-anywhere-track) for how qbrix credits each.
+
+Your agent wires this for you: `loop_get` over [MCP](/docs/mcp-server) gives each loop's calls, by where `select` runs, with the exact SDK version your install works with.
+
+## When qbrix can't be reached
+
+`select` sits on your request path, so neither SDK throws there because qbrix is down. On a timeout, a refused connection, a `429` or a `5xx`, `select` returns the `offline` option you pass in its settings, with the reason `offline` and no `request_id`. Without one, the option is empty, and your page renders its own default.
+
+Errors that are bugs still throw, offline option or not: a missing `unit`, a bad key, an unknown loop. `track` and `outcome` throw when qbrix can't be reached, since a lost result is yours to retry: send it again with the same `id` and it counts once.
+
+## Reasons
+
+Every decision says why it was answered as it was:
+
+| Reason | Comes from | `request_id` |
+|---|---|---|
+| `live` | The loop's engine chose, inside its delivery | Yes |
+| `committed` | The loop is committed to one option | Yes |
+| `outside_delivery` | The request is outside the loop's delivery, so it got the fallback | No |
+| `draft`, `paused`, `retired` | The loop's state, so it got the fallback | No |
+| `offline` | The SDK itself: qbrix couldn't be reached | No |
+
+Read the reason when a page shows something you didn't expect. An answer without a `request_id` can't learn, and `outcome` with no `request_id` sends nothing, so you can call it unconditionally.

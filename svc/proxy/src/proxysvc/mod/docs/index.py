@@ -32,7 +32,7 @@ _STOPWORDS = frozenset(
 )
 
 # pages of docs/ that teach the api next replaces: experiments, pools, gates,
-# policies, rewards, and the recipes and sdk pages built on them
+# policies, rewards, and the recipes built on them
 SUPERSEDED = frozenset(
     {
         "api-reference",
@@ -44,13 +44,11 @@ SUPERSEDED = frozenset(
         "feature-gates",
         "feature-rollouts",
         "feedback-and-rewards",
-        "javascript-sdk",
         "llm-routing",
         "personalization-by-segment",
         "policies",
         "pools-and-experiments",
         "pricing-and-discounts",
-        "python-sdk",
         "recommendations-and-ranking",
         "use-cases",
     }
