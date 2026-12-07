@@ -66,6 +66,10 @@ def test_every_superseded_page_exists_in_docs():
     assert SUPERSEDED <= {path.stem for path in (REPO / "docs").glob("*.mdx")}
 
 
+def test_no_superseded_page_has_a_next_page():
+    assert not SUPERSEDED & {path.stem for path in (REPO / "docs-next").glob("*.mdx")}
+
+
 @pytest.mark.parametrize("query", QUERIES)
 def test_no_answer_teaches_the_api_next_replaced(docs: DocsIndex, query: str):
     assert not {s.slug for s in docs.search(query).sections} & SUPERSEDED

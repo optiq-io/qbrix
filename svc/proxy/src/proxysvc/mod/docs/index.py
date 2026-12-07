@@ -44,8 +44,6 @@ SUPERSEDED = frozenset(
         "feature-gates",
         "feature-rollouts",
         "feedback-and-rewards",
-        "getting-started",
-        "introduction",
         "javascript-sdk",
         "llm-routing",
         "personalization-by-segment",
