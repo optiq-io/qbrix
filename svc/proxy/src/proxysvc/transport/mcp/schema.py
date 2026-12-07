@@ -71,6 +71,7 @@ class Wiring(BaseModel):
 
 
 class LoopView(Loop):
+    url: str
     latest_change: Optional[HistoryEntry] = None
     alerts: list[Alert]
     recovered: list[Alert]
@@ -88,6 +89,7 @@ class LoopResultsView(BaseModel):
 
 
 class LoopListItem(Loop):
+    url: str
     latest_change: Optional[HistoryEntry] = None
     alerts: list[OpenAlert] = []
     results: Optional[LoopResultsView] = None
@@ -125,6 +127,7 @@ class ResultsView(BaseModel):
 
 class LoopWeekView(BaseModel):
     id: str
+    url: str
     key: str
     name: str
     state: str

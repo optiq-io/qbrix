@@ -553,6 +553,31 @@ class TestInstructionsAndPrompts:
     def test_the_instructions_fit_on_one_screen(self):
         assert len(INSTRUCTIONS.split()) < 400
 
+    def test_the_instructions_ask_for_links_warnings_undos_and_only_what_was_read(
+        self,
+    ):
+        assert "Give the console link for the loop and each change" in INSTRUCTIONS
+        assert "never in a table" in INSTRUCTIONS
+        assert "warnings that opened or recovered, and any undo" in INSTRUCTIONS
+        assert "State only what a tool returned." in INSTRUCTIONS
+
+    @pytest.mark.parametrize(
+        "name, arguments",
+        [("explain-loop", {"loop": "checkout"}), ("weekly-review", {})],
+    )
+    async def test_the_reads_give_links_and_name_undos(
+        self, mcp, wired_app, name, arguments
+    ):
+        async with _session(mcp, wired_app) as client:
+            result = await client.get_prompt(name, arguments)
+        text = result.messages[0].content.text
+
+        assert "console link for the loop and for each change" in text
+        assert "keep links out of tables" in text
+        assert "State only what a tool returned." in text
+        assert "undo" in text
+        assert "recovered" in text
+
     def test_the_docs_quote_them_as_sent(self):
         page = (DOCS_NEXT / "mcp-server.mdx").read_text()
 
@@ -1435,6 +1460,37 @@ class TestNotesAndHistory:
             f"Added a note to checkout-headline. Change {change['id']}, a note "
             f"stays in history: {change['url']}"
         )
+
+    async def test_every_read_gives_the_console_links_it_names(self, mcp, wired_app):
+        origin = proxysvc.config.settings.console_origin
+        loop = f"{origin}/next/loops/checkout-headline"
+        async with _session(mcp, wired_app) as client:
+            await _live(client)
+            history = await _call(client, "loop_history", {"loop": "checkout-headline"})
+            changes = await _call(client, "changes_list")
+            listed = await _call(client, "loops_list")
+            got = await _call(client, "loop_get", {"loop": "checkout-headline"})
+            week = await _call(client, "workspace_summary")
+
+        (entry,) = [
+            e
+            for e in history.structured_content["entries"]
+            if e["kind"] == "loop.create"
+        ]
+        change = f"{loop}/history?change={entry['id']}"
+        for read in (history, changes):
+            (line,) = [
+                line
+                for line in read.content[0].text.splitlines()
+                if f"change {entry['id']}" in line
+            ]
+            assert line.endswith(f"change {entry['id']} · {change}"), line
+        assert listed.structured_content["loops"][0]["url"] == loop
+        assert got.structured_content["url"] == loop
+        assert week.structured_content["loops"][0]["url"] == loop
+        assert f"In the console: {loop}" in got.content[0].text.splitlines()
+        for read in (listed, week):
+            assert loop in read.content[0].text
 
     async def test_loop_history_reads_notes_beside_changes(self, mcp, wired_app):
         async with _session(mcp, wired_app) as client:
@@ -2832,9 +2888,11 @@ class TestLiftAndWho:
     )
     def test_lift_views_carry_everything_else_the_api_does(self, view, http):
         lift = "value" if http is Lift else "lift"
-        assert set(view.model_fields) == set(http.model_fields) - {lift} | {
-            "lift_percent"
-        }
+        linked = {"url"} if view is LoopWeekView else set()
+        assert (
+            set(view.model_fields)
+            == set(http.model_fields) - {lift} | {"lift_percent"} | linked
+        )
 
     @pytest.mark.parametrize(
         "view, http", [(ResultsView, ResultsResponse), (WeekView, WeekSummary)]
