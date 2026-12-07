@@ -30,7 +30,7 @@ or two later. Look for a shift there, put it beside the change with both \
 times, and say "likely" at most, never "because".
 
 Code
-- `docs_search` answers how to write `select`, `outcome` and `track` for this \
+- `docs_search` answers how to write `select` and `track`, or `outcome`, for this \
 install; `loop_get` gives one loop's calls.
 - Put qbrix:<key> in a pull request's title or description, or qbrix/<key> in \
 its branch name, so it appears in the loop's history.

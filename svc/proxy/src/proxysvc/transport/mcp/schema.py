@@ -56,9 +56,18 @@ class Loop(LoopSummary):
     options: list[Option]
 
 
-class Wiring(BaseModel):
+class ServerWiring(BaseModel):
     python: str
     javascript: str
+
+
+class BrowserWiring(BaseModel):
+    javascript: str
+
+
+class Wiring(BaseModel):
+    server: ServerWiring
+    browser: BrowserWiring
 
 
 class LoopView(Loop):
