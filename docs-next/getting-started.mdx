@@ -21,7 +21,17 @@ docker compose up -d
 
 `bin/selfhost-init` writes `.env` with the secrets qbrix needs. Compose pulls the images, runs the database migrations, and serves the console, the API and the MCP server together on [http://localhost:8000](http://localhost:8000).
 
-To run qbrix on a server or on Kubernetes with Helm, see [self-hosting](/docs/self-hosting).
+<Callout type="info">
+**On Kubernetes,** install the Helm chart instead, with your host in its values and TLS on the ingress, and follow [self-hosting](/docs/self-hosting) for the details. Signing a client in needs HTTPS everywhere except `localhost`, so use `https://` and your host wherever this guide says `http://localhost:8000`. Every other step is the same.
+
+```bash
+curl -fsSL -o values.yaml https://raw.githubusercontent.com/optiq-io/qbrix/main/helm/qbrix/examples/values-selfhost.yaml
+# set your host and TLS in values.yaml, then
+helm install qbrix oci://ghcr.io/optiq-io/charts/qbrix -f values.yaml
+```
+</Callout>
+
+To run qbrix with Compose on a server that other people reach, see [self-hosting](/docs/self-hosting).
 
 ## Create your workspace
 
