@@ -37,9 +37,10 @@ def start_loop(
             "Call `metrics_list` and pick the metric that stands for that result, "
             "or propose one with `metric_create`.",
             "Create the loop as a draft with `loop_create`, with a reason.",
-            "Use `docs_search` and `loop_get` for how to call `select` and "
-            "`outcome` or `track` in this codebase, and open a pull request that "
-            "wires them, with qbrix:<key> in its title or description.",
+            "Use `loop_get` and `docs_search` for how to call `select` and "
+            "`track`, or `outcome`, where `select` runs in this codebase, and "
+            "open a pull request that wires them, with qbrix:<key> in its title "
+            "or description.",
             "Propose launching it with `loop_launch`. It usually waits for my "
             "approval: tell me where to approve it, and check on it with "
             "`change_get`.",

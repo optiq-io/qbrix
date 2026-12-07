@@ -3,8 +3,8 @@ from __future__ import annotations
 import json
 from typing import Any
 
-PYTHON_INSTALL = 'pip install "qbrix[http]==0.4.0a2"'
-JAVASCRIPT_INSTALL = "npm install @optiqio/qbrix@next"
+from proxysvc.transport.mcp.sdk import JAVASCRIPT_INSTALL
+from proxysvc.transport.mcp.sdk import PYTHON_INSTALL
 
 
 def _offline(loop: dict) -> dict[str, Any]:
@@ -18,14 +18,15 @@ def _offline(loop: dict) -> dict[str, Any]:
     }
 
 
-def _outcome_note(metric_type: str) -> str:
-    if metric_type == "conversion":
-        return "1 when the user converted"
-    return "the value the user's outcome measured"
+def _value(loop: dict) -> tuple[str, str]:
+    if loop["metric"]["type"] == "conversion":
+        return "1", "1 when the user converted"
+    return "value", "the value it measured"
 
 
-def python(loop: dict, base_url: str) -> str:
+def server_python(loop: dict, base_url: str) -> str:
     offline = repr(_offline(loop))
+    value, note = _value(loop)
     return f"""# {PYTHON_INSTALL}
 import os
 
@@ -33,39 +34,80 @@ from qbrix import Qbrix
 
 client = Qbrix(api_key=os.environ["QBRIX_API_KEY"], base_url="{base_url}")
 
-user_id = "user-1"
+# where select runs: during a render, in an API route
 decision = client.select(
     "{loop["key"]}",
     context={{"unit": user_id}},
-    settings={{"offline": {offline}}},
+    settings={{"offline": {offline}, "timeout": 0.3}},
 )
 config = decision.option.config  # render this option
+decisions = decision.request_id  # carry this token to where the result happens
 
-# later, {_outcome_note(loop["metric"]["type"])}
-client.outcome(decision.request_id, 1)
+# where the result happens, {note}; the id makes a retry count once
+client.track("{loop["metric"]["name"]}", {value}, decisions=decisions, id=f"order-{{order_id}}")
+
+# or, when the result happens in the code that called select:
+# client.outcome(decision.request_id, {value})
 """
 
 
-def javascript(loop: dict, base_url: str) -> str:
+def server_javascript(loop: dict, base_url: str) -> str:
     offline = json.dumps(_offline(loop))
+    value, note = _value(loop)
     return f"""// {JAVASCRIPT_INSTALL}
 import {{ Qbrix }} from "@optiqio/qbrix";
 
 const qbrix = new Qbrix({{ apiKey: process.env.QBRIX_API_KEY, baseUrl: "{base_url}" }});
 
-const userId = "user-1";
+// where select runs: during a render, in an API route
 const decision = await qbrix.select(
   "{loop["key"]}",
   {{ unit: userId }},
+  {{ offline: {offline}, timeout: 300 }},
+);
+const config = decision.option?.config; // render this option
+const decisions = decision.requestId; // carry this token to where the result happens
+
+// where the result happens, {note}; the id makes a retry count once
+await qbrix.track("{loop["metric"]["name"]}", {value}, {{ decisions, id: `order-${{orderId}}` }});
+
+// or, when the result happens in the code that called select:
+// await qbrix.outcome(decision.requestId, {value});
+"""
+
+
+def browser_javascript(loop: dict, base_url: str) -> str:
+    offline = json.dumps(_offline(loop))
+    value, note = _value(loop)
+    metric = loop["metric"]["name"]
+    return f"""// {JAVASCRIPT_INSTALL}
+import {{ Qbrix }} from "@optiqio/qbrix";
+
+const qbrix = new Qbrix({{ apiKey: "optiq_...", baseUrl: "{base_url}" }});
+
+// select runs in the browser, which remembers the decision until its window closes
+const decision = await qbrix.select(
+  "{loop["key"]}",
+  {{ unit: visitorId }},
   {{ offline: {offline} }},
 );
 const config = decision.option?.config; // render this option
 
-// later, {_outcome_note(loop["metric"]["type"])}
-await qbrix.outcome(decision.requestId, 1);
+// later, on any page of this site, {note}
+qbrix.track("{metric}", {value});
+
+// or, when the result happens on your server: send qbrix.decisions("{metric}") with it,
+// and track there with {{ decisions }}
 """
 
 
-def wiring(loop: dict, base_url: str) -> dict[str, str]:
-    """the select and outcome calls for this loop, in each SDK's next pre-release."""
-    return {"python": python(loop, base_url), "javascript": javascript(loop, base_url)}
+def wiring(loop: dict, base_url: str) -> dict[str, dict[str, str]]:
+    """this loop's calls, by where select runs: track with its decisions, or
+    outcome in the code that called select."""
+    return {
+        "server": {
+            "python": server_python(loop, base_url),
+            "javascript": server_javascript(loop, base_url),
+        },
+        "browser": {"javascript": browser_javascript(loop, base_url)},
+    }

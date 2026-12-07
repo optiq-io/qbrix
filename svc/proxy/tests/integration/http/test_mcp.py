@@ -1649,11 +1649,15 @@ class TestReads:
             result = await _call(client, "loop_get", {"loop": "checkout-headline"})
 
         wire = result.structured_content["wire"]
-        assert '"checkout-headline"' in wire["python"]
-        assert "client.outcome(decision.request_id, 1)" in wire["python"]
-        assert '"key": "control"' in wire["javascript"]
-        assert "qbrix.outcome(decision.requestId, 1)" in wire["javascript"]
-        assert "```python" in result.content[0].text
+        server = wire["server"]
+        assert '"checkout-headline"' in server["python"]
+        assert 'client.track("purchase", 1, decisions=decisions' in server["python"]
+        assert '"key": "control"' in server["javascript"]
+        assert 'qbrix.track("purchase", 1, { decisions' in server["javascript"]
+        assert 'qbrix.track("purchase", 1);' in wire["browser"]["javascript"]
+        text = result.content[0].text
+        assert "```python" in text
+        assert "In the browser:" in text
 
     async def test_loop_get_says_how_to_mention_the_loop(self, mcp, wired_app):
         async with _session(mcp, wired_app) as client:
