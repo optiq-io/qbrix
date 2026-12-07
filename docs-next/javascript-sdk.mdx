@@ -1,0 +1,169 @@
+---
+title: JavaScript SDK
+description: A small, isomorphic client for the browser and the server to ask a loop for a decision and report what happened.
+order: 11
+---
+
+The JavaScript SDK asks a [loop](/docs/loops) for a decision and reports what happened, in the browser and on your server. It runs unchanged in the browser, Node 18+, Deno, Bun and edge runtimes, ships its own TypeScript types, and has no runtime dependencies. See [SDKs](/docs/sdks) for which call to use where.
+
+## Install
+
+```bash
+npm install @optiqio/qbrix
+```
+
+## The client
+
+```ts
+import { Qbrix } from "@optiqio/qbrix";
+
+const qbrix = new Qbrix({ apiKey: "optiq_...", baseUrl: "https://qbrix.example.com" });
+```
+
+Options win over environment variables, which win over the defaults:
+
+| Option | Default | What it is |
+|---|---|---|
+| `apiKey` | `QBRIX_API_KEY` | A key from **Settings**, **Keys** |
+| `baseUrl` | `QBRIX_BASE_URL`, else `http://localhost:8000` | Your install's origin, without `/api` |
+| `timeout` | `5000` | Milliseconds before a call gives up |
+| `maxRetries` | `0` | Retries on the statuses in `retryOn` |
+| `retryOn` | `[429, 502, 503, 504]` | The statuses worth retrying |
+| `storage` | `"local"` in a browser, `"none"` elsewhere | Where served decisions are remembered; see [remembered decisions](#remembered-decisions) |
+| `flushInterval` | `1000` in a browser, `0` elsewhere | Milliseconds events wait to go out together |
+| `fetch` | the runtime's | A `fetch` to use instead |
+| `headers` | `{}` | Headers added to every call |
+| `logLevel`, `logger` | `"off"`, the console | Logging; `QBRIX_LOG` and `QBRIX_DEBUG` turn it on too |
+
+## select
+
+```ts
+const decision = await qbrix.select(
+  "checkout-headline",
+  { unit: visitorId, properties: { device: "mobile", plan: "pro" } },
+  { offline: { key: "control", config: { headline: "Buy now" } }, timeout: 300 },
+);
+
+render(decision.option?.config);
+decision.requestId; // when the decision can learn
+decision.reason;    // "live", "committed", "draft", ... or "offline"
+```
+
+`select(loop, context, settings?)` takes the loop's key or id.
+
+- **`context`** holds the `unit` the decision is for, required and checked before any call, and `properties`: what your app knows about the request. Every property is recorded with the decision; the loop's [context](/docs/loops#what-a-loop-learns-from) says which ones its engine learns from.
+- **`settings`** keeps the call within your page's budget. `offline` is the option returned when qbrix can't be reached. `timeout` and `maxRetries` override the client's for this call only.
+- It resolves with a `Decision`: the `option` (`key`, `name`, `config`), the `requestId` when the decision can learn, and the [reason](/docs/sdks#reasons).
+
+`select` never throws because qbrix is down: it resolves with your `offline` option, the reason `"offline"` and `requestId: null`, or `option: null` when you gave none. It still throws for a missing unit, a bad key, an invalid context or an unknown loop.
+
+## track
+
+```ts
+qbrix.track("add_to_cart", 1);
+await qbrix.track("purchase", 1, { decisions, id: order.id });
+await qbrix.track("revenue", 49, { unit: customerId, id: `renewal-${invoiceId}` });
+```
+
+`track(metric, value, options?)` reports a result for a metric, and qbrix credits the decisions it belongs to.
+
+- **`decisions`** is a decisions token: from `decisions()` in a browser, or a decision's `requestId` on a server. Without one, a browser sends the decisions it remembers for the metric. Treat it as opaque.
+- **`unit`** is for events that carry no decisions. qbrix credits the unit's most recent open decision in each loop that improves the metric, about a minute after the event arrives.
+- **`id`** makes the event count once. Use something the result already has, such as the order's id. Without one, the SDK mints one per call and keeps it across that call's retries.
+- **`at`** is a `Date` or epoch milliseconds for when it happened. Without one, qbrix uses the time it receives the event.
+
+It resolves with a `Tracked`: the `id`, the `at`, and `credited`, how many decisions the event credited, or `null` when it waits to be matched by its unit. With no decisions to carry and no `unit`, `track` sends nothing and resolves `null`, so a page can call it before any decision was served.
+
+Events wait up to `flushInterval` and go out together, up to 500 a request. One refused event rejects on its own, and the rest of its batch is unaffected. In a browser, a page that is hidden or left sends its queue at once, with `keepalive`, so an event sent just before navigating away still arrives. On a server, await `flush()` before a script exits.
+
+## outcome
+
+```ts
+await qbrix.outcome(decision.requestId, 1);
+```
+
+`outcome(requestId, value, options?)` reports the result of one decision, in code that still holds its `requestId`. The value must fit the loop's [metric type](/docs/metrics-and-outcomes#metric-types): a conversion is 0 or 1. A `null` requestId sends nothing, so you can call it unconditionally. `id` and `at` work as they do for `track`. It resolves with an `Outcome`: its `id` and `at`.
+
+## Remembered decisions
+
+In a browser, the client remembers the decisions it served, the latest per loop, until each one's window closes. Every `track` carries the ones made for its metric, on any page of the site and after a reload:
+
+```ts
+await qbrix.select("checkout-headline", { unit: visitorId });
+
+// later, on the cart page
+qbrix.track("add_to_cart", 1);
+```
+
+To credit a result that happens on your server, send the decisions with it:
+
+```ts
+// in the browser, at checkout
+const decisions = qbrix.decisions("purchase");
+
+// in the order webhook
+await qbrix.track("purchase", 1, { decisions, id: order.id });
+```
+
+`decisions(metric?)` returns the remembered decisions as one token, only those made for `metric` when you name one, or `null` when there are none. Each decision is about 115 characters, so four fit in a 500-character payment metadata value.
+
+### Storage and consent
+
+| `storage` | Decisions are kept |
+|---|---|
+| `"local"` | In `localStorage`, across pages and reloads. The default in a browser. |
+| `"memory"` | For the life of the page only |
+| `"none"` | Not at all. The default outside a browser. |
+
+What the browser stores is decision ids and their loops, and no personal data. Whether your visitors' consent covers it is your app's call. Until it does, keep decisions in memory, and switch once consent is given:
+
+```ts
+const qbrix = new Qbrix({ apiKey, storage: "memory" });
+
+onConsent(() => qbrix.setStorage("local"));
+```
+
+`setStorage("memory")` or `setStorage("none")` removes them from the device again.
+
+## On a server
+
+On a server, take the key from the environment, and carry each decision's `requestId` to where its result happens:
+
+```ts
+const qbrix = new Qbrix({ apiKey: process.env.QBRIX_API_KEY });
+
+const decision = await qbrix.select("checkout-headline", { unit: userId });
+const decisions = decision.requestId;
+
+// where the result happens
+await qbrix.track("purchase", 1, { decisions, id: `order-${orderId}` });
+```
+
+Outside a browser the client remembers nothing, and the events of one turn of the event loop go out together.
+
+## Errors
+
+Everything the SDK throws is a `QbrixError`. An answer qbrix refused is a `QbrixAPIError`, with the `status`, a stable `code` and a `detail` that says what was wrong:
+
+```ts
+import { BadRequestError, QbrixAPIError } from "@optiqio/qbrix";
+
+try {
+  await qbrix.outcome(requestId, 2);
+} catch (err) {
+  if (err instanceof BadRequestError) console.error(err.detail); // a conversion is 0 or 1, got 2
+  else if (err instanceof QbrixAPIError) console.error(err.status, err.code);
+  throw err;
+}
+```
+
+| Error | When |
+|---|---|
+| `BadRequestError` | `400`: a value the metric doesn't allow (`INVALID_OUTCOME`), or a token with no valid decision (`INVALID_DECISIONS`) |
+| `AuthenticationError`, `ForbiddenError` | `401`, `403`: a missing or revoked key, or a route a key can't reach |
+| `NotFoundError` | `404`: an unknown loop (`LOOP_NOT_FOUND`) or metric (`METRIC_NOT_FOUND`) |
+| `RateLimitedError` | `429`, with `retryAfter` |
+| `InternalServerError`, `BadGatewayError`, `ServiceUnavailableError`, `GatewayTimeoutError` | `5xx` |
+| `QbrixConnectionError`, `QbrixTimeoutError` | qbrix couldn't be reached, or didn't answer in time |
+
+Logging is off by default. When on, it records each call's method, path, status and attempts, and never your key, headers or bodies.
