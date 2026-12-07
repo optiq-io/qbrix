@@ -1,0 +1,45 @@
+---
+title: Introduction
+description: What qbrix is, the words it uses, and how it works.
+order: 0
+---
+
+qbrix decides product choices on every request and learns from what happens next. You give it a place in your product where more than one thing could be shown: a headline, a price, a ranking, a model. qbrix picks one for every request and keeps learning which serves people best, for as long as that choice exists in your product.
+
+It is open source, and you run it yourself. You and your agents set it up and change it together: Claude Code, Cursor or any MCP client works with qbrix the way you do in the console, and every change any of you makes is recorded, with who made it and why.
+
+## The words
+
+| Word | What it means |
+|---|---|
+| **Loop** | A place in your product where qbrix decides on every request. It has a name, and a key your code calls it by, such as `checkout-headline`. See [loops](/docs/loops). |
+| **Option** | One thing a loop can serve, with **config**: the JSON your app renders it from, returned with every decision. |
+| **Decision** | What `select(loop, context)` returns: the option, a `request_id`, and a **reason** that says why. |
+| **Metric** | The result a loop improves, such as `purchase` or `revenue`, with the window in which an outcome can still arrive. See [metrics and outcomes](/docs/metrics-and-outcomes). |
+| **Outcome** | What happened after a decision. Your app reports it with `track` where the result happens, or with `outcome` for one decision it holds. |
+| **Engine** | What chooses an option and learns from each outcome: Spinoza by default, Leibniz when a loop learns from context, Buridan for an even split. See [engines](/docs/engines). |
+| **Cycle** | A version of a loop's options, engine and learning. A new cycle learns afresh; earlier ones stay readable. |
+| **Delivery** | Who a loop decides for. Everyone else gets its **fallback**, as does everyone while it is a draft, paused or retired. |
+| **Change** | Anything that changes a loop or a metric: creating it, launching it, a new cycle, a pause. Each is recorded, and many can be undone. |
+| **Connection** | Your agent's client acting for you, within your role. You choose, kind by kind, what it may change on its own and what it asks you first. See [connections and autonomy](/docs/connections-and-autonomy). |
+| **Key** | What your app uses to ask for decisions and report outcomes. A key can't change anything. |
+
+## How a loop lives
+
+A loop starts as a **draft**: its code can be wired and deployed, and every call gets the fallback. **Launching** it makes it **live**, and qbrix starts deciding. A live loop can be **committed** to one option for everyone, and reopened. It can be **paused** and resumed. When the choice leaves your product, it is **retired**.
+
+There is no finished state. A loop doesn't stop when one option looks ahead: it keeps deciding, and keeps learning as people and your product change. qbrix reports each option's share of decisions and its lift over an even split, and ranks no option.
+
+## How it works
+
+Deciding and learning run apart. `select` answers from what each loop has learned so far, without waiting for anything else, so it stays fast however many outcomes arrive. Every decision and outcome is written to a ledger. qbrix seals each decision, a conversion at its first outcome and any other once its metric's window has closed, and the loop learns from what it sealed. Decisions use what it learned within about a minute of the seal. See [running the ledger](/docs/running-the-ledger).
+
+When qbrix can't be reached, the SDKs return your app's own offline option and never throw, so a page always renders.
+
+## Where to go next
+
+- [Getting started](/docs/getting-started): run qbrix, connect your agent, and launch a first loop
+- [Loops](/docs/loops): states, delivery, context, and the loops API
+- [Metrics and outcomes](/docs/metrics-and-outcomes): what a loop improves, and `track` and `outcome`
+- [MCP server](/docs/mcp-server): the tools and prompts your agent uses
+- [Self-hosting](/docs/self-hosting): Docker Compose and Helm, beyond your laptop

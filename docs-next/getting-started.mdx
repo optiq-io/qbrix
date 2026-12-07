@@ -1,0 +1,136 @@
+---
+title: Getting started
+description: Run qbrix on your machine, connect your agent, and wire and launch a first loop.
+order: 0
+---
+
+This guide takes you from nothing to a live loop: qbrix running on your machine, your agent connected to it, and a loop wired into your app and deciding. Your agent does most of the work. You say what to decide, review its pull request and approve the launch.
+
+You need Docker with Compose v2, a codebase with a product choice in it, and an MCP client such as Claude Code, Cursor or VS Code.
+
+<Steps>
+
+## Run qbrix
+
+```bash
+git clone https://github.com/optiq-io/qbrix.git
+cd qbrix
+bin/selfhost-init
+docker compose up -d
+```
+
+`bin/selfhost-init` writes `.env` with the secrets qbrix needs. Compose pulls the images, runs the database migrations, and serves the console, the API and the MCP server together on [http://localhost:8000](http://localhost:8000).
+
+To run qbrix on a server or on Kubernetes with Helm, see [self-hosting](/docs/self-hosting).
+
+## Create your workspace
+
+Open [http://localhost:8000](http://localhost:8000) and register. The first account creates the workspace and becomes its admin. After that, registration closes, and teammates join by invite from the console's settings.
+
+## Connect your agent
+
+Add qbrix's [MCP server](/docs/mcp-server) to your client. In Claude Code:
+
+```bash
+claude mcp add --transport http --scope user qbrix http://localhost:8000/mcp
+```
+
+Cursor, VS Code, Claude Desktop and other clients take the same address; see [connecting a client](/docs/mcp-server#connecting-a-client).
+
+The first time your client calls qbrix, it opens your browser. Sign in, check the levels it starts with, and approve. Your client is now a [connection](/docs/connections-and-autonomy) acting for you: it reads what you can read, and makes the changes your role allows. Out of the box it creates drafts and metrics on its own, and asks you first before it launches a loop, starts a cycle or retires one.
+
+## Create a key for your app
+
+Your app asks for decisions with a key. In the console, open **Settings**, then **Keys**, and create one, naming the app and the environment it runs in. Copy the secret: it is shown once.
+
+Put it in your app's environment as `QBRIX_API_KEY`. A key can only ask for decisions and report outcomes, so it is safe in a browser too.
+
+## Let your agent set up a loop
+
+In your codebase, start the `start-loop` prompt. In Claude Code:
+
+```text
+/mcp__qbrix__start-loop checkout headline
+```
+
+Elsewhere, pick `start-loop` from your client's prompt or slash menu. Your agent then:
+
+1. asks what is being decided and which result counts, unless that is clear already;
+2. proposes the options, each with the config your code will render, and waits for your go-ahead;
+3. picks the metric that stands for the result, or creates one, such as `purchase`;
+4. creates the loop as a draft;
+5. opens a pull request that wires it into your code.
+
+How the code is wired depends on where `select` runs. On a server, during a render or in an API route, `select` returns a decision, your code renders its option, and carries its `request_id` to wherever the result happens. There, `track` reports the result with that token:
+
+<CodeTabs>
+<CodeTab label="python">
+```python
+import os
+
+from qbrix import Qbrix
+
+client = Qbrix(api_key=os.environ["QBRIX_API_KEY"], base_url="http://localhost:8000")
+
+# where select runs
+decision = client.select(
+    "checkout-headline",
+    context={"unit": user_id},
+    settings={"offline": {"key": "control", "config": {"headline": "Buy now"}}, "timeout": 0.3},
+)
+config = decision.option.config
+decisions = decision.request_id
+
+# where the result happens
+client.track("purchase", 1, decisions=decisions, id=f"order-{order_id}")
+```
+</CodeTab>
+<CodeTab label="typescript">
+```typescript
+import { Qbrix } from "@optiqio/qbrix";
+
+const qbrix = new Qbrix({ apiKey: process.env.QBRIX_API_KEY, baseUrl: "http://localhost:8000" });
+
+// where select runs
+const decision = await qbrix.select(
+  "checkout-headline",
+  { unit: userId },
+  { offline: { key: "control", config: { headline: "Buy now" } }, timeout: 300 },
+);
+const config = decision.option?.config;
+const decisions = decision.requestId;
+
+// where the result happens
+await qbrix.track("purchase", 1, { decisions, id: `order-${orderId}` });
+```
+</CodeTab>
+</CodeTabs>
+
+In the browser, the JavaScript SDK remembers the decisions it served, and `track("purchase", 1)` on any later page carries them. When the result happens in the same code that called `select`, `outcome(request_id, value)` reports it for that one decision. See [events from anywhere](/docs/metrics-and-outcomes#events-from-anywhere-track).
+
+You don't need to copy any of this: your agent reads the calls for this loop from qbrix, with the exact SDK versions your install works with, and writes them for your codebase.
+
+- **`offline`** is what your page shows when qbrix can't be reached. The SDKs return it and never throw.
+- **`id`** makes a retried event count once, so use something the result already has, such as the order's id.
+
+## Deploy, then launch
+
+Review and merge the pull request, and deploy. While the loop is a draft, every call gets its fallback with the reason `draft`, so deploying first changes nothing your users see. The draft's page in the console lists what it needs before launch under **Ready to launch**, and ticks **select calls arriving** once your deployed code calls it, so you know the wiring works before anyone gets a decision.
+
+Then ask your agent to launch it. Launching asks you first, so it waits for your approval, in your client when it can ask you there, or in your **Inbox** in the console. Approve it, and the loop goes live: its first cycle starts, and qbrix decides on every call.
+
+## Watch it learn
+
+The loop's page in the console shows each option's share of decisions as it moves. Decisions wait to seal until their outcome is final: a conversion at its first outcome, any other metric when its window closes. Lift over an even split appears once the first window has closed.
+
+To hear what happened in plain words, ask your agent, or start the `explain-loop` prompt with the loop's key. qbrix also watches every live loop, and tells you when something needs a look, such as outcomes that stopped arriving. See [alerts](/docs/alerts).
+
+</Steps>
+
+## Where to go next
+
+- [Loops](/docs/loops): who a loop decides for, what it learns from, and every change you can make
+- [Metrics and outcomes](/docs/metrics-and-outcomes): metric types, windows, `track` and `outcome`
+- [Connections and autonomy](/docs/connections-and-autonomy): what your agent may change on its own, and what it asks first
+- [GitHub](/docs/github): see the pull requests that mention a loop in its history
+- [Self-hosting](/docs/self-hosting): run qbrix for your team, with HTTPS, email and backups
