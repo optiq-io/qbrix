@@ -1013,7 +1013,7 @@ class TestMemberGuards:
         assert response.status_code == 409
         assert response.json()["code"] == "LAST_ADMIN"
 
-    async def test_an_admin_who_sent_invites_deletes_their_account(
+    async def test_deleting_an_account_keeps_its_invites_and_revokes_pending_ones(
         self, auth_client: AsyncClient, app_with_db, enforce_foreign_keys
     ):
         from sqlalchemy import select
@@ -1027,10 +1027,11 @@ class TestMemberGuards:
         )
         pending = await auth_client.post(
             "/api/auth/workspace/invites",
-            json={"email": "dave@example.com", "role": "member"},
+            json={"email": "dave@example.com", "role": "admin"},
             headers=alice["header"],
         )
         assert pending.status_code == 201
+        pending_token = pending.json()["token"]
 
         response = await auth_client.request(
             "DELETE",
@@ -1045,6 +1046,16 @@ class TestMemberGuards:
             invites = (await session.execute(select(Invite))).scalars().all()
         assert len(invites) == 2
         assert all(invite.invited_by is None for invite in invites)
+        assert sorted(invite.status for invite in invites) == ["accepted", "revoked"]
+
+        accept = await auth_client.post(
+            f"/api/auth/invites/{pending_token}/accept",
+            json={"name": "Dave", "password": "pw-123456"},
+        )
+        assert accept.status_code == 400, accept.text
+        assert (
+            await auth_client.get(f"/api/auth/invites/{pending_token}")
+        ).status_code == 404
 
     async def test_profile_update_refuses_an_email(
         self, auth_client: AsyncClient, app_with_db

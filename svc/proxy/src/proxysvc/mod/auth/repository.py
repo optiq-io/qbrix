@@ -504,6 +504,15 @@ class InviteRepository:
         await self._session.flush()
         return invite
 
+    async def revoke_pending_by_inviter(self, user_id: str) -> int:
+        stmt = (
+            update(Invite)
+            .where(Invite.invited_by == user_id, Invite.status == "pending")
+            .values(status="revoked")
+        )
+        result = await self._session.execute(stmt)
+        return result.rowcount
+
     async def get_pending_by_email_and_tenant(
         self, email: str, tenant_id: str
     ) -> Invite | None:

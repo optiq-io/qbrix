@@ -375,9 +375,13 @@ class AuthService:
                         "the workspace's only admin cannot delete their account"
                     )
 
+            revoked = await InviteRepository(session).revoke_pending_by_inviter(user_id)
             result = await repo.delete(user_id)
             if result:
-                logger.info(f"deleted account for user {user_id}")
+                logger.info(
+                    f"deleted account for user {user_id}, "
+                    f"revoked {revoked} pending invites"
+                )
             return result
 
     async def forgot_password(self, email: str, reset_base_url: str) -> None:
