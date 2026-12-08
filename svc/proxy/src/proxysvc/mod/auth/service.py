@@ -22,6 +22,7 @@ from proxysvc.config import settings
 from proxysvc.core.email import EmailService
 from proxysvc.core.entitlements import Entitlements
 from proxysvc.core.error import InviteLimitError
+from proxysvc.core.error import LastAdminError
 from proxysvc.core.error import SignupClosedError
 from proxysvc.mod.auth.constant import DEFAULT_KEY_ENVIRONMENT
 from proxysvc.mod.auth.repository import TenantRepository
@@ -267,13 +268,17 @@ class AuthService:
                 logger.info(f"deactivated user {user_id}")
             return result
 
-    async def assign_role(self, user_id: str, role: str) -> dict | None:
-        """assign role to user."""
+    async def assign_role(
+        self, user_id: str, role: str, *, tenant_id: str
+    ) -> dict | None:
+        """assign role to a user of the tenant; None when the tenant has no such user."""
         async with get_session() as session:
             repo = UserRepository(session)
-            user = await repo.update(user_id, role=role)
+            user = await repo.get_in_tenant(user_id, tenant_id)
             if user is None:
                 return None
+            user.role = role
+            await session.flush()
             logger.info(f"assigned role {role} to user {user_id}")
             return self._user_to_dict(user)
 
@@ -310,32 +315,16 @@ class AuthService:
         self,
         user_id: str,
         name: str | None = None,
-        email: str | None = None,
     ) -> dict | None:
         """update user profile fields."""
         name = clean_name(name, "name")
-        try:
-            async with get_session() as session:
-                repo = UserRepository(session)
-
-                if email:
-                    existing = await repo.get_by_email(email)
-                    if existing and existing.id != user_id:
-                        raise ValueError(f"email {email} is already in use")
-
-                kwargs = {}
-                if name is not None:
-                    kwargs["name"] = name
-                if email is not None:
-                    kwargs["email"] = email
-
-                user = await repo.update(user_id, **kwargs)
-                if user is None:
-                    return None
-                logger.info(f"updated profile for user {user_id}")
-                return self._user_to_dict(user)
-        except IntegrityError:
-            raise ValueError(f"email {email} is already in use")
+        async with get_session() as session:
+            repo = UserRepository(session)
+            user = await repo.update(user_id, name=name)
+            if user is None:
+                return None
+            logger.info(f"updated profile for user {user_id}")
+            return self._user_to_dict(user)
 
     @staticmethod
     async def change_password(
@@ -378,6 +367,13 @@ class AuthService:
                 password.encode("utf-8"), user.password_hash.encode("utf-8")
             ):
                 raise ValueError("password is incorrect")
+
+            if user.role == "admin":
+                await TenantRepository(session).lock(user.tenant_id)
+                if await repo.count_active_admins(user.tenant_id) <= 1:
+                    raise LastAdminError(
+                        "the workspace's only admin cannot delete their account"
+                    )
 
             result = await repo.delete(user_id)
             if result:
@@ -486,13 +482,17 @@ class AuthService:
         await self._issue_email_verification(user.id, email, redirect)
         logger.info(f"verification email re-sent for user {user.id}")
 
-    async def update_user_status(self, user_id: str, is_active: bool) -> dict | None:
-        """update user active status."""
+    async def update_user_status(
+        self, user_id: str, is_active: bool, *, tenant_id: str
+    ) -> dict | None:
+        """set a tenant user's active status; None when the tenant has no such user."""
         async with get_session() as session:
             repo = UserRepository(session)
-            user = await repo.update(user_id, is_active=is_active)
+            user = await repo.get_in_tenant(user_id, tenant_id)
             if user is None:
                 return None
+            user.is_active = is_active
+            await session.flush()
             status_str = "activated" if is_active else "deactivated"
             logger.info(f"{status_str} user {user_id}")
             return self._user_to_dict(user)

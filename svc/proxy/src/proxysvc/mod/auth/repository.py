@@ -61,6 +61,10 @@ class TenantRepository:
         response = await self._session.execute(stmt)
         return response.scalar_one_or_none()
 
+    async def lock(self, tenant_id: str) -> None:
+        stmt = select(Tenant.id).where(Tenant.id == tenant_id).with_for_update()
+        await self._session.execute(stmt)
+
     async def get_by_slug(self, slug: str) -> Tenant | None:
         """
         Get a tenant for the given slug from the database.
@@ -195,6 +199,15 @@ class UserRepository:
         response = await self._session.execute(stmt)
         return response.scalar_one_or_none()
 
+    async def get_in_tenant(self, user_id: str, tenant_id: str) -> User | None:
+        stmt = (
+            select(User)
+            .options(*_USER_LOADS)
+            .where(User.id == user_id, User.tenant_id == tenant_id)
+        )
+        response = await self._session.execute(stmt)
+        return response.scalar_one_or_none()
+
     async def get_by_email(self, email: str) -> User | None:
         stmt = select(User).options(*_USER_LOADS).where(User.email == email)
         response = await self._session.execute(stmt)
@@ -277,6 +290,15 @@ class UserRepository:
                 result[role] = 0
 
         return result
+
+    async def count_active_admins(self, tenant_id: str) -> int:
+        stmt = select(func.count(User.id)).where(
+            User.tenant_id == tenant_id,
+            User.role == "admin",
+            User.is_active.is_(True),
+        )
+        response = await self._session.execute(stmt)
+        return response.scalar_one()
 
     async def search(
         self,

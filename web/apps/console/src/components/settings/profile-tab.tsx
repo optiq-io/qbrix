@@ -31,7 +31,7 @@ import {
 //     the initials block in the head is derived, not stored.
 //   · an email change — `UpdateProfileRequest` is name-only, and the address
 //     is the login identity. the row states that rather than offering a
-//     control that would 422.
+//     control the server refuses.
 
 function initialsOf(name: string): string {
   return name

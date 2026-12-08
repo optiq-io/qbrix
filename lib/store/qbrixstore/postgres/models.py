@@ -181,8 +181,11 @@ class Invite(Base):
     role: Mapped[str] = mapped_column(String(32), nullable=False, default="member")
     token: Mapped[str] = mapped_column(String(64), nullable=False, unique=True)
     status: Mapped[str] = mapped_column(String(16), nullable=False, default="pending")
-    invited_by: Mapped[str] = mapped_column(
-        String(32), ForeignKey("users.id"), nullable=False, index=True
+    invited_by: Mapped[str | None] = mapped_column(
+        String(32),
+        ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
     )
     expires_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False
@@ -192,7 +195,7 @@ class Invite(Base):
     )
 
     tenant: Mapped["Tenant"] = relationship("Tenant", back_populates="invites")
-    inviter: Mapped["User"] = relationship("User", foreign_keys=[invited_by])
+    inviter: Mapped["User | None"] = relationship("User", foreign_keys=[invited_by])
 
 
 class StripeCustomer(Base):

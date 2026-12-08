@@ -91,7 +91,7 @@ export interface Invite {
   status: string;
   token?: string;
   invite_url?: string;
-  invited_by: string;
+  invited_by: string | null;
   expires_at: number;
   created_at: number;
 }
@@ -327,7 +327,6 @@ export interface PoliciesListResponse {
 // Settings
 export interface UpdateProfileRequest {
   name?: string;
-  email?: string;
 }
 
 export interface ChangePasswordRequest {
