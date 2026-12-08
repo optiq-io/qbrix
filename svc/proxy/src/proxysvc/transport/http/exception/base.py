@@ -198,6 +198,27 @@ class UserAlreadyExistsException(ConflictException):
     code = "USER_ALREADY_EXISTS"
 
 
+class OwnMembershipException(BadRequestException):
+    """an admin changing their own role or status."""
+
+    detail = "cannot change your own membership"
+    code = "OWN_MEMBERSHIP_UNCHANGEABLE"
+
+
+class LastAdminException(ConflictException):
+    """the workspace's only active admin deleting their account."""
+
+    detail = "the workspace's only admin cannot delete their account"
+    code = "LAST_ADMIN"
+
+
+class EmailChangeUnavailableException(BadRequestException):
+    """an email in a profile update."""
+
+    detail = "changing email isn't available"
+    code = "EMAIL_CHANGE_UNAVAILABLE"
+
+
 class APIKeyLimitException(ConflictException):
     """api key limit reached for plan."""
 

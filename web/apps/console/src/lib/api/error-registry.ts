@@ -165,6 +165,20 @@ export const errorRegistry: Record<string, ErrorEntry> = {
     title: "GitHub didn't answer",
     description: () => "Nothing changed. Try again in a minute.",
   },
+  OWN_MEMBERSHIP_UNCHANGEABLE: {
+    title: "You can't change your own role or status",
+    hint: "Another admin can change it for you.",
+  },
+  LAST_ADMIN: {
+    title: "You're the workspace's only admin",
+    description: () =>
+      "Make someone else an admin first, then delete your account.",
+  },
+  EMAIL_CHANGE_UNAVAILABLE: {
+    title: "Your email can't be changed yet",
+    description: () =>
+      "Changing it will ask for your password and check the new address. Until then, an admin can invite your new address.",
+  },
   GATE_ALREADY_EXISTS: {
     title: "This experiment already has a gate",
     description: () =>

@@ -13,6 +13,10 @@ class ExperimentNotFoundError(BaseAPIError):
     pass
 
 
+class LastAdminError(BaseAPIError):
+    """raised when deleting the account of a workspace's only active admin."""
+
+
 class UsageLimitError(BaseAPIError):
     """raised when a tenant exceeds its included selection quota for the period."""
 

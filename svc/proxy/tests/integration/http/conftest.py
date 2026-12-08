@@ -14,6 +14,7 @@ import pytest_asyncio
 from fakeredis.aioredis import FakeRedis
 from httpx import ASGITransport
 from httpx import AsyncClient
+from sqlalchemy import event as sa_event
 from sqlalchemy.ext.asyncio import async_sessionmaker
 from sqlalchemy.ext.asyncio import create_async_engine
 
@@ -110,6 +111,21 @@ async def app_with_db(monkeypatch):
     yield engine
 
     await engine.dispose()
+
+
+@pytest_asyncio.fixture
+async def enforce_foreign_keys(app_with_db):
+    """enforce foreign keys, as postgres does. opt-in, because other fixtures
+    insert rows that reference tenants and users they never create."""
+
+    def _enable(dbapi_conn, conn_record, conn_proxy):  # type: ignore[misc]
+        cursor = dbapi_conn.cursor()
+        cursor.execute("PRAGMA foreign_keys=ON")
+        cursor.close()
+
+    sa_event.listen(app_with_db.sync_engine, "checkout", _enable)
+    yield
+    sa_event.remove(app_with_db.sync_engine, "checkout", _enable)
 
 
 # ── tenant fixtures ───────────────────────────────────────────────────────────

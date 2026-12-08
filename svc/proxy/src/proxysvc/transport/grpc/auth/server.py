@@ -139,7 +139,12 @@ class AuthGRPCServicer(auth_pb2_grpc.AuthServiceServicer):
     async def AssignRole(self, request, context):
         try:
             role = ROLE_MAP.get(request.role, Role.MEMBER.value)
-            user_dict = await self._service.assign_role(request.user_id, role)
+            target = await self._service.get_user(request.user_id)
+            user_dict = None
+            if target is not None:
+                user_dict = await self._service.assign_role(
+                    request.user_id, role, tenant_id=target["tenant_id"]
+                )
             if user_dict is None:
                 context.set_code(grpc.StatusCode.NOT_FOUND)
                 context.set_details(f"user not found: {request.user_id}")

@@ -11,6 +11,7 @@ from pydantic import EmailStr
 
 from proxysvc.core.error import InvalidIdentityError
 from proxysvc.core.error import InviteLimitError
+from proxysvc.core.error import LastAdminError
 from proxysvc.core.error import SignupClosedError
 from proxysvc.mod.auth import operator
 from proxysvc.config import settings
@@ -33,6 +34,9 @@ from proxysvc.transport.http.exception import BadRequestException
 from proxysvc.transport.http.exception import APIKeyLimitException
 from proxysvc.transport.http.exception import NotFoundException
 from proxysvc.transport.http.exception import UserNotFoundException
+from proxysvc.transport.http.exception import OwnMembershipException
+from proxysvc.transport.http.exception import LastAdminException
+from proxysvc.transport.http.exception import EmailChangeUnavailableException
 
 logger = logging.getLogger(__name__)
 
@@ -198,7 +202,7 @@ class RefreshTokenResponse(BaseModel):
 
 class UpdateProfileRequest(BaseModel):
     name: Optional[str] = None
-    email: Optional[EmailStr] = None
+    email: Optional[str] = None
 
 
 class ChangePasswordRequest(BaseModel):
@@ -458,9 +462,14 @@ class AssignRoleRequest(BaseModel):
 async def assign_role_to_user(
     user_id: str,
     body: AssignRoleRequest,
-    admin_user=Depends(require_admin_user),  # noqa
+    admin_user=Depends(require_admin_user),
 ):
-    success = await operator.auth_operator.assign_role_to_user(user_id, body.role)
+    if user_id == admin_user.id:
+        raise OwnMembershipException("cannot change your own role")
+
+    success = await operator.auth_operator.assign_role_to_user(
+        user_id, body.role, tenant_id=admin_user.tenant_id
+    )
     if not success:
         raise UserNotFoundException(f"user not found: {user_id}")
 
@@ -537,11 +546,13 @@ async def update_profile(
     user=Depends(get_current_active_user),
 ):
     """update current user profile."""
+    if body.email is not None:
+        raise EmailChangeUnavailableException()
+
     try:
         updated_user = await operator.auth_operator.update_profile(
             user_id=user.id,
             name=body.name,
-            email=body.email,
         )
         if not updated_user:
             raise UserNotFoundException()
@@ -550,9 +561,7 @@ async def update_profile(
         return _user_response(updated_user)
     except InvalidIdentityError as e:
         raise InvalidIdentityException(str(e))
-    except ValueError as e:
-        raise BadRequestException(str(e))
-    except UserNotFoundException, BadRequestException:
+    except UserNotFoundException:
         raise
     except Exception as e:
         logger.error(f"profile update error: {str(e)}")
@@ -664,9 +673,11 @@ async def delete_account(
 
         logger.info(f"account deleted for user {user.id}")
         return {"message": "account deleted"}
+    except LastAdminError as e:
+        raise LastAdminException(str(e))
     except ValueError as e:
         raise UnauthorizedException(str(e))
-    except UnauthorizedException:
+    except UnauthorizedException, LastAdminException:
         raise
     except Exception as e:
         logger.error(f"account deletion error: {str(e)}")
@@ -844,12 +855,13 @@ async def update_user_status(
 ):
     """update user active status. admin only."""
     if user_id == admin_user.id:
-        raise BadRequestException("cannot deactivate your own account")
+        raise OwnMembershipException("cannot deactivate your own account")
 
     try:
         updated_user = await operator.auth_operator.update_user_status(
             user_id=user_id,
             is_active=body.is_active,
+            tenant_id=admin_user.tenant_id,
         )
         if not updated_user:
             raise UserNotFoundException(f"user not found: {user_id}")
@@ -894,7 +906,7 @@ class InviteResponse(BaseModel):
     status: str
     token: Optional[str] = None
     invite_url: Optional[str] = None
-    invited_by: str
+    invited_by: Optional[str]
     expires_at: float
     created_at: float
 

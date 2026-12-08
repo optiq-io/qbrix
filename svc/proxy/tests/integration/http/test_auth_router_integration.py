@@ -839,3 +839,250 @@ class TestEmailVerification:
             json={"email": "wendy@example.com", "password": "wendy-pw-123"},
         )
         assert login.status_code == 200
+
+
+# ── scenario 7: member changes stay in the workspace, which keeps an admin ────
+
+
+async def _admin(client: AsyncClient, email: str) -> dict:
+    """register a founding admin of a new workspace on a tier with roles, and
+    return its auth header."""
+    login = await _register_and_login(client, email=email, password="pw-123456")
+    header = {"Authorization": f"Bearer {login['access_token']}"}
+    profile = await client.get("/api/auth/profile", headers=header)
+    user_id = profile.json()["id"]
+    await _set_tenant_tier_for_user(user_id, "enterprise")
+    return {"header": header, "id": user_id}
+
+
+async def _invite_and_accept(
+    client: AsyncClient, admin_header: dict, email: str, role: str
+) -> dict:
+    """invite a user into the admin's workspace, accept, and return its auth header."""
+    invite = await client.post(
+        "/api/auth/workspace/invites",
+        json={"email": email, "role": role},
+        headers=admin_header,
+    )
+    assert invite.status_code == 201, invite.text
+    accept = await client.post(
+        f"/api/auth/invites/{invite.json()['token']}/accept",
+        json={"name": email.split("@")[0], "password": "pw-123456"},
+    )
+    assert accept.status_code == 201, accept.text
+    login = await client.post(
+        "/api/auth/login", json={"email": email, "password": "pw-123456"}
+    )
+    header = {"Authorization": f"Bearer {login.json()['access_token']}"}
+    return {"header": header, "id": accept.json()["id"]}
+
+
+async def _stored_user(user_id: str):
+    from qbrixstore.postgres.models import User
+    from qbrixstore.postgres.session import get_session
+
+    async with get_session() as session:
+        return await session.get(User, user_id)
+
+
+class TestMemberGuards:
+    async def test_role_change_in_another_workspace_is_not_found(
+        self, auth_client: AsyncClient, app_with_db
+    ):
+        mallory = await _admin(auth_client, "mallory@example.com")
+        alice = await _admin(auth_client, "alice@example.com")
+        bob = await _invite_and_accept(
+            auth_client, alice["header"], "bob@example.com", "member"
+        )
+
+        response = await auth_client.put(
+            f"/api/auth/users/{bob['id']}/role",
+            json={"role": "viewer"},
+            headers=mallory["header"],
+        )
+
+        assert response.status_code == 404
+        assert (await _stored_user(bob["id"])).role == "member"
+
+    async def test_status_change_in_another_workspace_is_not_found(
+        self, auth_client: AsyncClient, app_with_db
+    ):
+        mallory = await _admin(auth_client, "mallory@example.com")
+        alice = await _admin(auth_client, "alice@example.com")
+
+        response = await auth_client.patch(
+            f"/api/auth/users/{alice['id']}/status",
+            json={"is_active": False},
+            headers=mallory["header"],
+        )
+
+        assert response.status_code == 404
+        assert (await _stored_user(alice["id"])).is_active is True
+
+    async def test_own_role_cannot_be_changed(
+        self, auth_client: AsyncClient, app_with_db
+    ):
+        alice = await _admin(auth_client, "alice@example.com")
+
+        response = await auth_client.put(
+            f"/api/auth/users/{alice['id']}/role",
+            json={"role": "viewer"},
+            headers=alice["header"],
+        )
+
+        assert response.status_code == 400
+        assert response.json()["code"] == "OWN_MEMBERSHIP_UNCHANGEABLE"
+        assert (await _stored_user(alice["id"])).role == "admin"
+
+    async def test_own_status_cannot_be_changed(
+        self, auth_client: AsyncClient, app_with_db
+    ):
+        alice = await _admin(auth_client, "alice@example.com")
+
+        response = await auth_client.patch(
+            f"/api/auth/users/{alice['id']}/status",
+            json={"is_active": False},
+            headers=alice["header"],
+        )
+
+        assert response.status_code == 400
+        assert response.json()["code"] == "OWN_MEMBERSHIP_UNCHANGEABLE"
+
+    async def test_another_members_role_and_status_change(
+        self, auth_client: AsyncClient, app_with_db
+    ):
+        alice = await _admin(auth_client, "alice@example.com")
+        bob = await _invite_and_accept(
+            auth_client, alice["header"], "bob@example.com", "member"
+        )
+
+        role = await auth_client.put(
+            f"/api/auth/users/{bob['id']}/role",
+            json={"role": "viewer"},
+            headers=alice["header"],
+        )
+        status = await auth_client.patch(
+            f"/api/auth/users/{bob['id']}/status",
+            json={"is_active": False},
+            headers=alice["header"],
+        )
+
+        assert role.status_code == 200, role.text
+        assert status.status_code == 200, status.text
+        stored = await _stored_user(bob["id"])
+        assert stored.role == "viewer"
+        assert stored.is_active is False
+
+    async def test_only_admin_cannot_delete_their_account(
+        self, auth_client: AsyncClient, app_with_db
+    ):
+        alice = await _admin(auth_client, "alice@example.com")
+
+        response = await auth_client.request(
+            "DELETE",
+            "/api/auth/account",
+            json={"password": "pw-123456"},
+            headers=alice["header"],
+        )
+
+        assert response.status_code == 409
+        assert response.json()["code"] == "LAST_ADMIN"
+        assert await _stored_user(alice["id"]) is not None
+
+    async def test_a_deactivated_admin_does_not_keep_the_workspace(
+        self, auth_client: AsyncClient, app_with_db
+    ):
+        alice = await _admin(auth_client, "alice@example.com")
+        carol = await _invite_and_accept(
+            auth_client, alice["header"], "carol@example.com", "admin"
+        )
+        deactivate = await auth_client.patch(
+            f"/api/auth/users/{carol['id']}/status",
+            json={"is_active": False},
+            headers=alice["header"],
+        )
+        assert deactivate.status_code == 200
+
+        response = await auth_client.request(
+            "DELETE",
+            "/api/auth/account",
+            json={"password": "pw-123456"},
+            headers=alice["header"],
+        )
+
+        assert response.status_code == 409
+        assert response.json()["code"] == "LAST_ADMIN"
+
+    async def test_deleting_an_account_keeps_its_invites_and_revokes_pending_ones(
+        self, auth_client: AsyncClient, app_with_db, enforce_foreign_keys
+    ):
+        from sqlalchemy import select
+
+        from qbrixstore.postgres.models import Invite
+        from qbrixstore.postgres.session import get_session
+
+        alice = await _admin(auth_client, "alice@example.com")
+        await _invite_and_accept(
+            auth_client, alice["header"], "carol@example.com", "admin"
+        )
+        pending = await auth_client.post(
+            "/api/auth/workspace/invites",
+            json={"email": "dave@example.com", "role": "admin"},
+            headers=alice["header"],
+        )
+        assert pending.status_code == 201
+        pending_token = pending.json()["token"]
+
+        response = await auth_client.request(
+            "DELETE",
+            "/api/auth/account",
+            json={"password": "pw-123456"},
+            headers=alice["header"],
+        )
+
+        assert response.status_code == 200, response.text
+        assert await _stored_user(alice["id"]) is None
+        async with get_session() as session:
+            invites = (await session.execute(select(Invite))).scalars().all()
+        assert len(invites) == 2
+        assert all(invite.invited_by is None for invite in invites)
+        assert sorted(invite.status for invite in invites) == ["accepted", "revoked"]
+
+        accept = await auth_client.post(
+            f"/api/auth/invites/{pending_token}/accept",
+            json={"name": "Dave", "password": "pw-123456"},
+        )
+        assert accept.status_code == 400, accept.text
+        assert (
+            await auth_client.get(f"/api/auth/invites/{pending_token}")
+        ).status_code == 404
+
+    async def test_profile_update_refuses_an_email(
+        self, auth_client: AsyncClient, app_with_db
+    ):
+        alice = await _admin(auth_client, "alice@example.com")
+
+        for email in ("taken-over@example.com", "not-an-address"):
+            response = await auth_client.patch(
+                "/api/auth/profile",
+                json={"name": "Alice", "email": email},
+                headers=alice["header"],
+            )
+            assert response.status_code == 400
+            assert response.json()["code"] == "EMAIL_CHANGE_UNAVAILABLE"
+
+        stored = await _stored_user(alice["id"])
+        assert stored.email == "alice@example.com"
+        assert stored.name != "Alice"
+
+    async def test_profile_update_changes_the_name(
+        self, auth_client: AsyncClient, app_with_db
+    ):
+        alice = await _admin(auth_client, "alice@example.com")
+
+        response = await auth_client.patch(
+            "/api/auth/profile", json={"name": "Alice"}, headers=alice["header"]
+        )
+
+        assert response.status_code == 200
+        assert response.json()["name"] == "Alice"

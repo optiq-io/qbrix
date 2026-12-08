@@ -150,9 +150,11 @@ class AuthOperator:
         """get api key usage stats."""
         return await self._service.get_api_key_usage(api_key.id)
 
-    async def assign_role_to_user(self, user_id: str, role: str) -> bool:
-        """assign role to user."""
-        result = await self._service.assign_role(user_id, role)
+    async def assign_role_to_user(
+        self, user_id: str, role: str, *, tenant_id: str
+    ) -> bool:
+        """assign role to a user of the tenant."""
+        result = await self._service.assign_role(user_id, role, tenant_id=tenant_id)
         return result is not None
 
     async def list_users(
@@ -179,10 +181,9 @@ class AuthOperator:
         self,
         user_id: str,
         name: str | None = None,
-        email: str | None = None,
     ):
         """update user profile."""
-        user_dict = await self._service.update_profile(user_id, name=name, email=email)
+        user_dict = await self._service.update_profile(user_id, name=name)
         if user_dict is None:
             return None
         return _UserWrapper(user_dict)
@@ -199,9 +200,13 @@ class AuthOperator:
         """delete user account."""
         return await self._service.delete_account(user_id, password)
 
-    async def update_user_status(self, user_id: str, is_active: bool):
-        """update user active status."""
-        user_dict = await self._service.update_user_status(user_id, is_active)
+    async def update_user_status(
+        self, user_id: str, is_active: bool, *, tenant_id: str
+    ):
+        """update the active status of a user of the tenant."""
+        user_dict = await self._service.update_user_status(
+            user_id, is_active, tenant_id=tenant_id
+        )
         if user_dict is None:
             return None
         return _UserWrapper(user_dict)
