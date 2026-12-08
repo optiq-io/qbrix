@@ -123,7 +123,7 @@ describe("inviteRefusal", () => {
         "this workspace has sent its 25 invites for today - try again tomorrow",
       ),
     ).toBe(
-      "This workspace has sent its 25 invites for today. Try again tomorrow. Pending and revoked invites count, over the last 24 hours.",
+      "This workspace has sent its 25 invites for today. Try again tomorrow. Pending and revoked invites count toward the limit. It resets at midnight UTC.",
     );
   });
 

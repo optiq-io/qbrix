@@ -5,6 +5,7 @@ import logging
 import secrets
 import time
 from datetime import datetime
+from datetime import timedelta
 from datetime import timezone
 from urllib.parse import urlencode
 
@@ -46,6 +47,7 @@ from proxysvc.mod.auth.scope import INVITES_PER_TENANT_PER_DAY
 logger = logging.getLogger(__name__)
 
 _DAY_SEC = 86400
+_INVITE_TTL_HOURS = 72
 
 API_KEY_PREFIX = "optiq_"
 
@@ -611,8 +613,6 @@ class AuthService:
         invited_by: str,
     ) -> dict:
         """create an invite for a user to join a tenant."""
-        from datetime import timedelta
-
         async with get_session() as session:
             user_repo = UserRepository(session)
             invite_repo = InviteRepository(session)
@@ -646,50 +646,109 @@ class AuthService:
                 )
 
             # revoking frees the seat, so only a send count bounds revoke/re-invite
-            allowed, retry_after = await self.check_auth_endpoint_rate_limit(
-                "invite:tenant",
-                tenant_id,
-                INVITES_PER_TENANT_PER_DAY,
-                window_sec=_DAY_SEC,
-            )
-            if not allowed:
-                raise InviteLimitError(
-                    f"this workspace has sent its {INVITES_PER_TENANT_PER_DAY} "
-                    "invites for today - try again tomorrow",
-                    retry_after=retry_after,
-                )
+            await self._count_invite_send(tenant_id)
 
-            token = secrets.token_urlsafe(32)
-            expires_at = datetime.now(timezone.utc) + timedelta(hours=72)
-
-            invite = await invite_repo.create(
-                tenant_id=tenant_id,
-                email=email,
-                role=role,
-                token=token,
-                invited_by=invited_by,
-                expires_at=expires_at,
+            invite = await self._issue_invite(
+                invite_repo, tenant_id, email, role, invited_by
             )
             logger.info(f"created invite {invite.id} for {email} to tenant {tenant_id}")
-
+            result = self._invite_to_dict(invite)
             workspace_name = tenant.name if tenant else ""
             inviter_name = inviter.name or inviter.email
+
+        return await self._deliver_invite(
+            result, invite.expires_at, workspace_name, inviter_name
+        )
+
+    async def resend_invite(
+        self, invite_id: str, tenant_id: str, invited_by: str
+    ) -> dict | None:
+        """replace a pending invite with a fresh one, in one transaction."""
+        async with get_session() as session:
+            invite_repo = InviteRepository(session)
+            stmt = (
+                select(Invite)
+                .where(
+                    Invite.id == invite_id,
+                    Invite.tenant_id == tenant_id,
+                    Invite.status == "pending",
+                )
+                .with_for_update()
+            )
+            old = (await session.execute(stmt)).scalar_one_or_none()
+            if not old:
+                return None
+
+            inviter = await UserRepository(session).get(invited_by)
+            if not inviter:
+                raise ValueError("inviter not found")
+            tenant = await TenantRepository(session).get(tenant_id)
+
+            await self._count_invite_send(tenant_id)
+
+            await invite_repo.update_status(old.id, "revoked")
+            invite = await self._issue_invite(
+                invite_repo, tenant_id, old.email, old.role, invited_by
+            )
+            logger.info(f"resent invite {old.id} as {invite.id} to tenant {tenant_id}")
             result = self._invite_to_dict(invite)
+            workspace_name = tenant.name if tenant else ""
+            inviter_name = inviter.name or inviter.email
 
-        invite_url = f"{settings.console_origin}/invite?token={token}"
+        return await self._deliver_invite(
+            result, invite.expires_at, workspace_name, inviter_name
+        )
+
+    async def _count_invite_send(self, tenant_id: str) -> None:
+        allowed, retry_after = await self.check_auth_endpoint_rate_limit(
+            "invite:tenant",
+            tenant_id,
+            INVITES_PER_TENANT_PER_DAY,
+            window_sec=_DAY_SEC,
+        )
+        if not allowed:
+            raise InviteLimitError(
+                f"this workspace has sent its {INVITES_PER_TENANT_PER_DAY} "
+                "invites for today - try again tomorrow",
+                retry_after=retry_after,
+            )
+
+    @staticmethod
+    async def _issue_invite(
+        invite_repo: InviteRepository,
+        tenant_id: str,
+        email: str,
+        role: str,
+        invited_by: str,
+    ) -> Invite:
+        return await invite_repo.create(
+            tenant_id=tenant_id,
+            email=email,
+            role=role,
+            token=secrets.token_urlsafe(32),
+            invited_by=invited_by,
+            expires_at=datetime.now(timezone.utc) + timedelta(hours=_INVITE_TTL_HOURS),
+        )
+
+    async def _deliver_invite(
+        self,
+        result: dict,
+        expires_at: datetime,
+        workspace_name: str,
+        inviter_name: str,
+    ) -> dict:
+        invite_url = f"{settings.console_origin}/invite?token={result['token']}"
         result["invite_url"] = invite_url
-
         try:
             await self._email.send_workspace_invite(
-                to=email,
+                to=result["email"],
                 invite_url=invite_url,
                 inviter_name=inviter_name,
                 workspace_name=workspace_name,
                 expires_at=expires_at,
             )
         except Exception as exc:
-            logger.error(f"failed to send invite email to {email}: {exc}")
-
+            logger.error(f"failed to send invite email to {result['email']}: {exc}")
         return result
 
     @staticmethod

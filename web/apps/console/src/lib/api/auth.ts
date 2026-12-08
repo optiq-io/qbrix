@@ -173,6 +173,12 @@ export const auth = {
     );
   },
 
+  async resendInvite(id: string): Promise<Invite> {
+    return apiFetch<Invite>(`/auth/workspace/invites/${id}/resend`, {
+      method: "POST",
+    });
+  },
+
   async revokeInvite(id: string): Promise<void> {
     return apiFetch<void>(`/auth/workspace/invites/${id}`, {
       method: "DELETE",

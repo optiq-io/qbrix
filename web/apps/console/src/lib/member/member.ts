@@ -85,7 +85,7 @@ export function inviteRefusal(code: string | undefined, email: string, detail: s
     case "SEAT_LIMIT_REACHED":
       return "Every seat on the plan is taken: everyone here, deactivated people included, and each waiting invite holds one. Revoke an invite to free one.";
     case "INVITE_LIMIT_EXCEEDED":
-      return `${sentence(detail)} Pending and revoked invites count, over the last 24 hours.`;
+      return `${sentence(detail)} Pending and revoked invites count toward the limit. It resets at midnight UTC.`;
     default:
       return undefined;
   }

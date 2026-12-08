@@ -94,7 +94,7 @@ export const errorRegistry: Record<string, ErrorEntry> = {
   INVITE_LIMIT_EXCEEDED: {
     title: "Daily invite limit reached",
     description: (detail) => detail,
-    hint: "Pending and revoked invites count, over the last 24 hours.",
+    hint: "Pending and revoked invites count toward the limit. It resets at midnight UTC.",
   },
   INVALID_TOKEN: {
     title: "Session expired",

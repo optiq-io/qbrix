@@ -23,6 +23,8 @@ from httpx import AsyncClient
 
 import proxysvc.config as _config_module
 import proxysvc.mod.auth.operator as _op_module
+import proxysvc.mod.auth.service as _service_module
+from proxysvc.next import next_routes
 
 
 @pytest_asyncio.fixture
@@ -1166,3 +1168,127 @@ class TestPasswordAndInviteRefusals:
 
         assert response.status_code == 409
         assert response.json()["code"] == "INVITE_PENDING"
+
+
+# ── scenario 9: resending an invite replaces it in one step ───────────────────
+
+
+@pytest_asyncio.fixture
+async def resend_client(auth_client, wired_app, next_enabled):
+    app = wired_app.app
+    routes = list(app.router.routes)
+    next_routes(app, _config_module.settings)
+    yield auth_client
+    app.router.routes[:] = routes
+
+
+async def _pending(client: AsyncClient, header: dict) -> list[dict]:
+    response = await client.get(
+        "/api/auth/workspace/invites",
+        params={"invite_status": "pending"},
+        headers=header,
+    )
+    assert response.status_code == 200, response.text
+    return response.json()["invites"]
+
+
+async def _invite(client: AsyncClient, header: dict, email: str) -> dict:
+    response = await client.post(
+        "/api/auth/workspace/invites",
+        json={"email": email, "role": "viewer"},
+        headers=header,
+    )
+    assert response.status_code == 201, response.text
+    return response.json()
+
+
+class TestResendInvite:
+    async def test_resend_replaces_the_invite_with_a_fresh_link(
+        self, resend_client: AsyncClient, app_with_db
+    ):
+        alice = await _admin(resend_client, "alice@example.com")
+        old = await _invite(resend_client, alice["header"], "dave@example.com")
+
+        response = await resend_client.post(
+            f"/api/auth/workspace/invites/{old['id']}/resend",
+            headers=alice["header"],
+        )
+
+        assert response.status_code == 201, response.text
+        fresh = response.json()
+        assert fresh["id"] != old["id"]
+        assert fresh["token"] != old["token"]
+        assert fresh["token"] in fresh["invite_url"]
+        assert (fresh["email"], fresh["role"]) == ("dave@example.com", "viewer")
+        assert [i["id"] for i in await _pending(resend_client, alice["header"])] == [
+            fresh["id"]
+        ]
+        stale = await resend_client.get(f"/api/auth/invites/{old['token']}")
+        assert stale.status_code != 200
+
+    async def test_a_refused_resend_keeps_the_old_invite(
+        self, resend_client: AsyncClient, app_with_db, monkeypatch
+    ):
+        monkeypatch.setattr(_service_module, "INVITES_PER_TENANT_PER_DAY", 1)
+        alice = await _admin(resend_client, "alice@example.com")
+        old = await _invite(resend_client, alice["header"], "dave@example.com")
+
+        response = await resend_client.post(
+            f"/api/auth/workspace/invites/{old['id']}/resend",
+            headers=alice["header"],
+        )
+
+        assert response.status_code == 429
+        assert response.json()["code"] == "INVITE_LIMIT_EXCEEDED"
+        assert [i["id"] for i in await _pending(resend_client, alice["header"])] == [
+            old["id"]
+        ]
+
+    async def test_a_revoked_invite_cannot_be_resent(
+        self, resend_client: AsyncClient, app_with_db
+    ):
+        alice = await _admin(resend_client, "alice@example.com")
+        old = await _invite(resend_client, alice["header"], "dave@example.com")
+        await resend_client.delete(
+            f"/api/auth/workspace/invites/{old['id']}", headers=alice["header"]
+        )
+
+        response = await resend_client.post(
+            f"/api/auth/workspace/invites/{old['id']}/resend",
+            headers=alice["header"],
+        )
+
+        assert response.status_code == 404
+
+    async def test_another_workspaces_invite_cannot_be_resent(
+        self, resend_client: AsyncClient, app_with_db
+    ):
+        alice = await _admin(resend_client, "alice@example.com")
+        old = await _invite(resend_client, alice["header"], "dave@example.com")
+        mallory = await _admin(resend_client, "mallory@example.com")
+
+        response = await resend_client.post(
+            f"/api/auth/workspace/invites/{old['id']}/resend",
+            headers=mallory["header"],
+        )
+
+        assert response.status_code == 404
+        assert [i["id"] for i in await _pending(resend_client, alice["header"])] == [
+            old["id"]
+        ]
+
+    async def test_a_member_cannot_resend(
+        self, resend_client: AsyncClient, app_with_db
+    ):
+        alice = await _admin(resend_client, "alice@example.com")
+        bob = await _invite_and_accept(
+            resend_client, alice["header"], "bob@example.com", "member"
+        )
+        old = await _invite(resend_client, alice["header"], "dave@example.com")
+
+        response = await resend_client.post(
+            f"/api/auth/workspace/invites/{old['id']}/resend",
+            headers=bob["header"],
+        )
+
+        assert response.status_code == 403

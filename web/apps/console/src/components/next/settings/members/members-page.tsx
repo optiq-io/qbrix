@@ -391,10 +391,7 @@ function InviteRow({
     onSettled: () => refresh(),
   });
   const resend = useMutation({
-    mutationFn: async () => {
-      await auth.revokeInvite(invite.id);
-      return auth.createInvite({ email: invite.email, role: invite.role as Role });
-    },
+    mutationFn: () => auth.resendInvite(invite.id),
     gcTime: 0,
     onSuccess: (fresh) => {
       onResent({ invite: fresh, resent: true });

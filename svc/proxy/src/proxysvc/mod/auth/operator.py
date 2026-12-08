@@ -268,6 +268,12 @@ class AuthOperator:
         user_dict = await self._service.accept_invite(token, password, name)
         return _UserWrapper(user_dict)
 
+    async def resend_invite(
+        self, invite_id: str, tenant_id: str, invited_by: str
+    ) -> dict | None:
+        """replace a pending invite with a fresh one."""
+        return await self._service.resend_invite(invite_id, tenant_id, invited_by)
+
     async def revoke_invite(self, invite_id: str, tenant_id: str) -> bool:
         """revoke a pending invite."""
         return await self._service.revoke_invite(invite_id, tenant_id)
