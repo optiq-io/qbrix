@@ -1086,3 +1086,83 @@ class TestMemberGuards:
 
         assert response.status_code == 200
         assert response.json()["name"] == "Alice"
+
+
+# ── scenario 8: refusals a signed-in person reads in place ────────────────────
+
+
+class TestPasswordAndInviteRefusals:
+    async def test_wrong_current_password_is_refused_without_ending_the_session(
+        self, auth_client: AsyncClient, app_with_db
+    ):
+        alice = await _admin(auth_client, "alice@example.com")
+
+        response = await auth_client.post(
+            "/api/auth/change-password",
+            json={"current_password": "not-it", "new_password": "pw-654321"},
+            headers=alice["header"],
+        )
+
+        assert response.status_code == 400
+        assert response.json()["code"] == "INCORRECT_PASSWORD"
+        login = await auth_client.post(
+            "/api/auth/login",
+            json={"email": "alice@example.com", "password": "pw-123456"},
+        )
+        assert login.status_code == 200
+
+    async def test_wrong_password_on_delete_account_is_refused(
+        self, auth_client: AsyncClient, app_with_db
+    ):
+        alice = await _admin(auth_client, "alice@example.com")
+        bob = await _invite_and_accept(
+            auth_client, alice["header"], "bob@example.com", "member"
+        )
+
+        response = await auth_client.request(
+            "DELETE",
+            "/api/auth/account",
+            json={"password": "not-it"},
+            headers=bob["header"],
+        )
+
+        assert response.status_code == 400
+        assert response.json()["code"] == "INCORRECT_PASSWORD"
+        assert await _stored_user(bob["id"]) is not None
+
+    async def test_inviting_a_member_is_refused(
+        self, auth_client: AsyncClient, app_with_db
+    ):
+        alice = await _admin(auth_client, "alice@example.com")
+        await _invite_and_accept(
+            auth_client, alice["header"], "bob@example.com", "member"
+        )
+
+        response = await auth_client.post(
+            "/api/auth/workspace/invites",
+            json={"email": "bob@example.com", "role": "viewer"},
+            headers=alice["header"],
+        )
+
+        assert response.status_code == 409
+        assert response.json()["code"] == "ALREADY_MEMBER"
+
+    async def test_a_second_pending_invite_is_refused(
+        self, auth_client: AsyncClient, app_with_db
+    ):
+        alice = await _admin(auth_client, "alice@example.com")
+        first = await auth_client.post(
+            "/api/auth/workspace/invites",
+            json={"email": "dave@example.com", "role": "member"},
+            headers=alice["header"],
+        )
+        assert first.status_code == 201
+
+        response = await auth_client.post(
+            "/api/auth/workspace/invites",
+            json={"email": "dave@example.com", "role": "admin"},
+            headers=alice["header"],
+        )
+
+        assert response.status_code == 409
+        assert response.json()["code"] == "INVITE_PENDING"

@@ -15,6 +15,7 @@ from redis.exceptions import OutOfMemoryError
 from redis.exceptions import ResponseError
 
 from proxysvc.config import ProxySettings
+from proxysvc.core.error import IncorrectPasswordError
 from proxysvc.mod.auth.scope import ABUSE_RATE_LIMIT_PER_MINUTE
 from proxysvc.mod.auth.scope import ROLE_SCOPES
 from proxysvc.mod.auth.service import AuthService
@@ -628,7 +629,9 @@ class TestAuthServiceChangePassword:
         mock_repo.get = AsyncMock(return_value=user)
 
         with patch("proxysvc.mod.auth.service.UserRepository", return_value=mock_repo):
-            with pytest.raises(ValueError, match="current password is incorrect"):
+            with pytest.raises(
+                IncorrectPasswordError, match="current password is incorrect"
+            ):
                 await AuthService.change_password("u-1", "wrongpass", "newpass")
 
     @pytest.mark.asyncio

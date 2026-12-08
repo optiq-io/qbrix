@@ -72,7 +72,8 @@ async function tryRefreshToken(): Promise<boolean> {
 
 export async function apiFetch<T>(
   path: string,
-  options: RequestInit = {}
+  options: RequestInit = {},
+  retried = false,
 ): Promise<T> {
   const token = getAccessToken();
 
@@ -98,9 +99,10 @@ export async function apiFetch<T>(
   else markReachable();
 
   if (res.status === 401) {
-    const refreshed = await tryRefreshToken();
+    // once per request: a 401 that survives a fresh token isn't an expired session
+    const refreshed = !retried && (await tryRefreshToken());
     if (refreshed) {
-      return apiFetch<T>(path, options);
+      return apiFetch<T>(path, options, true);
     }
     // redirect to login on auth failure, but never from a route that is
     // *meant* to be visited signed out. AuthProvider probes /auth/profile on

@@ -219,6 +219,35 @@ class EmailChangeUnavailableException(BadRequestException):
     code = "EMAIL_CHANGE_UNAVAILABLE"
 
 
+class IncorrectPasswordException(BadRequestException):
+    """the password confirming a signed-in action is wrong; not a 401, since
+    the session itself is valid."""
+
+    detail = "password is incorrect"
+    code = "INCORRECT_PASSWORD"
+
+
+class AlreadyMemberException(ConflictException):
+    """an invite to an email already in the workspace."""
+
+    detail = "already a member"
+    code = "ALREADY_MEMBER"
+
+
+class InvitePendingException(ConflictException):
+    """an invite to an email that already has one waiting."""
+
+    detail = "an invite is already waiting"
+    code = "INVITE_PENDING"
+
+
+class SeatLimitException(ConflictException):
+    """an invite past the plan's seats."""
+
+    detail = "seat limit reached"
+    code = "SEAT_LIMIT_REACHED"
+
+
 class APIKeyLimitException(ConflictException):
     """api key limit reached for plan."""
 

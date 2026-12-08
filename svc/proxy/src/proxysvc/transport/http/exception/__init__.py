@@ -23,6 +23,10 @@ from proxysvc.transport.http.exception.base import APIKeyLimitException
 from proxysvc.transport.http.exception.base import OwnMembershipException
 from proxysvc.transport.http.exception.base import LastAdminException
 from proxysvc.transport.http.exception.base import EmailChangeUnavailableException
+from proxysvc.transport.http.exception.base import IncorrectPasswordException
+from proxysvc.transport.http.exception.base import AlreadyMemberException
+from proxysvc.transport.http.exception.base import InvitePendingException
+from proxysvc.transport.http.exception.base import SeatLimitException
 from proxysvc.transport.http.exception.base import UnknownPriceException
 from proxysvc.transport.http.exception.base import SelectionException
 from proxysvc.transport.http.exception.base import MetricNotFoundException
@@ -91,6 +95,10 @@ __all__ = [
     "OwnMembershipException",
     "LastAdminException",
     "EmailChangeUnavailableException",
+    "IncorrectPasswordException",
+    "AlreadyMemberException",
+    "InvitePendingException",
+    "SeatLimitException",
     "UnknownPriceException",
     "SelectionException",
     "MetricNotFoundException",

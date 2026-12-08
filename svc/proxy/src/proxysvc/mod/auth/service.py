@@ -21,8 +21,12 @@ from qbrixstore.redis.client import RedisClient
 from proxysvc.config import settings
 from proxysvc.core.email import EmailService
 from proxysvc.core.entitlements import Entitlements
+from proxysvc.core.error import AlreadyMemberError
+from proxysvc.core.error import IncorrectPasswordError
 from proxysvc.core.error import InviteLimitError
+from proxysvc.core.error import InvitePendingError
 from proxysvc.core.error import LastAdminError
+from proxysvc.core.error import SeatLimitError
 from proxysvc.core.error import SignupClosedError
 from proxysvc.mod.auth.constant import DEFAULT_KEY_ENVIRONMENT
 from proxysvc.mod.auth.repository import TenantRepository
@@ -343,7 +347,7 @@ class AuthService:
             if not bcrypt.checkpw(
                 current_password.encode("utf-8"), user.password_hash.encode("utf-8")
             ):
-                raise ValueError("current password is incorrect")
+                raise IncorrectPasswordError("current password is incorrect")
 
             new_hash = bcrypt.hashpw(
                 new_password.encode("utf-8"), bcrypt.gensalt()
@@ -366,7 +370,7 @@ class AuthService:
             if not bcrypt.checkpw(
                 password.encode("utf-8"), user.password_hash.encode("utf-8")
             ):
-                raise ValueError("password is incorrect")
+                raise IncorrectPasswordError("password is incorrect")
 
             if user.role == "admin":
                 await TenantRepository(session).lock(user.tenant_id)
@@ -616,14 +620,14 @@ class AuthService:
             # check if email is already a member of this tenant
             existing_user = await user_repo.get_by_email(email)
             if existing_user and existing_user.tenant_id == tenant_id:
-                raise ValueError(f"user with email {email} is already a member")
+                raise AlreadyMemberError(f"user with email {email} is already a member")
 
             # check for duplicate pending invite
             existing_invite = await invite_repo.get_pending_by_email_and_tenant(
                 email, tenant_id
             )
             if existing_invite:
-                raise ValueError(f"pending invite already exists for {email}")
+                raise InvitePendingError(f"pending invite already exists for {email}")
 
             # check seat limit
             member_count = await user_repo.count_by_tenant(tenant_id)
@@ -637,7 +641,7 @@ class AuthService:
             tenant_tier = tenant.plan_tier if tenant else "free"
             max_seats = self._entitlements.limits(tenant_tier)["max_seats"]
             if max_seats != -1 and (member_count + pending_count) >= max_seats:
-                raise ValueError(
+                raise SeatLimitError(
                     f"seat limit reached for {tenant_tier} plan ({max_seats} seats)"
                 )
 

@@ -94,7 +94,7 @@ export const errorRegistry: Record<string, ErrorEntry> = {
   INVITE_LIMIT_EXCEEDED: {
     title: "Daily invite limit reached",
     description: (detail) => detail,
-    hint: "Pending and revoked invites count toward the limit. It resets at midnight UTC.",
+    hint: "Pending and revoked invites count, over the last 24 hours.",
   },
   INVALID_TOKEN: {
     title: "Session expired",
@@ -173,6 +173,22 @@ export const errorRegistry: Record<string, ErrorEntry> = {
     title: "You're the workspace's only admin",
     description: () =>
       "Make someone else an admin first, then delete your account.",
+  },
+  INCORRECT_PASSWORD: {
+    title: "That password isn't right",
+    description: () => "Nothing changed. Check it and try again.",
+  },
+  ALREADY_MEMBER: {
+    title: "Already a member",
+    description: () => "That email already belongs to someone in this workspace.",
+  },
+  INVITE_PENDING: {
+    title: "An invite is already waiting",
+    description: () => "Resend it from its row in Members, or revoke it first.",
+  },
+  SEAT_LIMIT_REACHED: {
+    title: "No seats left",
+    description: () => "Everyone in the workspace, deactivated people included, and every waiting invite takes a seat. Revoke an invite to free one.",
   },
   EMAIL_CHANGE_UNAVAILABLE: {
     title: "Your email can't be changed yet",

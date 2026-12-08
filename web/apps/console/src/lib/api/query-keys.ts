@@ -129,6 +129,7 @@ export const queryKeys = {
     current: ["workspace", "current"] as const,
     members: (params?: { limit?: number; offset?: number }) =>
       ["workspace", "members", params ?? {}] as const,
+    roster: ["workspace", "members", "roster"] as const,
     invites: (params?: {
       limit?: number;
       offset?: number;
