@@ -27,5 +27,5 @@ export function withRedirect(path: string, redirect: string): string {
 }
 
 export function isChangeLink(redirect: string): boolean {
-  return redirect.startsWith(`${routes.next.changes}/`);
+  return redirect.startsWith(`${routes.changes}/`);
 }

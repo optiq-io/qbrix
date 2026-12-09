@@ -89,7 +89,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
     setUser(null);
     // the query cache is persisted to sessionStorage, so the tab outlives the
     // session unless both copies go. signing in as someone else in the same tab
-    // would otherwise open on the previous workspace's experiments.
+    // would otherwise open on the previous workspace's loops.
     purgeQueryCache();
     queryClient.clear();
   }, [queryClient]);

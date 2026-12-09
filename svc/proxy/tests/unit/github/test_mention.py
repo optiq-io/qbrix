@@ -27,8 +27,8 @@ def _keys(*texts: str | None, branch: str | None = None) -> list[str]:
         "Closes `qbrix:checkout-headline`.",
         "QBRIX:Checkout-Headline",
         "see https://console.example.com/loops/checkout-headline",
-        "see https://console.example.com/next/loops/checkout-headline/history?x=1",
-        "[the loop](https://CONSOLE.example.com/next/loops/checkout-headline#results)",
+        "see https://console.example.com/loops/checkout-headline/history?x=1",
+        "[the loop](https://CONSOLE.example.com/loops/checkout-headline#results)",
     ],
 )
 def test_an_explicit_mention_names_the_loop(text):
@@ -42,6 +42,7 @@ def test_an_explicit_mention_names_the_loop(text):
         "myqbrix:checkout-headline",
         "qbrix: checkout-headline",
         "https://other.example.com/loops/checkout-headline",
+        "https://console.example.com/next/loops/checkout-headline",
         "https://console.example.com.evil.com/loops/checkout-headline",
         "https://console.example.com/metrics/checkout-headline",
         "qbrix:-headline",

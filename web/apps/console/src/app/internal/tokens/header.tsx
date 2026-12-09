@@ -5,7 +5,7 @@ import { Button } from "@qbrix/ui/next/button";
 import { AskYourAgent } from "@qbrix/ui/next/empty";
 import { FrozenProvider } from "@qbrix/ui/next/offline";
 import { SkeletonHeader } from "@qbrix/ui/next/skeleton";
-import { Header } from "@/components/next/header/header";
+import { Header } from "@/components/header/header";
 import { facts } from "@/lib/header/fact";
 import { fixture, FIXTURES, leaderChanged, paused, type HeaderFixture } from "@/lib/header/fixture";
 import { eyebrow, prompts, statusRow } from "@/lib/header/status";

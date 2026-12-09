@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Menu } from "@qbrix/ui/next/menu";
-import { PinnedList } from "@/components/next/shell/pinned";
+import { PinnedList } from "@/components/shell/pinned";
 import type { Pin } from "@/lib/api/types";
 
 const PINS: Pin[] = [

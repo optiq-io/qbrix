@@ -17,23 +17,11 @@ export const errorRegistry: Record<string, ErrorEntry> = {
     title: "Couldn't pin this",
     description: () => "It's no longer in this workspace.",
   },
-  POOL_HAS_EXPERIMENTS: {
-    title: "Pool has active experiments",
-    description: () =>
-      "This pool has experiments attached. Delete or reassign them before deleting the pool.",
-    action: { label: "View experiments", href: routes.home },
-  },
-  EXPERIMENT_LIMIT_REACHED: {
-    title: "Experiment limit reached",
-    description: () =>
-      "You've hit the active experiment cap on your current plan. Archive an existing experiment or upgrade to add more.",
-    action: { label: "Upgrade plan", href: routes.settingsBilling },
-  },
   API_KEY_LIMIT_REACHED: {
     title: "API key limit reached",
     description: () =>
       "Your workspace has used every active API key your plan allows, across all its members. Revoke an existing key or upgrade to create more.",
-    action: { label: "Manage API keys", href: routes.settingsApiKeys },
+    action: { label: "Manage keys", href: routes.workspaceSettings("keys") },
   },
   UNKNOWN_PRICE_ID: {
     title: "That plan can't be purchased right now",
@@ -45,7 +33,7 @@ export const errorRegistry: Record<string, ErrorEntry> = {
     title: "Rate limit exceeded",
     description: () =>
       "You're sending requests faster than your plan allows. Slow down or upgrade for a higher rate limit.",
-    action: { label: "Upgrade plan", href: routes.settingsBilling },
+    action: { label: "Compare plans", href: routes.onboardingBilling },
   },
   INSUFFICIENT_SCOPES: {
     title: "Not enough permissions",
@@ -55,31 +43,6 @@ export const errorRegistry: Record<string, ErrorEntry> = {
     title: "Not enough permissions",
     description: (detail) => detail,
     hint: "Ask a workspace admin to perform this action.",
-  },
-  INVALID_POLICY_PARAMS: {
-    title: "Policy parameters are invalid",
-    description: (detail) => detail,
-    hint: "Check the parameter constraints in the policy reference and try again.",
-  },
-  INVALID_CONTEXT_PROPERTIES: {
-    title: "Context doesn't match the schema",
-    description: (detail) => detail,
-    hint: "Properties are encoded against the schema declared when the experiment was created. Send the declared names, or the experiment's vector if it has no schema.",
-  },
-  CONTEXT_DIM_IMMUTABLE: {
-    title: "Context width can't be changed",
-    description: (detail) => detail,
-    hint: "The learned parameters are shaped by the width, so changing it would invalidate everything trained so far. Create a new experiment to change the shape.",
-  },
-  CONTEXT_SCHEMA_IMMUTABLE: {
-    title: "Context schema can't be changed",
-    description: (detail) => detail,
-    hint: "Learned parameters have the schema's width baked in, so changing it would invalidate everything trained so far. Create a new experiment to change the shape.",
-  },
-  LEARNER_EXPERIMENT_DELETE_FORBIDDEN: {
-    title: "Cannot delete a learner experiment",
-    description: () =>
-      "This experiment is managed by a meta-experiment learner and can't be deleted directly. Delete the parent meta-experiment instead.",
   },
   USER_ALREADY_EXISTS: {
     title: "Email already registered",
@@ -110,18 +73,6 @@ export const errorRegistry: Record<string, ErrorEntry> = {
   INVALID_API_KEY: {
     title: "Invalid API key",
     hint: "Check that the key is active and was copied correctly.",
-  },
-  POOL_NOT_FOUND: {
-    title: "Pool not found",
-    description: () => "This pool may have been deleted. Refresh the page to see the latest data.",
-  },
-  EXPERIMENT_NOT_FOUND: {
-    title: "Experiment not found",
-    description: () => "This experiment may have been deleted. Refresh the page to see the latest data.",
-  },
-  GATE_NOT_FOUND: {
-    title: "Feature gate not found",
-    description: () => "No gate is configured for this experiment yet.",
   },
   CHANGE_ANSWERED: {
     title: "Already answered",
@@ -194,10 +145,5 @@ export const errorRegistry: Record<string, ErrorEntry> = {
     title: "Your email can't be changed yet",
     description: () =>
       "Changing it will ask for your password and check the new address. Until then, an admin can invite your new address.",
-  },
-  GATE_ALREADY_EXISTS: {
-    title: "This experiment already has a gate",
-    description: () =>
-      "The page was working from a stale view of the gate. Refresh and try again — your saved gate is untouched.",
   },
 };

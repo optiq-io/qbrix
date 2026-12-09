@@ -90,7 +90,7 @@ export function LoginForm() {
         Sign in
       </h1>
       <p className="mt-2.5 text-[16px] leading-[1.5] text-text-dim">
-        {toChange ? "Sign in to open the change." : "Welcome back. Your experiments are still running."}
+        {toChange ? "Sign in to open the change." : "Welcome back."}
       </p>
 
       <div className="mt-8 flex flex-col gap-4">

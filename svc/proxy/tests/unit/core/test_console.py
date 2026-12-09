@@ -37,12 +37,8 @@ LINKS = {
     "loop change": console.change_url(ORIGIN, "loop", "checkout-headline", "c1"),
     "metric change": console.change_url(ORIGIN, "metric", "purchase", "c1"),
     "change": console.change_page_url(ORIGIN, "c1"),
+    "github settings": console.github_settings_url(ORIGIN),
 }
-
-
-def test_routes_sit_under_the_console_base():
-    for route in ROUTES["routes"] + ROUTES["pending"]:
-        assert route.startswith(f"{console.BASE}/"), route
 
 
 @pytest.mark.parametrize("name", LINKS)
@@ -53,4 +49,4 @@ def test_link_lands_on_a_listed_route(name):
 
 
 def test_a_key_with_a_slash_stays_one_segment():
-    assert console.loop_url(ORIGIN, "a/b").endswith(f"{console.BASE}/loops/a%2Fb")
+    assert console.loop_url(ORIGIN, "a/b") == f"{ORIGIN}/loops/a%2Fb"

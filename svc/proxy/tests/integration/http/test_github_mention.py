@@ -252,17 +252,14 @@ class TestPullRequests:
         assert len(await _mentions(api)) == 1
 
     async def test_a_console_link_on_this_install_links(self, api, linked):
-        for number, path in ((1, "/next/loops"), (2, "/loops")):
-            await _sent(
-                api,
-                linked,
-                "pull_request",
-                _pull_request(
-                    number=number, body=f"{CONSOLE}{path}/checkout-headline/history"
-                ),
-            )
+        await _sent(
+            api,
+            linked,
+            "pull_request",
+            _pull_request(body=f"{CONSOLE}/loops/checkout-headline/history"),
+        )
 
-        assert sorted(e["number"] for e in await _mentions(api)) == [1, 2]
+        assert len(await _mentions(api)) == 1
 
     async def test_the_same_link_on_another_host_doesnt(self, api, linked):
         await _sent(

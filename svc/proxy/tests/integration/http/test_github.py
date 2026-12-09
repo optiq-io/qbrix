@@ -61,7 +61,7 @@ ADA = "user-ada"
 BEN = "user-ben"
 ORIGIN = "https://qbrix.example.com"
 CONSOLE = "https://console.example.com"
-SETTINGS_PAGE = f"{CONSOLE}/next/settings/workspace/github"
+SETTINGS_PAGE = f"{CONSOLE}/settings/workspace/github"
 START = datetime(2026, 11, 24, 9, 0, tzinfo=timezone.utc)
 
 

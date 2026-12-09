@@ -23,6 +23,7 @@ from qbrixstore.postgres.session import get_session
 
 from proxysvc.config import ProxySettings
 from proxysvc.core.actor import Actor
+from proxysvc.core.console import github_settings_url
 from proxysvc.core.error import GitHubAlreadyConnectedError
 from proxysvc.core.error import GitHubNotConnectedError
 from proxysvc.core.error import GitHubSignatureError
@@ -137,7 +138,7 @@ class GitHubService:
 
     @property
     def settings_page(self) -> str:
-        return f"{self._settings.console_origin}/next/settings/workspace/github"
+        return github_settings_url(self._settings.console_origin)
 
     def events_url(self, events_token: str) -> str:
         return f"{self._origin}/api/v1/github/events/{events_token}"

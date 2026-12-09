@@ -8,7 +8,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "qbrix",
-  description: "Manage your bandit experiments, pools, and settings.",
+  description: "Your loops, metrics and changes.",
   icons: {
     icon: "/favicon.svg",
     apple: "/apple-touch-icon.png",

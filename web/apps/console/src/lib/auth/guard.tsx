@@ -3,18 +3,17 @@
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { useAuth } from "./context";
-import { AppShellSkeleton } from "@/components/shell/shell-skeleton";
 
 interface AuthGuardProps {
   children: React.ReactNode;
   requireAuth?: boolean;
-  fallback?: React.ReactNode;
+  fallback: React.ReactNode;
 }
 
 export function AuthGuard({
   children,
   requireAuth = true,
-  fallback = <AppShellSkeleton />,
+  fallback,
 }: AuthGuardProps) {
   const { user, loading } = useAuth();
   const router = useRouter();

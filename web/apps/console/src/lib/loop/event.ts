@@ -28,7 +28,7 @@ function tokens(entry: ChangeEntry): Token[] {
   return entry.pieces.map((piece): Token => {
     if (piece.kind === "actor") return { kind: "actor", actor: toActor(piece.actor) };
     if (piece.kind === "text") return { kind: "text", text: piece.text ?? "" };
-    if (piece.kind === "metric" && piece.name) return { kind: "metric", name: piece.name, href: routes.next.metric(piece.name) };
+    if (piece.kind === "metric" && piece.name) return { kind: "metric", name: piece.name, href: routes.metric(piece.name) };
     return { kind: piece.kind, name: piece.name ?? "" };
   });
 }
@@ -94,7 +94,7 @@ export function milestoneToHeaderEvent(event: LoopMilestone): HeaderEvent {
 
 function targetOf(entry: ChangeEntry): ChangeTarget {
   const named = entry.pieces.find((piece) => piece.kind === "loop" || piece.kind === "metric");
-  if (named?.kind === "metric" && named.name) return { kind: "metric", name: named.name, href: routes.next.metric(named.name) };
+  if (named?.kind === "metric" && named.name) return { kind: "metric", name: named.name, href: routes.metric(named.name) };
   if (named?.name) return { kind: "loop", name: named.name };
   const texts = entry.pieces.filter((piece) => piece.kind === "text");
   return { kind: "other", name: texts[1]?.text?.trim() ?? "" };

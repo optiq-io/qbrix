@@ -1,170 +1,108 @@
 "use client";
 
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useState,
-} from "react";
 import Link from "next/link";
-import { Pin, PinOff, X } from "lucide-react";
-import { AccentDot } from "@qbrix/ui/components/accent-dot";
+import { usePathname } from "next/navigation";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Target } from "lucide-react";
 import { cn } from "@qbrix/ui/lib/utils";
+import type { MenuItem } from "@qbrix/ui/next/menu";
+import { StateDot, type State } from "@qbrix/ui/next/state";
 import { routes } from "@/config/routes";
+import { pins as pinsApi } from "@/lib/api/pins";
+import { queryKeys } from "@/lib/api/query-keys";
+import type { Pin } from "@/lib/api/types";
+import { isNavActive } from "./nav";
 
-const STORAGE_KEY = "qbrix:pinned-experiments";
-// the panel gives the list a fixed band; beyond this it scrolls rather than
-// pushing the user chip off the bottom.
-const MAX_VISIBLE_HEIGHT = 190;
+const STATE: Record<string, State> = { live: "ok", paused: "part" };
 
-export type PinnedExperiment = { id: string; name: string };
-
-type PinnedState = {
-  pins: PinnedExperiment[];
-  isPinned: (id: string) => boolean;
-  toggle: (item: PinnedExperiment) => void;
-  unpin: (id: string) => void;
-};
-
-const PinnedContext = createContext<PinnedState | null>(null);
-
-function read(): PinnedExperiment[] {
-  try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return [];
-    return parsed.filter(
-      (p): p is PinnedExperiment =>
-        !!p && typeof p.id === "string" && typeof p.name === "string",
-    );
-  } catch {
-    // a hand-edited or half-written value shouldn't take the shell down
-    return [];
-  }
+function usePins() {
+  return useQuery({
+    queryKey: queryKeys.pins.all,
+    queryFn: pinsApi.list,
+    staleTime: 30_000,
+  });
 }
 
-// pinning is client-side only — no endpoint stores it, so the list lives in
-// localStorage and is deliberately not synced across devices.
-export function PinnedProvider({ children }: { children: React.ReactNode }) {
-  const [pins, setPins] = useState<PinnedExperiment[]>([]);
+/** what a loop's or metric's ⋯ menu needs to pin it */
+export function usePin(target: Pin): { pinned: boolean; menuItem: MenuItem } {
+  const queryClient = useQueryClient();
+  const { data } = usePins();
+  const pinned = data?.some((pin) => pin.kind === target.kind && pin.ref === target.ref) ?? false;
 
-  useEffect(() => {
-    setPins(read());
-  }, []);
+  const toggle = useMutation({
+    mutationFn: (next: boolean) =>
+      next ? pinsApi.pin(target.kind, target.ref) : pinsApi.unpin(target.kind, target.ref),
+    onMutate: async (next) => {
+      await queryClient.cancelQueries({ queryKey: queryKeys.pins.all });
+      const previous = queryClient.getQueryData<Pin[]>(queryKeys.pins.all);
+      const others = (previous ?? []).filter((pin) => pin.kind !== target.kind || pin.ref !== target.ref);
+      queryClient.setQueryData<Pin[]>(queryKeys.pins.all, next ? [...others, target] : others);
+      return { previous };
+    },
+    // not onError: that would replace the global toast a failed pin should show
+    onSettled: (_data, error, _next, context) => {
+      if (error) queryClient.setQueryData(queryKeys.pins.all, context?.previous);
+      queryClient.invalidateQueries({ queryKey: queryKeys.pins.all });
+    },
+  });
 
-  const persist = useCallback((next: PinnedExperiment[]) => {
-    setPins(next);
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-  }, []);
+  return {
+    pinned,
+    menuItem: { label: pinned ? "Unpin" : "Pin", onSelect: () => toggle.mutate(!pinned) },
+  };
+}
 
-  const isPinned = useCallback(
-    (id: string) => pins.some((p) => p.id === id),
-    [pins],
-  );
-
-  const unpin = useCallback(
-    (id: string) => persist(pins.filter((p) => p.id !== id)),
-    [pins, persist],
-  );
-
-  const toggle = useCallback(
-    (item: PinnedExperiment) =>
-      persist(
-        pins.some((p) => p.id === item.id)
-          ? pins.filter((p) => p.id !== item.id)
-          : [...pins, item],
-      ),
-    [pins, persist],
-  );
-
+export function PinnedList({ pins, pathname }: { pins: Pin[]; pathname: string | null }) {
   return (
-    <PinnedContext.Provider value={{ pins, isPinned, toggle, unpin }}>
-      {children}
-    </PinnedContext.Provider>
-  );
-}
-
-export function usePinned(): PinnedState {
-  const ctx = useContext(PinnedContext);
-  if (!ctx) throw new Error("usePinned must be used inside PinnedProvider");
-  return ctx;
-}
-
-// board `Console Shell` / Sidebar: a PINNED label over 36px rows, each a dot
-// and a name. the board tints two of four dots $accent and two $info against a
-// header reading "two have called a winner" — that is a convergence signal the
-// API does not expose, so the dot here is inert until it can be told the truth.
-export function PinnedSection({ currentId }: { currentId?: string }) {
-  const { pins, unpin } = usePinned();
-  if (pins.length === 0) return null;
-
-  return (
-    <div className="flex min-h-0 flex-col gap-[10px]">
-      <span className="px-[11px] font-mono text-[11.5px] uppercase tracking-[0.14em] text-text-faint">
-        Pinned
-      </span>
-      <div
-        className="flex flex-col gap-[2px] overflow-y-auto"
-        style={{ maxHeight: MAX_VISIBLE_HEIGHT }}
-      >
-        {pins.map((pin) => {
-          const active = pin.id === currentId;
-          return (
-            <div key={pin.id} className="group/pin relative">
-              <Link
-                href={routes.experimentDetail(pin.id)}
-                className={cn(
-                  "flex h-9 items-center gap-3 rounded-[9px] px-[11px] transition-colors",
-                  active ? "bg-bg-hover" : "hover:bg-bg-hover",
-                )}
-              >
-                <AccentDot size={7} tone="faint" />
-                <span
+    <>
+      {pins.length > 0 && (
+        <ul className="flex flex-col gap-0.5">
+          {pins.map((pin) => {
+            const href = pin.kind === "loop" ? routes.loop(pin.key) : routes.metric(pin.key);
+            const state = pin.state ? STATE[pin.state] : undefined;
+            const active = isNavActive(pathname, href);
+            return (
+              <li key={`${pin.kind}:${pin.ref}`}>
+                <Link
+                  href={href}
+                  aria-current={active ? "page" : undefined}
                   className={cn(
-                    "truncate pr-6 text-[14.5px]",
-                    active ? "text-text-primary" : "text-text-dim",
+                    "flex items-center gap-2 rounded-n-control px-2 py-1 n-body text-n-text-2 hover:bg-n-fill-1",
+                    active && "bg-n-fill-2 font-medium text-n-text-1 hover:bg-n-fill-2",
                   )}
                 >
-                  {pin.name}
-                </span>
-              </Link>
-              <button
-                type="button"
-                onClick={() => unpin(pin.id)}
-                aria-label={`Unpin ${pin.name}`}
-                className="absolute right-[9px] top-1/2 hidden -translate-y-1/2 items-center justify-center rounded p-1 text-text-faint transition-colors hover:text-text-secondary group-hover/pin:flex"
-              >
-                <X size={13} />
-              </button>
-            </div>
-          );
-        })}
-      </div>
-    </div>
+                  <span aria-hidden className="flex size-[15px] shrink-0 items-center justify-center">
+                    {pin.kind === "metric" ? (
+                      <Target size={15} className="text-n-text-2" />
+                    ) : (
+                      state && <StateDot state={state} className="size-[7px]" />
+                    )}
+                  </span>
+                  <span className={cn("min-w-0 flex-1 truncate", pin.kind === "metric" && "font-n-mono text-[12px]")}>
+                    {pin.name}
+                  </span>
+                  {pin.state && pin.state !== "live" && (
+                    <span className="n-label shrink-0 font-normal text-n-text-3">{pin.state}</span>
+                  )}
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      <p className="px-2 py-1.5 n-label font-normal text-n-text-3">Pin a loop or metric from its ⋯ menu</p>
+    </>
   );
 }
 
-// not drawn on any board: the design shows the pinned list but no way to add to
-// it. the toggle lives in the shell so pinning costs no page code.
-export function PinToggle({ experiment }: { experiment: PinnedExperiment }) {
-  const { isPinned, toggle } = usePinned();
-  const pinned = isPinned(experiment.id);
-  const Icon = pinned ? PinOff : Pin;
+export function PinnedSection() {
+  const pathname = usePathname();
+  const { data } = usePins();
 
   return (
-    <button
-      type="button"
-      onClick={() => toggle(experiment)}
-      aria-label={pinned ? "Unpin experiment" : "Pin experiment"}
-      title={pinned ? "Unpin from sidebar" : "Pin to sidebar"}
-      className={cn(
-        "flex size-8 items-center justify-center rounded-[7px] transition-colors hover:bg-bg-hover",
-        pinned ? "text-text-secondary" : "text-text-faint hover:text-text-dim",
-      )}
-    >
-      <Icon size={16} />
-    </button>
+    <>
+      <p className="px-2 py-1 n-label text-n-text-3">Pinned</p>
+      <PinnedList pins={data ?? []} pathname={pathname} />
+    </>
   );
 }

@@ -29,8 +29,7 @@ def _key(raw: str) -> str | None:
 
 def _link(console_origin: str) -> re.Pattern:
     return re.compile(
-        re.escape(console_origin.rstrip("/"))
-        + r"(?:/next)?/loops/([a-z0-9][a-z0-9_.-]*)",
+        re.escape(console_origin.rstrip("/")) + r"/loops/([a-z0-9][a-z0-9_.-]*)",
         re.IGNORECASE,
     )
 

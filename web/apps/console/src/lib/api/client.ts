@@ -11,7 +11,7 @@ const API_BASE = process.env.NEXT_PUBLIC_API_URL || "/api";
 // resource ids are `uuid4().hex` — 32 hex chars, no dashes
 const RESOURCE_ID = /^[0-9a-f]{32}$/i;
 
-/** ids in a tag value would give every experiment its own group, which is the
+/** ids in a tag value would give every resource its own group, which is the
     fastest way to make sentry's grouping useless. */
 function endpointTag(path: string): string {
   return path

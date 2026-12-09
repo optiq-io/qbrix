@@ -27,7 +27,7 @@ export function purgeQueryCache(): void {
 
 // sessionStorage, not localStorage, and that is the deliberate half of this.
 //
-// the cache holds a workspace's experiments, pools and analytics. sessionStorage
+// the cache holds a workspace's loops, metrics and changes. sessionStorage
 // is per-tab and dies with the tab, so it cannot outlive a sign-out in another
 // tab, cannot be read by the next person on a shared machine, and cannot serve
 // one tenant's rows to the account someone signs in as next. what it buys is the

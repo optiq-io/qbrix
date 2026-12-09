@@ -72,7 +72,7 @@ MIN_OPTIONS = 2
 _KEY = re.compile(r"[a-z0-9][a-z0-9_.-]*")
 _NOT_KEY = re.compile(r"[^a-z0-9]+")
 _GENERATED_MAX_LENGTH = KEY_MAX_LENGTH - len("-999")
-# the console's create page lives at /next/loops/new, so a loop with this key could never open
+# the console's create page lives at /loops/new, so a loop with this key could never open
 _RESERVED_LOOP_KEYS = frozenset({"new"})
 
 
