@@ -7,6 +7,8 @@ from unittest.mock import patch
 
 import pytest
 
+from proxysvc.core.error import SeatLimitError
+
 from svc.proxy.tests.unit.auth import test_auth_service as _core
 
 auth_service = _core.auth_service
@@ -196,7 +198,7 @@ class TestPlanCapsCreateInvite:
 
         p1, p2, p3 = self._patch_repos(user_repo, invite_repo, tenant_repo)
         with p1, p2, p3:
-            with pytest.raises(ValueError, match="seat limit reached"):
+            with pytest.raises(SeatLimitError, match="seat limit reached"):
                 await auth_service.create_invite(
                     tenant_id="t-1",
                     email="invitee@example.com",

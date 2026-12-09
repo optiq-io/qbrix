@@ -4,8 +4,11 @@ import { notFound } from "next/navigation";
 import { useAuth } from "@/lib/auth/context";
 import { AlertsPage } from "./alerts/alerts-page";
 import { ConnectionPage } from "./connection-page";
+import { GeneralPage } from "./general/general-page";
 import { GitHubPage } from "./github/github-page";
 import { KeysPage } from "./keys/keys-page";
+import { MembersPage } from "./members/members-page";
+import { ProfilePage } from "./profile/profile-page";
 import { findSection, isSettingsScope, type SettingsScope } from "./section";
 import { SettingsTitle } from "./settings-frame";
 import { ThemeSwitch } from "./theme-switch";
@@ -23,6 +26,9 @@ export function SettingsPage({ scope: rawScope, slug }: { scope: string; slug: s
   const { scope, section } = useSection(rawScope, slug);
 
   if (slug === "connections") return scope === "you" ? <YourConnections /> : <WorkspaceConnections />;
+  if (scope === "you" && slug === "profile") return <ProfilePage />;
+  if (scope === "workspace" && slug === "general") return <GeneralPage />;
+  if (scope === "workspace" && slug === "members") return <MembersPage />;
   if (scope === "workspace" && slug === "keys") return <KeysPage />;
   if (scope === "workspace" && slug === "alerts") return <AlertsPage />;
   if (scope === "workspace" && slug === "github") return <GitHubPage />;

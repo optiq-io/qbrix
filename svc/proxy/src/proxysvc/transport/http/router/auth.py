@@ -9,9 +9,13 @@ from fastapi import Depends
 from pydantic import BaseModel
 from pydantic import EmailStr
 
+from proxysvc.core.error import AlreadyMemberError
+from proxysvc.core.error import IncorrectPasswordError
 from proxysvc.core.error import InvalidIdentityError
 from proxysvc.core.error import InviteLimitError
+from proxysvc.core.error import InvitePendingError
 from proxysvc.core.error import LastAdminError
+from proxysvc.core.error import SeatLimitError
 from proxysvc.core.error import SignupClosedError
 from proxysvc.mod.auth import operator
 from proxysvc.config import settings
@@ -37,6 +41,10 @@ from proxysvc.transport.http.exception import UserNotFoundException
 from proxysvc.transport.http.exception import OwnMembershipException
 from proxysvc.transport.http.exception import LastAdminException
 from proxysvc.transport.http.exception import EmailChangeUnavailableException
+from proxysvc.transport.http.exception import IncorrectPasswordException
+from proxysvc.transport.http.exception import AlreadyMemberException
+from proxysvc.transport.http.exception import InvitePendingException
+from proxysvc.transport.http.exception import SeatLimitException
 
 logger = logging.getLogger(__name__)
 
@@ -585,8 +593,8 @@ async def change_password(
 
         logger.info(f"password changed for user {user.id}")
         return {"message": "password updated"}
-    except ValueError as e:
-        raise UnauthorizedException(str(e))
+    except IncorrectPasswordError as e:
+        raise IncorrectPasswordException(str(e))
     except UnauthorizedException:
         raise
     except Exception as e:
@@ -675,8 +683,8 @@ async def delete_account(
         return {"message": "account deleted"}
     except LastAdminError as e:
         raise LastAdminException(str(e))
-    except ValueError as e:
-        raise UnauthorizedException(str(e))
+    except IncorrectPasswordError as e:
+        raise IncorrectPasswordException(str(e))
     except UnauthorizedException, LastAdminException:
         raise
     except Exception as e:
@@ -962,6 +970,12 @@ async def create_invite(
         )
     except InviteLimitError as e:
         raise InviteLimitException(str(e), headers={"Retry-After": str(e.retry_after)})
+    except AlreadyMemberError as e:
+        raise AlreadyMemberException(str(e))
+    except InvitePendingError as e:
+        raise InvitePendingException(str(e))
+    except SeatLimitError as e:
+        raise SeatLimitException(str(e))
     except ValueError as e:
         raise BadRequestException(str(e))
     except BadRequestException:

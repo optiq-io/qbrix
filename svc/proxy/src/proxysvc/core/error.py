@@ -17,6 +17,22 @@ class LastAdminError(BaseAPIError):
     """raised when deleting the account of a workspace's only active admin."""
 
 
+class IncorrectPasswordError(BaseAPIError):
+    """raised when a signed-in person confirms an action with the wrong password."""
+
+
+class AlreadyMemberError(BaseAPIError):
+    """raised when inviting an email that already belongs to the workspace."""
+
+
+class InvitePendingError(BaseAPIError):
+    """raised when inviting an email that already has a pending invite."""
+
+
+class SeatLimitError(BaseAPIError):
+    """raised when an invite would take the workspace past its plan's seats."""
+
+
 class UsageLimitError(BaseAPIError):
     """raised when a tenant exceeds its included selection quota for the period."""
 

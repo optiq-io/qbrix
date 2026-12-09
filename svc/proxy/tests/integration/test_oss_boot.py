@@ -213,6 +213,7 @@ class TestNextSwitch:
             "/api/v1/connections/{connection_id}/levels",
             "/api/v1/connections/requests/{request_id}",
             "/api/v1/pins",
+            "/api/auth/workspace/invites/{invite_id}/resend",
             "/api/v1/pins/{kind}/{ref}",
             "/api/v1/changes",
             "/api/v1/changes/counts",
