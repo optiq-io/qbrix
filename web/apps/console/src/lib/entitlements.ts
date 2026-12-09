@@ -5,7 +5,7 @@ import { useAuth } from "@/lib/auth/context";
 import type { Edition } from "@/lib/api/types";
 
 // mirrors FEATURES in svc/proxy/src/proxysvc/core/entitlements.py
-export type Feature = "insights" | "event_log" | "rbac" | "sso";
+export type Feature = "rbac" | "sso";
 
 // the backend answers all three states, and the two closed ones differ:
 //
@@ -19,12 +19,8 @@ export type GateState = "granted" | "locked" | "absent";
 type Entitlements = {
   /** null until the profile lands, and for a signed-out visitor */
   edition: Edition | null;
-  isCloud: boolean;
   gate: (feature: Feature) => GateState;
-  hasInsights: boolean;
-  hasEvents: boolean;
   hasRBAC: boolean;
-  hasBilling: boolean;
 };
 
 export function useEntitlements(): Entitlements {
@@ -44,14 +40,7 @@ export function useEntitlements(): Entitlements {
 
   return {
     edition,
-    isCloud: edition === "cloud",
     gate,
-    hasInsights: gate("insights") === "granted",
-    // the audit/event router: workspace event log + per-experiment activity
-    hasEvents: gate("event_log") === "granted",
     hasRBAC: gate("rbac") === "granted",
-    // never feature-gated: a free tenant has to be able to reach billing in
-    // order to upgrade
-    hasBilling: edition === "cloud",
   };
 }

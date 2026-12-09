@@ -195,13 +195,13 @@ until the release PR moves them in. The site never reads that folder, and
 
 | Route | Description |
 |-------|-------------|
-| `/dashboard` | metrics, service health, active experiments |
-| `/experiments`, `/experiments/[id]` | experiment list and detail |
-| `/experiments/[id]/insights`, `/activity` | analytics; locked below the plan's tier in the cloud edition |
-| `/experiments/[id]/gate` | the experiment's feature gate; gates have no id of their own, so there is no `/gates` route |
-| `/pools` | pools |
-| `/developers/event-log` | live event log (analytics) |
-| `/settings` | profile, API keys, workspace, members, billing |
+| `/` | loops, the home page; `/loops` redirects here |
+| `/loops/new`, `/loops/[loop]` | creating a loop, and a loop's page (brief, delivery, cycles, history) |
+| `/inbox` | what waits on you, and what your connections and qbrix did |
+| `/metrics`, `/metrics/[metric]` | metrics |
+| `/changes`, `/changes/[id]` | every change in the workspace |
+| `/settings/you/*`, `/settings/workspace/*` | your settings, and the workspace's (members, keys, connections, alerts, GitHub) |
+| `/authorize` | approving an agent's connection |
 | `/invite` | invite acceptance |
 | `/checkout`, `/billing/*`, `/onboarding/billing` | cloud edition only, in `src/app/(ee)` |
 

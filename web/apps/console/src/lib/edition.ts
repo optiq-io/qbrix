@@ -11,10 +11,6 @@
 // the gate vocabulary is *not* here: `lib/entitlements.ts` owns it, because
 // `src/ee` reads it too and this file must not be part of a cycle.
 
-export { FeatureGate } from "@/ee/components/feature-gate";
-export { BillingTab } from "@/ee/components/settings/billing-tab";
-export { RoleUpgradeNote } from "@/ee/components/settings/role-upgrade-note";
-export { PlanLine } from "@/ee/components/shell/plan-line";
 export { planLabel } from "@/ee/lib/billing/plans";
 export { takeCheckoutRedirect } from "@/ee/lib/checkout/intent";
 

@@ -59,7 +59,7 @@ The console app is the EE (Enterprise Edition) web console. It authenticates use
 
 1. User opens the console's `/login` on the deployment's host
 2. Authenticates against proxysvc → JWT tokens stored client-side
-3. Lands on `/dashboard` → all API calls go to proxysvc under `/api` on the same host
+3. Lands on `/`, the loops page → all API calls go to proxysvc under `/api` on the same host
 
 ### Backend interaction
 

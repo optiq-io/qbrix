@@ -11,11 +11,6 @@ import type {
   DeleteAccountRequest,
   Workspace,
   UpdateWorkspaceRequest,
-  UserStats,
-  APIKey,
-  APIKeyCreateRequest,
-  APIKeyCreateResponse,
-  UpdateAPIKeyRequest,
   UpdateUserStatusRequest,
   UserListResponse,
   Invite,
@@ -81,36 +76,6 @@ export const auth = {
     });
   },
 
-  async listApiKeys(): Promise<APIKey[]> {
-    return apiFetch<APIKey[]>("/auth/api-keys");
-  },
-
-  async createApiKey(data: APIKeyCreateRequest): Promise<APIKeyCreateResponse> {
-    return apiFetch<APIKeyCreateResponse>("/auth/api-keys", {
-      method: "POST",
-      body: JSON.stringify(data),
-    });
-  },
-
-  async updateApiKey(id: string, data: UpdateAPIKeyRequest): Promise<APIKey> {
-    return apiFetch<APIKey>(`/auth/api-keys/${id}`, {
-      method: "PATCH",
-      body: JSON.stringify(data),
-    });
-  },
-
-  async rotateApiKey(id: string): Promise<APIKeyCreateResponse> {
-    return apiFetch<APIKeyCreateResponse>(`/auth/api-keys/${id}/rotate`, {
-      method: "POST",
-    });
-  },
-
-  async deleteApiKey(id: string): Promise<void> {
-    return apiFetch<void>(`/auth/api-keys/${id}`, {
-      method: "DELETE",
-    });
-  },
-
   async getWorkspace(): Promise<Workspace> {
     return apiFetch<Workspace>("/auth/workspace");
   },
@@ -126,16 +91,6 @@ export const auth = {
     return apiFetch<UserListResponse>(`/auth/workspace/members${buildQueryString(params ?? {})}`);
   },
 
-  async listUsers(params?: {
-    search?: string;
-    role?: string;
-    status_filter?: string;
-    limit?: number;
-    offset?: number;
-  }): Promise<UserListResponse> {
-    return apiFetch<UserListResponse>(`/auth/users${buildQueryString(params ?? {})}`);
-  },
-
   async updateUserRole(userId: string, role: string): Promise<{ message: string }> {
     return apiFetch<{ message: string }>(`/auth/users/${userId}/role`, {
       method: "PUT",
@@ -148,10 +103,6 @@ export const auth = {
       method: "PATCH",
       body: JSON.stringify(data),
     });
-  },
-
-  async getUserStats(): Promise<UserStats> {
-    return apiFetch<UserStats>("/auth/users/stats");
   },
 
   // invite methods

@@ -75,17 +75,17 @@ describe("history filters", () => {
   it("writes only what narrows, and keeps the open change", () => {
     expect(historyParams({ show: "all", who: null }).toString()).toBe("");
     expect(historyParams({ show: "changes", who: "qbrix" }).toString()).toBe("show=changes&who=qbrix");
-    expect(historyAddress("/next/loops/hero/history", { show: "notes", who: null }, { type: "change", id: "ch1" })).toBe(
-      "/next/loops/hero/history?show=notes&change=ch1",
+    expect(historyAddress("/loops/hero/history", { show: "notes", who: null }, { type: "change", id: "ch1" })).toBe(
+      "/loops/hero/history?show=notes&change=ch1",
     );
-    expect(historyAddress("/next/loops/hero/history", { show: "github", who: null }, { type: "mention", id: "m1" })).toBe(
-      "/next/loops/hero/history?show=github&mention=m1",
+    expect(historyAddress("/loops/hero/history", { show: "github", who: null }, { type: "mention", id: "m1" })).toBe(
+      "/loops/hero/history?show=github&mention=m1",
     );
     expect(addressedEntry(new URLSearchParams("mention=m1"))).toEqual({ type: "mention", id: "m1" });
     expect(addressedEntry(new URLSearchParams("change=ch1"))).toEqual({ type: "change", id: "ch1" });
     expect(addressedEntry(new URLSearchParams(""))).toBeNull();
-    expect(historyAddress("/next/loops/hero/history", { show: "all", who: null }, null)).toBe(
-      "/next/loops/hero/history",
+    expect(historyAddress("/loops/hero/history", { show: "all", who: null }, null)).toBe(
+      "/loops/hero/history",
     );
   });
 

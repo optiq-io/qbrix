@@ -1,4 +1,4 @@
 {
-  "routes": ["/next/changes", "/next/changes/[id]", "/next/loops/[loop]", "/next/loops/[loop]/history", "/next/metrics/[metric]"],
+  "routes": ["/changes", "/changes/[id]", "/loops/[loop]", "/loops/[loop]/history", "/metrics/[metric]", "/settings/[scope]/[section]"],
   "pending": []
 }

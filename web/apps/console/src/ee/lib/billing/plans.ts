@@ -1,16 +1,4 @@
-import type { Feature } from "@/lib/entitlements";
 import type { PlanTier } from "./types";
-
-// mirrors FEATURE_MIN_TIER in svc/proxy/src/proxysvc/ee/plans.py, and is only
-// ever used to name a tier in upsell copy. no gate consults it — a gate is the
-// backend's answer in `features` / `locked_features`, never a matrix re-derived
-// on the client.
-export const FEATURE_MIN_TIER: Record<Feature, PlanTier> = {
-  insights: "growth",
-  event_log: "scale",
-  rbac: "scale",
-  sso: "scale",
-};
 
 const TIERS: readonly string[] = [
   "free",

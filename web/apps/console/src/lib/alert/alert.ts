@@ -50,7 +50,7 @@ export function openFor(alert: Alert): number {
 export function alertTokens(alert: Alert): Token[] {
   return alert.pieces.map((piece): Token =>
     piece.kind === "loop"
-      ? { kind: "loop", name: piece.name ?? alert.loop.name, href: routes.next.loop(alert.loop.key) }
+      ? { kind: "loop", name: piece.name ?? alert.loop.name, href: routes.loop(alert.loop.key) }
       : { kind: "text", text: piece.text ?? "" },
   );
 }
@@ -82,7 +82,7 @@ export function recoveryEvent(alert: Alert): HeaderEvent | null {
     kind: `alert.${alert.signal}.recovered`,
     at: Date.parse(alert.resolved_at),
     pieces: [
-      { kind: "loop", name: alert.loop.name, href: routes.next.loop(alert.loop.key) },
+      { kind: "loop", name: alert.loop.name, href: routes.loop(alert.loop.key) },
       { kind: "text", text: `${RECOVERED_VERB[alert.signal]}, after ${duration(openFor(alert))}.` },
     ],
     source: "qbrix",

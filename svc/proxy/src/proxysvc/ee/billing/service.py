@@ -198,8 +198,7 @@ class BillingService:
             portal_session = await asyncio.to_thread(
                 self._stripe.billing_portal.Session.create,
                 customer=customer.stripe_customer_id,
-                return_url=return_url
-                or f"{settings.console_origin}/settings?tab=billing",
+                return_url=return_url or f"{settings.console_origin}/",
             )
 
             logger.info(f"created billing portal session for tenant {tenant_id}")

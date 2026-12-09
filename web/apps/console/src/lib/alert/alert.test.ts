@@ -49,7 +49,7 @@ describe("alertEvents", () => {
   it("pins an open alert at when it opened, with its signal as context", () => {
     const [event] = alertEvents([alert("a1")], NOW);
     expect(event).toMatchObject({ id: "a1", alert: true, source: "qbrix", context: "outcomes stopped", at: Date.parse(AT(9, 40)) });
-    expect(event.pieces[0]).toEqual({ kind: "loop", name: "Checkout headline", href: "/next/loops/checkout-headline" });
+    expect(event.pieces[0]).toEqual({ kind: "loop", name: "Checkout headline", href: "/loops/checkout-headline" });
   });
 
   it("reads a cleared warning as an ordinary item, saying how long it lasted", () => {

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { Authorize } from "@/components/next/authorize/authorize";
+import { Authorize } from "@/components/authorize/authorize";
 
 export const metadata: Metadata = {
   title: "Connect a client · qbrix",
