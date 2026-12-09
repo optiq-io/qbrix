@@ -98,10 +98,10 @@ class UnavailableException(BaseGRPCException):
 # domain-specific exceptions
 
 
-class ExperimentNotFoundException(NotFoundException):
-    """experiment resource not found."""
+class CycleNotFoundException(NotFoundException):
+    """motor has no cycle to select for."""
 
-    detail = "experiment not found"
+    detail = "cycle not found"
 
 
 class SignupClosedException(PermissionDeniedException):

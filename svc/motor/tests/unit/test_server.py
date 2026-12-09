@@ -11,7 +11,7 @@ from qbrixproto import motor_pb2
 
 from motorsvc.config import MotorSettings
 from motorsvc.server import MotorGRPCServicer
-from motorsvc.service import ExperimentNotFoundError
+from motorsvc.service import CycleNotFoundError
 from motorsvc.service import MotorService
 
 
@@ -76,9 +76,7 @@ class TestMotorGRPCServicerSelect:
         self, motor_settings, mock_grpc_context
     ):
         mock_service = AsyncMock(spec=MotorService)
-        mock_service.select.side_effect = ExperimentNotFoundError(
-            "experiment not found: exp-999"
-        )
+        mock_service.select.side_effect = CycleNotFoundError("cycle not found: exp-999")
 
         servicer = MotorGRPCServicer(mock_service)
 
@@ -136,9 +134,7 @@ class TestMotorGRPCServicerSelect:
         self, motor_settings, mock_grpc_context
     ):
         mock_service = AsyncMock(spec=MotorService)
-        mock_service.select.side_effect = ExperimentNotFoundError(
-            "experiment not found"
-        )
+        mock_service.select.side_effect = CycleNotFoundError("cycle not found")
 
         servicer = MotorGRPCServicer(mock_service)
 

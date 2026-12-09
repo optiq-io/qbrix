@@ -7,8 +7,28 @@ from fastapi.responses import JSONResponse
 
 from qbrixlog import get_logger
 
+from proxysvc.transport.http.router.alert import router as alert_router
 from proxysvc.transport.http.router.auth import router as auth_router
+from proxysvc.transport.http.router.change import router as change_router
+from proxysvc.transport.http.router.connection import router as connection_router
+from proxysvc.transport.http.router.engine import router as engine_router
+from proxysvc.transport.http.router.github import router as github_router
+from proxysvc.transport.http.router.inbox import router as inbox_router
+from proxysvc.transport.http.router.invite import router as invite_router
+from proxysvc.transport.http.router.key import router as key_router
+from proxysvc.transport.http.router.loop import router as loop_router
+from proxysvc.transport.http.router.metric import router as metric_router
+from proxysvc.transport.http.router.milestone import router as milestone_router
+from proxysvc.transport.http.router.oauth import request_router
+from proxysvc.transport.http.router.oauth import router as oauth_router
+from proxysvc.transport.http.router.outcome import router as outcome_router
+from proxysvc.transport.http.router.pin import router as pin_router
 from proxysvc.transport.http.router.runtime import router as runtime_router
+from proxysvc.transport.http.router.runtime import status_router
+from proxysvc.transport.http.router.select import router as select_router
+from proxysvc.transport.http.router.summary import router as summary_router
+from proxysvc.transport.http.router.track import router as track_router
+from proxysvc.transport.http.router.webhook import router as webhook_router
 from proxysvc.transport.http.exception import BaseAPIException
 from proxysvc.transport.http.exception.schema import ErrorResponse
 
@@ -21,8 +41,7 @@ from proxysvc.transport.http.request_id import RequestIdMiddleware
 from proxysvc.transport.http.auth.seed import seed_dev_user
 from proxysvc import edition
 from proxysvc.config import settings
-from proxysvc.next import next_lifespan
-from proxysvc.next import next_routes
+from proxysvc.transport.mcp import server as mcp
 
 __all__ = ["app"]
 
@@ -39,7 +58,7 @@ async def lifespan(application: FastAPI):  # noqa
         # startup, a seed failure here is a real bug, not an empty-db race.
         await seed_dev_user()
 
-    async with next_lifespan(application, settings):
+    async with mcp.running(application):
         logger.info("proxy http server initialized")
         yield
     logger.info("proxy http server terminated")
@@ -153,10 +172,32 @@ app.add_middleware(
 app.add_middleware(RequestIdMiddleware)
 
 app.include_router(auth_router, prefix="/api")
-app.include_router(runtime_router, prefix="/api/v1")
-
 edition.register_routes(app, settings)
-next_routes(app, settings)
+app.include_router(invite_router, prefix="/api")
+for router in (
+    runtime_router,
+    status_router,
+    metric_router,
+    loop_router,
+    engine_router,
+    select_router,
+    outcome_router,
+    track_router,
+    connection_router,
+    request_router,
+    pin_router,
+    change_router,
+    milestone_router,
+    alert_router,
+    summary_router,
+    inbox_router,
+    webhook_router,
+    key_router,
+    github_router,
+):
+    app.include_router(router, prefix="/api/v1")
+app.include_router(oauth_router)
+mcp.mount(app, settings)
 
 
 @app.exception_handler(BaseAPIException)

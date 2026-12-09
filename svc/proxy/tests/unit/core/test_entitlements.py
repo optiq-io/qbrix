@@ -7,6 +7,7 @@ not at the first request — when the cloud edition is asked for but absent.
 
 from __future__ import annotations
 
+import os
 import subprocess
 import sys
 
@@ -74,7 +75,10 @@ class TestEdition:
             [sys.executable, "-c", probe],
             capture_output=True,
             text=True,
-            env={"PROXY_EE_ENABLED": "false"},
+            env={
+                "PROXY_EE_ENABLED": "false",
+                "PROXY_DOCS_PATH": os.environ["PROXY_DOCS_PATH"],
+            },
         )
 
         assert result.returncode == 0, result.stderr

@@ -1,4 +1,4 @@
-"""integration tests for the workspace's week, a qbrix next surface.
+"""integration tests for the workspace's week.
 
 invariants verified:
   the read carries each live, paused and committed loop, never a draft or a
@@ -12,7 +12,7 @@ invariants verified:
   than a week named. change counts cover the range. since defaults to seven
   days, and one in the future or further back than thirty days is refused
   with what to pass. the number of queries doesn't grow with the loops. it is
-  never another workspace's, and with next off the route doesn't exist.
+  never another workspace's.
 """
 
 from __future__ import annotations
@@ -25,7 +25,6 @@ from datetime import timezone
 import pytest_asyncio
 from sqlalchemy import update
 
-import proxysvc.config
 import qbrixstore.postgres.session as _session_module
 from qbrixstore.event import MilestoneEvent
 from qbrixstore.postgres.models import Alert
@@ -38,7 +37,6 @@ from proxysvc.core.actor import Actor
 from proxysvc.mod.safety.rule import OUTCOMES_STOPPED
 from proxysvc.mod.safety.service import CLEARED
 from proxysvc.mod.safety.service import AlertService
-from proxysvc.next import next_routes
 
 from svc.proxy.tests.integration.http.conftest import as_tenant
 from svc.proxy.tests.integration.http.test_loop_read import _counting
@@ -67,10 +65,7 @@ EVIDENCE = {
 
 
 @pytest_asyncio.fixture
-async def api(wired_app, client, next_enabled):
-    app = wired_app.app
-    routes = list(app.router.routes)
-    next_routes(app, proxysvc.config.settings)
+async def api(wired_app, client):
     async with _session_module.get_session() as session:
         session.add(
             User(
@@ -90,7 +85,6 @@ async def api(wired_app, client, next_enabled):
         actor=ADA,
     )
     yield client
-    app.router.routes[:] = routes
 
 
 def _now_ms() -> int:
@@ -459,8 +453,3 @@ class TestBoundaries:
 
         assert week["loops"] == []
         assert week["changes"]["total"] == 0
-
-    async def test_with_next_off_the_route_does_not_exist(self, client):
-        resp = await client.get("/api/v1/summary")
-
-        assert resp.status_code == 404

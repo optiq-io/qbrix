@@ -4,10 +4,13 @@ ifneq (,$(wildcard ./.env))
 endif
 
 COMPOSE_DEV := docker compose -f docker-compose.dev.yml
+PROXY_PUBLIC_URL ?= http://localhost:8080
+PROXY_DEV_ENV := PROXY_POSTGRES_HOST=localhost PROXY_REDIS_HOST=localhost PROXY_MOTOR_HOST=localhost \
+	PROXY_CLICKHOUSE_HOST=localhost PROXY_RUNENV=dev PROXY_PUBLIC_URL=$(PROXY_PUBLIC_URL) PROXY_DOCS_PATH=$(CURDIR)
 
 .PHONY: help proto install test lint fmt clean \
         infra infra-down \
-        dev dev-proxy dev-next dev-next-tunnel dev-motor dev-cortex dev-trace dev-meter \
+        dev dev-proxy dev-tunnel dev-motor dev-cortex dev-trace dev-meter \
         docker docker-build docker-build-no-cache docker-up docker-down docker-logs docker-ps \
         docker-ee docker-ee-build docker-ee-build-no-cache docker-ee-up docker-ee-down docker-ee-logs \
         migrate db-reset clickhouse-reset \
@@ -28,8 +31,7 @@ help:
 	@echo "  make infra-down           Stop infrastructure"
 	@echo "  make dev                  Start all services locally (requires infra)"
 	@echo "  make dev-proxy            Start proxy service only"
-	@echo "  make dev-next             Start proxy service with qbrix next switched on"
-	@echo "  make dev-next-tunnel      dev-next behind a cloudflared quick tunnel GitHub can reach"
+	@echo "  make dev-tunnel           dev-proxy behind a cloudflared quick tunnel GitHub can reach"
 	@echo "  make dev-motor            Start motor service only"
 	@echo "  make dev-cortex           Start cortex service only"
 	@echo "  make dev-trace            Start trace service only"
@@ -93,8 +95,7 @@ infra-down:
 dev: infra migrate
 	@echo "Starting all services..."
 	@set -m; \
-	PROXY_POSTGRES_HOST=localhost PROXY_REDIS_HOST=localhost PROXY_MOTOR_HOST=localhost PROXY_CLICKHOUSE_HOST=localhost PROXY_RUNENV=dev \
-	uv run python -m proxysvc.cli serve & \
+	$(PROXY_DEV_ENV) uv run python -m proxysvc.cli serve & \
 	P1=$$!; \
 	MOTOR_REDIS_HOST=localhost \
 	uv run python -m motorsvc.cli & \
@@ -109,13 +110,9 @@ dev: infra migrate
 	wait
 
 dev-proxy:
-	PROXY_POSTGRES_HOST=localhost PROXY_REDIS_HOST=localhost PROXY_MOTOR_HOST=localhost PROXY_CLICKHOUSE_HOST=localhost PROXY_RUNENV=dev \
-	uv run python -m proxysvc.cli serve
+	$(PROXY_DEV_ENV) uv run python -m proxysvc.cli serve
 
-dev-next:
-	PROXY_NEXT_ENABLED=true PROXY_PUBLIC_URL=http://localhost:8080 PROXY_DOCS_PATH=$(CURDIR) $(MAKE) dev-proxy
-
-dev-next-tunnel:
+dev-tunnel:
 	@command -v cloudflared >/dev/null || { echo "cloudflared is not installed: brew install cloudflared"; exit 1; }
 	@LOG=$$(mktemp); \
 	cloudflared tunnel --no-autoupdate --url http://localhost:8080 >$$LOG 2>&1 & \
@@ -125,7 +122,7 @@ dev-next-tunnel:
 		kill -0 $$T 2>/dev/null || { cat $$LOG; exit 1; }; sleep 1; \
 	done; \
 	echo "GitHub reaches this install at $$URL"; \
-	PROXY_NEXT_ENABLED=true PROXY_PUBLIC_URL=$$URL PROXY_DOCS_PATH=$(CURDIR) $(MAKE) dev-proxy
+	$(MAKE) dev-proxy PROXY_PUBLIC_URL=$$URL
 
 dev-motor:
 	MOTOR_REDIS_HOST=localhost \

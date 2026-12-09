@@ -1,4 +1,4 @@
-"""integration tests for outcome(request_id, value), a qbrix next surface.
+"""integration tests for outcome(request_id, value).
 
 invariants verified:
   a valid outcome publishes one metric event for exactly its decision, with
@@ -19,11 +19,9 @@ from datetime import timezone
 import pytest
 import pytest_asyncio
 
-import proxysvc.config
 from proxysvc.core.actor import Actor
 from proxysvc.mod.loop.token import Decision
 from proxysvc.mod.loop.token import DecisionToken
-from proxysvc.next import next_routes
 
 TENANT = "dev-tenant"
 ACTOR = Actor.member("user-ada")
@@ -35,11 +33,8 @@ OPTIONS = [
 
 
 @pytest_asyncio.fixture
-async def api(wired_app, client, next_enabled):
-    """the client with the next routes mounted, and a metric of every type."""
-    app = wired_app.app
-    routes = list(app.router.routes)
-    next_routes(app, proxysvc.config.settings)
+async def api(wired_app, client):
+    """the client, and a metric of every type."""
     for name, metric_type, score_range in [
         ("purchase", "conversion", None),
         ("items", "count", None),
@@ -55,7 +50,6 @@ async def api(wired_app, client, next_enabled):
             actor=ACTOR,
         )
     yield client
-    app.router.routes[:] = routes
 
 
 async def _decision(wired_app, api, metric: str = "purchase") -> tuple[dict, str]:

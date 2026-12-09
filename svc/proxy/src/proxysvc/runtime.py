@@ -101,22 +101,21 @@ class ProxyRuntime:
         self._key_invalidation.register(self._auth_service.evict_api_key)
         await self._key_invalidation.start()
 
-        if self._settings.next_enabled:
-            await self._follow_minors()
-            self._safety = SafetyWatch(
-                self._proxy_service.redis,
-                self._proxy_service.loops,
-                interval_sec=self._settings.safety_interval_sec,
-                alerts=AlertPass(self._proxy_service.redis),
-            )
-            await self._safety.start()
-            self._dispatch = WebhookDispatch(
-                self._proxy_service.redis,
-                self._proxy_service.webhooks,
-                console_origin=self._settings.console_origin,
-                interval_sec=self._settings.webhook_interval_sec,
-            )
-            await self._dispatch.start()
+        await self._follow_minors()
+        self._safety = SafetyWatch(
+            self._proxy_service.redis,
+            self._proxy_service.loops,
+            interval_sec=self._settings.safety_interval_sec,
+            alerts=AlertPass(self._proxy_service.redis),
+        )
+        await self._safety.start()
+        self._dispatch = WebhookDispatch(
+            self._proxy_service.redis,
+            self._proxy_service.webhooks,
+            console_origin=self._settings.console_origin,
+            interval_sec=self._settings.webhook_interval_sec,
+        )
+        await self._dispatch.start()
 
         logger.info("proxy runtime started")
 
@@ -159,15 +158,9 @@ class ProxyRuntime:
             raise RuntimeError("PROXY_JWT_SECRET_KEY must be set in production")
         if self._settings.token_secret == "change-me-in-production":
             raise RuntimeError("PROXY_TOKEN_SECRET must be set in production")
-        if self._settings.next_enabled and self._settings.secret_box_key in (
-            "",
-            "change-me-in-production",
-        ):
-            raise RuntimeError("PROXY_SECRET_BOX_KEY must be set when next is on")
-        if (
-            self._settings.next_enabled
-            and len(self._settings.secret_box_key) < SECRET_BOX_KEY_MIN_LENGTH
-        ):
+        if self._settings.secret_box_key in ("", "change-me-in-production"):
+            raise RuntimeError("PROXY_SECRET_BOX_KEY must be set in production")
+        if len(self._settings.secret_box_key) < SECRET_BOX_KEY_MIN_LENGTH:
             raise RuntimeError(
                 f"PROXY_SECRET_BOX_KEY must be at least {SECRET_BOX_KEY_MIN_LENGTH} "
                 f"characters; generate one with openssl rand -hex 32"

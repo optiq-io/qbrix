@@ -158,7 +158,6 @@ def change_to_dict(change: Change) -> dict:
         "evidence": change.evidence,
         "before": change.before,
         "after": change.after,
-        "learning": change.learning,
         "status": change.status,
         "undoable": is_undoable(change.kind, change.before, change.after)
         and change.status == "applied",

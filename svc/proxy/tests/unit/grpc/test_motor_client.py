@@ -14,7 +14,7 @@ from qbrixproto import motor_pb2
 from qbrixproto import motor_pb2_grpc
 
 from proxysvc.config import MotorClientSettings
-from proxysvc.core.error import ExperimentNotFoundError
+from proxysvc.core.error import CycleNotFoundError
 from proxysvc.transport.grpc.client import MotorClient
 
 
@@ -23,7 +23,7 @@ class _Motor(motor_pb2_grpc.MotorServiceServicer):
         if request.experiment_id == "slow":
             await asyncio.sleep(5)
         if request.experiment_id == "missing":
-            await context.abort(grpc.StatusCode.NOT_FOUND, "experiment not found")
+            await context.abort(grpc.StatusCode.NOT_FOUND, "cycle not found")
         return motor_pb2.SelectResponse(
             arm=common_pb2.Arm(id="arm-1", name="control", index=0),
             policy="BetaTSPolicy",
@@ -72,5 +72,5 @@ async def test_a_hung_motor_ends_at_the_deadline(motor):
 
 
 async def test_not_found_becomes_a_domain_error(motor):
-    with pytest.raises(ExperimentNotFoundError):
+    with pytest.raises(CycleNotFoundError):
         await select(motor, "missing")

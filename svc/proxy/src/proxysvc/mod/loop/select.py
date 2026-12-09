@@ -23,7 +23,7 @@ from proxysvc.config import ProxySettings
 from proxysvc.core.entitlements import Entitlements
 from proxysvc.core.error import BaseAPIError
 from proxysvc.core.error import DecisionContextError
-from proxysvc.core.error import ExperimentNotFoundError
+from proxysvc.core.error import CycleNotFoundError
 from proxysvc.core.error import LoopNotFoundError
 from proxysvc.core.events import EventEmitter
 from proxysvc.mod.loop.delivery import Exclusion
@@ -67,7 +67,7 @@ def _classify(error: Exception) -> tuple[SelectOutcome, SelectErrorReason | None
     """whose failure a select error is: the caller's, or qbrix's and why. a
     live loop's cycle that motor can't find is qbrix's misconfiguration, never
     the caller's unknown id."""
-    if isinstance(error, ExperimentNotFoundError):
+    if isinstance(error, CycleNotFoundError):
         return SelectOutcome.ERROR, SelectErrorReason.CONFIG
     if isinstance(error, BaseAPIError):
         return SelectOutcome.CLIENT, None

@@ -1,4 +1,4 @@
-"""integration tests for the workspace's changes and undo, a qbrix next surface.
+"""integration tests for the workspace's changes and undo.
 
 invariants verified:
   the list holds every change in the workspace, newest first, and never another
@@ -21,14 +21,12 @@ import pytest
 import pytest_asyncio
 from sqlalchemy import select
 
-import proxysvc.config
 import qbrixstore.postgres.session as _session_module
 from qbrixstore.postgres.models import Change
 
 from proxysvc.core.actor import Actor
 from proxysvc.core.error import ChangeConflictError
 from proxysvc.mod.change.undo import Undoing
-from proxysvc.next import next_routes
 from proxysvc.transport.http.auth.dependencies import get_actor
 
 from svc.proxy.tests.integration.http.conftest import as_tenant
@@ -53,14 +51,10 @@ OPTIONS = [
 
 
 @pytest_asyncio.fixture
-async def api(wired_app, client, next_enabled):
-    app = wired_app.app
-    routes = list(app.router.routes)
-    next_routes(app, proxysvc.config.settings)
+async def api(wired_app, client):
     resp = await client.post("/api/v1/metrics", json=PURCHASE)
     assert resp.status_code == 201, resp.text
     yield client
-    app.router.routes[:] = routes
 
 
 async def _loop(api, name: str = "Pricing page CTA") -> dict:

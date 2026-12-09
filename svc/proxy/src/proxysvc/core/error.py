@@ -7,8 +7,8 @@ class BaseAPIError(Exception):
     pass
 
 
-class ExperimentNotFoundError(BaseAPIError):
-    """raised when selecting for an experiment that does not exist."""
+class CycleNotFoundError(BaseAPIError):
+    """raised when motor has no cycle to select for."""
 
     pass
 

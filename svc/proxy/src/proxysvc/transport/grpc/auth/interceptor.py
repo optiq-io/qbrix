@@ -137,48 +137,25 @@ class AuthInterceptor(grpc.aio.ServerInterceptor):
     async def _authenticate_api_key(
         self, plain_key: str, method: str, apply_rate_limit: bool = True
     ) -> GRPCAuthContext:
-        """validate api key and resolve its principal: with next on the
-        workspace, otherwise the key's creator."""
+        """validate api key and resolve its principal, the workspace."""
         api_key = await operator.auth_operator.validate_api_key(plain_key)
         if not api_key:
             raise _AuthError("invalid api key")
 
-        if self._settings.next_enabled:
-            if method not in KEY_METHODS:
-                raise _KeyRefused()
-            if (
-                apply_rate_limit
-                and not await operator.auth_operator.check_key_rate_limit(api_key)
-            ):
-                raise _AuthError(
-                    f"rate limit exceeded: {api_key.rate_limit_per_minute} requests per minute"
-                )
-            return GRPCAuthContext(
-                tenant_id=api_key.tenant_id,
-                user_id="",
-                role="",
-                api_key_id=api_key.id,
-                source=api_key.source,
-            )
-
-        user = await operator.auth_operator.get_user(api_key.user_id)
-        if not user or not user.is_active:
-            raise _AuthError("user account is inactive")
-
-        if (
-            apply_rate_limit
-            and not await operator.auth_operator.check_api_key_rate_limit(api_key)
+        if method not in KEY_METHODS:
+            raise _KeyRefused()
+        if apply_rate_limit and not await operator.auth_operator.check_key_rate_limit(
+            api_key
         ):
             raise _AuthError(
                 f"rate limit exceeded: {api_key.rate_limit_per_minute} requests per minute"
             )
-
         return GRPCAuthContext(
-            tenant_id=user.tenant_id,
-            user_id=user.id,
-            role=user.role,
-            scopes=api_key.scopes,
+            tenant_id=api_key.tenant_id,
+            user_id="",
+            role="",
             api_key_id=api_key.id,
+            source=api_key.source,
         )
 
     @staticmethod
@@ -215,7 +192,7 @@ class _AuthError(Exception):
 
 
 class _KeyRefused(Exception):
-    """a key calling off the request path with next on."""
+    """a key calling off the request path."""
 
 
 def _wrap_handler(handler, auth_ctx: GRPCAuthContext):

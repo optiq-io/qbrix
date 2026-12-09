@@ -5,7 +5,7 @@ from unittest.mock import AsyncMock, MagicMock
 import grpc
 
 from proxysvc.core.error import (
-    ExperimentNotFoundError,
+    CycleNotFoundError,
     TokenError,
     TokenExpiredError,
     TokenInvalidError,
@@ -97,7 +97,7 @@ class TestUnaryUnaryExceptionMapping:
 
     async def test_experiment_not_found_error_maps_to_not_found(self):
         async def behavior(request, context):
-            raise ExperimentNotFoundError("experiment not found: exp-9")
+            raise CycleNotFoundError("cycle not found: exp-9")
 
         wrapper = _wrap_unary_unary(behavior)
         context = _make_context()

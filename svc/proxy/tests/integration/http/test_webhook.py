@@ -1,4 +1,4 @@
-"""integration tests for the workspace webhook, a qbrix next surface.
+"""integration tests for the workspace webhook.
 
 invariants verified:
   an admin sets the url and gets the signing secret once: no later read
@@ -44,7 +44,6 @@ from proxysvc.core.actor import Actor
 from proxysvc.mod.webhook.sender import WebhookSender
 from proxysvc.mod.webhook.service import UNREADABLE
 from proxysvc.mod.webhook.service import WebhookService
-from proxysvc.next import next_routes
 from proxysvc.transport.http.auth.dependencies import get_actor
 
 from svc.proxy.tests.integration.http.conftest import as_tenant
@@ -102,7 +101,7 @@ def _service(wired_app, receiver: _Receiver, *, edition="cloud", box_key=None):
 
 
 @pytest_asyncio.fixture
-async def receiver(wired_app, next_enabled) -> _Receiver:
+async def receiver(wired_app) -> _Receiver:
     receiver = _Receiver()
     wired_app.svc._webhook_service = _service(wired_app, receiver)
     return receiver
@@ -111,8 +110,6 @@ async def receiver(wired_app, next_enabled) -> _Receiver:
 @pytest_asyncio.fixture
 async def api(wired_app, client, receiver):
     app = wired_app.app
-    routes = list(app.router.routes)
-    next_routes(app, proxysvc.config.settings)
     async with get_session() as session:
         session.add(Tenant(id=TENANT, name="Acme", slug="acme"))
         session.add(Tenant(id=OTHER_TENANT, name="Other", slug="other"))
@@ -128,7 +125,6 @@ async def api(wired_app, client, receiver):
             )
     with as_tenant(app, tenant_id=TENANT, user_id=ADA, role="admin"):
         yield client
-    app.router.routes[:] = routes
 
 
 def _verifies(request: httpx.Request, secret: str) -> bool:

@@ -1,4 +1,4 @@
-"""integration tests for loops, a qbrix next surface.
+"""integration tests for loops.
 
 invariants verified:
   a loop is created as a draft owned by the person behind the actor, with a
@@ -52,7 +52,6 @@ from proxysvc.core.error import ChangeConflictError
 from proxysvc.core.error import ChangeNotUndoableError
 from proxysvc.core.error import LoopStateError
 from proxysvc.mod.loop.repository import LoopRepository
-from proxysvc.next import next_routes
 from proxysvc.transport.http.auth.dependencies import get_actor
 
 from svc.proxy.tests.integration.http.conftest import as_tenant
@@ -80,15 +79,11 @@ HEADLINE = {
 
 
 @pytest_asyncio.fixture
-async def loops(wired_app, client, next_enabled):
-    """the client, with the next routes mounted and a metric to improve."""
-    app = wired_app.app
-    routes = list(app.router.routes)
-    next_routes(app, proxysvc.config.settings)
+async def loops(wired_app, client):
+    """the client, and a metric to improve."""
     resp = await client.post("/api/v1/metrics", json=PURCHASE)
     assert resp.status_code == 201, resp.text
     yield client
-    app.router.routes[:] = routes
 
 
 async def _create(client, **overrides) -> dict:

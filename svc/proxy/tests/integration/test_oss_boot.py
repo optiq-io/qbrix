@@ -1,6 +1,6 @@
 """what a self-hosted proxy process mounts, and what it refuses to load.
 
-the edition and the next switch are read while modules import and the http
+the edition is read while modules import and the http
 app is a module-level singleton, so each case boots a fresh process through
 `probe/oss_boot.py` and asserts on what that process reports about itself.
 """
@@ -20,10 +20,12 @@ PROBE = Path(__file__).resolve().parents[1] / "probe" / "oss_boot.py"
 
 BILLING_PREFIX = "/api/v1/ee/billing"
 
-# today's product, with next off. a route or grpc service that appears here
-# without a deliberate edit was mounted outside proxysvc/next.py.
-TODAY_ROUTES = frozenset(
+# everything a self-hosted proxy serves. a route or grpc service that appears
+# here was mounted on purpose, with this table edited alongside.
+ROUTES = frozenset(
     {
+        "/.well-known/oauth-authorization-server",
+        "/.well-known/oauth-protected-resource/mcp",
         "/api/auth/account",
         "/api/auth/api-keys",
         "/api/auth/api-keys/{api_key_id}",
@@ -49,20 +51,81 @@ TODAY_ROUTES = frozenset(
         "/api/auth/workspace",
         "/api/auth/workspace/invites",
         "/api/auth/workspace/invites/{invite_id}",
+        "/api/auth/workspace/invites/{invite_id}/resend",
         "/api/auth/workspace/members",
         "/api/health",
+        "/api/v1/alerts",
+        "/api/v1/changes",
+        "/api/v1/changes/counts",
+        "/api/v1/changes/{change_id}",
+        "/api/v1/changes/{change_id}/approve",
+        "/api/v1/changes/{change_id}/decline",
+        "/api/v1/changes/{change_id}/undo",
+        "/api/v1/connections",
+        "/api/v1/connections/requests/{request_id}",
+        "/api/v1/connections/{connection_id}",
+        "/api/v1/connections/{connection_id}/levels",
+        "/api/v1/engines",
+        "/api/v1/github",
+        "/api/v1/github/connect",
+        "/api/v1/github/created",
+        "/api/v1/github/events/{events_token}",
+        "/api/v1/github/installed",
+        "/api/v1/inbox",
+        "/api/v1/inbox/count",
+        "/api/v1/keys",
+        "/api/v1/keys/{key_id}",
+        "/api/v1/keys/{key_id}/rotate",
+        "/api/v1/loops",
+        "/api/v1/loops/{loop}",
+        "/api/v1/loops/{loop}/commit",
+        "/api/v1/loops/{loop}/context",
+        "/api/v1/loops/{loop}/cycles",
+        "/api/v1/loops/{loop}/cycles/reset",
+        "/api/v1/loops/{loop}/delivery",
+        "/api/v1/loops/{loop}/edits",
+        "/api/v1/loops/{loop}/edits/check",
+        "/api/v1/loops/{loop}/history",
+        "/api/v1/loops/{loop}/history/counts",
+        "/api/v1/loops/{loop}/launch",
+        "/api/v1/loops/{loop}/notes",
+        "/api/v1/loops/{loop}/pause",
+        "/api/v1/loops/{loop}/preview",
+        "/api/v1/loops/{loop}/reopen",
+        "/api/v1/loops/{loop}/results",
+        "/api/v1/loops/{loop}/resume",
+        "/api/v1/loops/{loop}/retire",
+        "/api/v1/metrics",
+        "/api/v1/metrics/{metric}",
+        "/api/v1/milestones",
+        "/api/v1/outcome",
+        "/api/v1/pins",
+        "/api/v1/pins/{kind}/{ref}",
         "/api/v1/runtime/cortex/health",
         "/api/v1/runtime/motor/health",
         "/api/v1/runtime/redis/health",
+        "/api/v1/runtime/status",
+        "/api/v1/select",
+        "/api/v1/summary",
+        "/api/v1/track",
+        "/api/v1/webhook",
+        "/api/v1/webhook/secret",
+        "/api/v1/webhook/test",
         "/health",
         "/info",
+        "/mcp",
+        "/oauth/authorize",
+        "/oauth/register",
+        "/oauth/revoke",
+        "/oauth/token",
     }
 )
 
-TODAY_GRPC_SERVICES = frozenset(
+GRPC_SERVICES = frozenset(
     {
         "grpc.reflection.v1alpha.ServerReflection",
         "qbrix.auth.AuthService",
+        "qbrix.loop.LoopService",
     }
 )
 
@@ -93,12 +156,11 @@ def run_probe(env: dict[str, str]) -> subprocess.CompletedProcess[str]:
     )
 
 
-def boot(*, ee: bool = False, next_: bool = False) -> dict:
-    """boot one proxy process under the given switches and return its report."""
+def boot(*, ee: bool = False) -> dict:
+    """boot one proxy process under the given edition and return its report."""
     result = run_probe(
         {
             "PROXY_EE_ENABLED": "true" if ee else "false",
-            "PROXY_NEXT_ENABLED": "true" if next_ else "false",
             "PROXY_CLICKHOUSE_HOST": "localhost",
         }
     )
@@ -116,11 +178,6 @@ def oss() -> dict:
     return boot()
 
 
-@pytest.fixture(scope="module")
-def oss_with_next() -> dict:
-    return boot(next_=True)
-
-
 class TestBoot:
     def test_the_process_starts_and_stops(self, oss):
         assert "/health" in oss["routes"]
@@ -136,12 +193,11 @@ class TestCloudPluginStaysOut:
         assert mounted(oss["routes"], BILLING_PREFIX) == []
 
 
-class TestDocsAreRequiredWithNext:
+class TestDocsAreRequired:
     def test_boot_refuses_missing_docs_and_names_the_folder(self, tmp_path):
         result = run_probe(
             {
                 "PROXY_EE_ENABLED": "false",
-                "PROXY_NEXT_ENABLED": "true",
                 "PROXY_CLICKHOUSE_HOST": "localhost",
                 "PROXY_DOCS_PATH": str(tmp_path),
             }
@@ -149,17 +205,6 @@ class TestDocsAreRequiredWithNext:
 
         assert result.returncode != 0
         assert f"no docs pages in {tmp_path / 'docs-next'}" in result.stderr
-
-    def test_without_next_the_docs_are_never_read(self, tmp_path):
-        result = run_probe(
-            {
-                "PROXY_EE_ENABLED": "false",
-                "PROXY_CLICKHOUSE_HOST": "localhost",
-                "PROXY_DOCS_PATH": str(tmp_path),
-            }
-        )
-
-        assert result.returncode == 0, result.stderr
 
 
 class TestClickhouseIsRequired:
@@ -170,84 +215,9 @@ class TestClickhouseIsRequired:
         assert "PROXY_CLICKHOUSE_HOST must be set" in result.stderr
 
 
-class TestNextSwitch:
-    def test_off_mounts_exactly_todays_routes(self, oss):
-        assert set(oss["routes"]) == TODAY_ROUTES
+class TestSurface:
+    def test_mounts_exactly_these_routes(self, oss):
+        assert set(oss["routes"]) == ROUTES
 
-    def test_off_serves_exactly_todays_grpc_services(self, oss):
-        assert set(oss["grpc_services"]) == TODAY_GRPC_SERVICES
-
-    def test_on_keeps_todays_surface(self, oss_with_next):
-        assert set(oss_with_next["routes"]) >= TODAY_ROUTES
-        assert set(oss_with_next["grpc_services"]) >= TODAY_GRPC_SERVICES
-
-    def test_on_mounts_the_next_routes(self, oss_with_next):
-        assert set(oss_with_next["routes"]) - TODAY_ROUTES == {
-            "/api/v1/metrics",
-            "/api/v1/engines",
-            "/api/v1/metrics/{metric}",
-            "/api/v1/loops",
-            "/api/v1/loops/{loop}",
-            "/api/v1/loops/{loop}/launch",
-            "/api/v1/loops/{loop}/commit",
-            "/api/v1/loops/{loop}/reopen",
-            "/api/v1/loops/{loop}/retire",
-            "/api/v1/loops/{loop}/pause",
-            "/api/v1/loops/{loop}/resume",
-            "/api/v1/loops/{loop}/cycles",
-            "/api/v1/loops/{loop}/cycles/reset",
-            "/api/v1/loops/{loop}/delivery",
-            "/api/v1/loops/{loop}/context",
-            "/api/v1/loops/{loop}/preview",
-            "/api/v1/loops/{loop}/edits",
-            "/api/v1/loops/{loop}/edits/check",
-            "/api/v1/loops/{loop}/history",
-            "/api/v1/loops/{loop}/history/counts",
-            "/api/v1/loops/{loop}/notes",
-            "/api/v1/loops/{loop}/results",
-            "/api/v1/select",
-            "/api/v1/outcome",
-            "/api/v1/track",
-            "/api/v1/connections",
-            "/api/v1/connections/{connection_id}",
-            "/api/v1/connections/{connection_id}/levels",
-            "/api/v1/connections/requests/{request_id}",
-            "/api/v1/pins",
-            "/api/auth/workspace/invites/{invite_id}/resend",
-            "/api/v1/pins/{kind}/{ref}",
-            "/api/v1/changes",
-            "/api/v1/changes/counts",
-            "/api/v1/changes/{change_id}",
-            "/api/v1/changes/{change_id}/undo",
-            "/api/v1/changes/{change_id}/approve",
-            "/api/v1/changes/{change_id}/decline",
-            "/api/v1/milestones",
-            "/api/v1/alerts",
-            "/api/v1/summary",
-            "/api/v1/inbox",
-            "/api/v1/inbox/count",
-            "/api/v1/webhook",
-            "/api/v1/webhook/secret",
-            "/api/v1/webhook/test",
-            "/api/v1/keys",
-            "/api/v1/keys/{key_id}",
-            "/api/v1/keys/{key_id}/rotate",
-            "/api/v1/github",
-            "/api/v1/github/connect",
-            "/api/v1/github/created",
-            "/api/v1/github/installed",
-            "/api/v1/github/events/{events_token}",
-            "/api/v1/runtime/status",
-            "/.well-known/oauth-authorization-server",
-            "/oauth/register",
-            "/oauth/authorize",
-            "/oauth/token",
-            "/oauth/revoke",
-            "/mcp",
-            "/.well-known/oauth-protected-resource/mcp",
-        }
-
-    def test_on_mounts_the_next_grpc_services(self, oss_with_next):
-        assert set(oss_with_next["grpc_services"]) - TODAY_GRPC_SERVICES == {
-            "qbrix.loop.LoopService",
-        }
+    def test_serves_exactly_these_grpc_services(self, oss):
+        assert set(oss["grpc_services"]) == GRPC_SERVICES

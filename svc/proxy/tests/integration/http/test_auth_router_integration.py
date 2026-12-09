@@ -24,7 +24,6 @@ from httpx import AsyncClient
 import proxysvc.config as _config_module
 import proxysvc.mod.auth.operator as _op_module
 import proxysvc.mod.auth.service as _service_module
-from proxysvc.next import next_routes
 
 
 @pytest_asyncio.fixture
@@ -414,7 +413,7 @@ class TestAPIKeyLifecycle:
     ):
         """
         invariant: a freshly created api key (via X-API-Key header) is accepted
-        by the middleware and GET /api/v1/runtime/redis/health returns 200.
+        by the middleware, and refused with 403 off the request path.
         """
         login_data = await _register_and_login(
             auth_client,
@@ -436,7 +435,7 @@ class TestAPIKeyLifecycle:
             headers={"X-API-Key": raw_key},
         )
 
-        assert protected_response.status_code == 200
+        assert protected_response.status_code == 403
 
     async def test_deleted_api_key_returns_401_on_subsequent_use(
         self, auth_client: AsyncClient, app_with_db
@@ -445,7 +444,7 @@ class TestAPIKeyLifecycle:
         invariant: after DELETE /api/auth/api-keys/{id}, the deactivated key is
         rejected by the middleware with 401 on subsequent protected endpoint calls.
 
-        lifecycle: create → use (200) → delete → use again (401).
+        lifecycle: create → use (403, known) → delete → use again (401).
         """
         login_data = await _register_and_login(
             auth_client,
@@ -470,7 +469,7 @@ class TestAPIKeyLifecycle:
             "/api/v1/runtime/redis/health",
             headers={"X-API-Key": raw_key},
         )
-        assert pre_delete.status_code == 200
+        assert pre_delete.status_code == 403
 
         # delete the key
         delete_response = await auth_client.delete(
@@ -554,7 +553,7 @@ class TestAPIKeyRotation:
             "/api/v1/runtime/redis/health",
             headers={"X-API-Key": old_key},
         )
-        assert pre_rotate.status_code == 200
+        assert pre_rotate.status_code == 403
 
         # rotate the key
         rotate_response = await auth_client.post(
@@ -575,7 +574,7 @@ class TestAPIKeyRotation:
     ):
         """
         invariant: the new key issued by rotation is accepted by the middleware.
-        GET /api/v1/runtime/redis/health with new key → 200.
+        GET /api/v1/runtime/redis/health with new key → 403, off its path.
         """
         login_data = await _register_and_login(
             auth_client,
@@ -605,7 +604,7 @@ class TestAPIKeyRotation:
             headers={"X-API-Key": new_key},
         )
 
-        assert post_rotate_new.status_code == 200
+        assert post_rotate_new.status_code == 403
 
 
 # ── scenario 5: member role → 403 on PATCH /api/auth/workspace ───────────────
@@ -1174,12 +1173,8 @@ class TestPasswordAndInviteRefusals:
 
 
 @pytest_asyncio.fixture
-async def resend_client(auth_client, wired_app, next_enabled):
-    app = wired_app.app
-    routes = list(app.router.routes)
-    next_routes(app, _config_module.settings)
+async def resend_client(auth_client, wired_app):
     yield auth_client
-    app.router.routes[:] = routes
 
 
 async def _pending(client: AsyncClient, header: dict) -> list[dict]:

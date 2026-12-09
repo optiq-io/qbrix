@@ -1,4 +1,4 @@
-"""integration tests for the safety watch, a qbrix next surface.
+"""integration tests for the safety watch.
 
 invariants verified:
   a live loop pauses when more than 5% of its select calls over 10 minutes
@@ -22,7 +22,6 @@ import pytest
 import pytest_asyncio
 from sqlalchemy import update
 
-import proxysvc.config
 from qbrixstore.postgres.models import Loop
 from qbrixstore.postgres.session import get_session
 from qbrixstore.redis.health import SelectErrorReason
@@ -32,7 +31,6 @@ from proxysvc.core.actor import Actor
 from proxysvc.mod.loop.repository import LoopRepository
 from proxysvc.mod.safety.watch import LEASE
 from proxysvc.mod.safety.watch import SafetyWatch
-from proxysvc.next import next_routes
 
 TENANT = "dev-tenant"
 ACTOR = Actor.member("user-ada")
@@ -44,11 +42,8 @@ OPTIONS = [
 
 
 @pytest_asyncio.fixture
-async def api(wired_app, client, next_enabled):
-    """the client with the next routes mounted, and a metric to improve."""
-    app = wired_app.app
-    routes = list(app.router.routes)
-    next_routes(app, proxysvc.config.settings)
+async def api(wired_app, client):
+    """the client, and a metric to improve."""
     await wired_app.svc.create_metric(
         TENANT,
         name="purchase",
@@ -58,7 +53,6 @@ async def api(wired_app, client, next_enabled):
         actor=ACTOR,
     )
     yield client
-    app.router.routes[:] = routes
 
 
 @pytest.fixture

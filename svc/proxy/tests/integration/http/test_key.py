@@ -1,4 +1,4 @@
-"""integration tests for the workspace's keys, a qbrix next surface.
+"""integration tests for the workspace's keys.
 
 invariants verified:
   an admin creates a key for an app and environment and gets its secret once;
@@ -28,7 +28,6 @@ from qbrixstore.postgres.models import User
 from qbrixstore.postgres.session import get_session
 
 from proxysvc.mod.auth import operator
-from proxysvc.next import next_routes
 
 from svc.proxy.tests.integration.http.conftest import as_tenant
 
@@ -39,10 +38,8 @@ BEN = "user-ben"
 
 
 @pytest_asyncio.fixture
-async def api(wired_app, client, next_enabled):
+async def api(wired_app, client):
     app = wired_app.app
-    routes = list(app.router.routes)
-    next_routes(app, proxysvc.config.settings)
     async with get_session() as session:
         session.add(Tenant(id=TENANT, name="Acme", slug="acme"))
         session.add(Tenant(id=OTHER_TENANT, name="Other", slug="other"))
@@ -58,7 +55,6 @@ async def api(wired_app, client, next_enabled):
             )
     with as_tenant(app, tenant_id=TENANT, user_id=ADA, role="admin"):
         yield client
-    app.router.routes[:] = routes
 
 
 async def _create(api, app="shop", environment="production") -> dict:

@@ -120,21 +120,16 @@ low-latency while parameter updates are eventually consistent.
 
 ### Editions
 
-Two independent switches. The ledger is not one of them: trace and ClickHouse are
-part of every install, and the proxy refuses to boot without
-`PROXY_CLICKHOUSE_HOST`.
+One switch. The ledger is not behind it: trace and ClickHouse are part of every
+install, and the proxy refuses to boot without `PROXY_CLICKHOUSE_HOST`.
 
 - **`PROXY_EE_ENABLED`** loads the cloud plugin `proxysvc/ee/`: billing, plan tiers
   (`ee/plans.py`), the selection quota (`ee/metering/`), `PlanEntitlements`. Core
   reads plans only through `core/entitlements.Entitlements`; self-hosted gets
   `UnlimitedEntitlements` (no caps, no quota).
-- **`PROXY_NEXT_ENABLED`** turns qbrix next on, off until the release. Next routes
-  and gRPC services mount only through `proxysvc/next.py` (`next_routes`,
-  `next_servicers`), and `/api/auth/config` reports it as `next`. With it off, the
-  proxy's route table and gRPC services are frozen in
-  `tests/integration/test_oss_boot.py`, so anything mounted elsewhere fails CI.
-  The suite runs with it off; the `next_enabled` fixture turns it on for one test.
-  `make dev-next` runs the proxy with it on.
+
+The proxy's route table and gRPC services are frozen in
+`tests/integration/test_oss_boot.py`: anything mounted without editing it fails CI.
 
 `proxysvc/edition.py` is the only core module that may name `proxysvc.ee`. It
 imports nothing from it when EE is off, and fails at boot if EE is on but the
@@ -385,7 +380,7 @@ PROXY_EE_ENABLED=false uv run pytest svc/proxy   # self-hosted edition
 make infra                          # postgres, redis and clickhouse (docker-compose.dev.yml)
 make dev                            # infra, migrations, then all services locally
 make dev-proxy                      # or one service: dev-motor, dev-cortex, dev-trace, dev-meter
-make dev-next                       # the proxy with qbrix next switched on
+make dev-tunnel                     # dev-proxy behind a cloudflared quick tunnel
 
 make docker                         # full stack in containers, built from source
 make docker-ee                      # plus the cloud edition (meter)
@@ -412,7 +407,7 @@ pnpm check-docs:next                              # docs-next/, unpublished unti
 
 Test config: `asyncio_mode = "auto"`, `--import-mode=importlib`,
 `--strict-markers`. Tests substitute aiosqlite for Postgres, and the suite
-conftest turns both edition switches on unless the environment sets them.
+conftest turns the cloud edition on unless the environment sets it.
 
 **Migrations:** after changing `lib/store/qbrixstore/postgres/models.py`:
 
@@ -502,7 +497,6 @@ are the reference. The ones that change behaviour most:
 | `PROXY_RUNENV` | `dev` bypasses auth (default `dev`) |
 | `PROXY_EE_ENABLED` | cloud edition (default `false`) |
 | `PROXY_CLICKHOUSE_HOST` | required; the proxy refuses to boot without it |
-| `PROXY_NEXT_ENABLED` | qbrix next routes and services (default `false`, until the release) |
 | `PROXY_SIGNUP_MODE` | `open`, `first-user` (default) or `invite-only` |
 | `PROXY_EMAIL_PROVIDER` | `auto` (default), `resend`, `smtp` or `none`; with no provider, new accounts are auto-verified |
 | `PROXY_CONSOLE_URL` | the console origin used in email links |

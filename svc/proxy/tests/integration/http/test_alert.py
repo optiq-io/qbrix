@@ -1,4 +1,4 @@
-"""integration tests for alerts, a qbrix next surface.
+"""integration tests for alerts.
 
 invariants verified:
   a deciding loop whose outcomes stopped opens one outcomes_stopped warning,
@@ -31,7 +31,6 @@ from sqlalchemy import func
 from sqlalchemy import select
 from sqlalchemy import update
 
-import proxysvc.config
 from qbrixstore.postgres.models import Alert
 from qbrixstore.postgres.models import Change
 from qbrixstore.postgres.models import Cycle
@@ -53,7 +52,6 @@ from proxysvc.mod.safety.rule import OUTCOMES_STOPPED
 from proxysvc.mod.safety.service import AlertService
 from proxysvc.mod.safety.watch import SafetyWatch
 from svc.proxy.tests.integration.http.conftest import as_tenant
-from proxysvc.next import next_routes
 
 TENANT = "dev-tenant"
 ADA = Actor.member("user-ada")
@@ -68,10 +66,7 @@ OPTIONS = [
 
 
 @pytest_asyncio.fixture
-async def api(wired_app, client, next_enabled):
-    app = wired_app.app
-    routes = list(app.router.routes)
-    next_routes(app, proxysvc.config.settings)
+async def api(wired_app, client):
     await wired_app.svc.create_metric(
         TENANT,
         name="purchase",
@@ -81,7 +76,6 @@ async def api(wired_app, client, next_enabled):
         actor=ADA,
     )
     yield client
-    app.router.routes[:] = routes
 
 
 @pytest.fixture
@@ -524,13 +518,6 @@ class TestRead:
         assert resp.status_code == 200, resp.text
         (alert,) = resp.json()["health"]["alerts"]
         assert alert["signal"] == OUTCOMES_STOPPED
-
-
-class TestSwitchedOff:
-    async def test_the_route_is_absent(self, client):
-        resp = await client.get("/api/v1/alerts")
-
-        assert resp.status_code == 404
 
 
 class TestIntake:

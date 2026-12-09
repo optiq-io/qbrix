@@ -111,7 +111,7 @@ tests for `MotorService` which orchestrates selection logic.
 - lifecycle (start/stop)
 - redis connection management
 - select retrieves experiment from redis
-- select raises error when experiment not found
+- select raises error when the cycle is not found
 - select gets or creates agent
 - select calls agent.select with context
 - select returns arm info

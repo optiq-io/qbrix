@@ -1,4 +1,4 @@
-"""integration tests for signing connections in over oauth 2.1, a qbrix next surface.
+"""integration tests for signing connections in over oauth 2.1.
 
 invariants verified:
   a client that registers itself and a client identified by a metadata
@@ -33,7 +33,6 @@ import pytest_asyncio
 from sqlalchemy import select
 from sqlalchemy import update
 
-import proxysvc.config
 from qbrixstore.postgres import session as session_module
 from qbrixstore.postgres.models import Connection
 from qbrixstore.postgres.models import ConnectionToken
@@ -44,7 +43,6 @@ from proxysvc.core.actor import Actor
 from proxysvc.core.error import ConnectionRateLimitedError
 from proxysvc.core.error import ConnectionTokenInvalidError
 from proxysvc.mod.oauth.cimd import CIMDFetcher
-from proxysvc.next import next_routes
 from proxysvc.transport.http.auth.dependencies import get_actor
 
 from svc.proxy.tests.integration.http.conftest import as_tenant
@@ -86,8 +84,8 @@ async def _public_resolver(host: str) -> list[str]:
 
 
 @pytest_asyncio.fixture
-async def oauth(wired_app, client, next_enabled):
-    """the client, with the next routes mounted, two workspaces of people, and
+async def oauth(wired_app, client):
+    """the client, two workspaces of people, and
     a metadata document served from the public internet."""
     async with session_module.get_session() as session:
         for tenant in (TENANT, OTHER_TENANT):
@@ -108,11 +106,7 @@ async def oauth(wired_app, client, next_enabled):
     svc._cimd = CIMDFetcher(resolver=_public_resolver, transport=_document_transport())
     svc._build_services()
 
-    app = wired_app.app
-    routes = list(app.router.routes)
-    next_routes(app, proxysvc.config.settings)
     yield client
-    app.router.routes[:] = routes
 
 
 def _pkce() -> tuple[str, str]:

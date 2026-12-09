@@ -87,7 +87,7 @@ As soon as an event arrives, the warning goes away.
 A tunnel gives a local install a public `https` address. With [cloudflared](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/) installed, from the repository:
 
 ```bash
-make dev-next-tunnel
+make dev-tunnel
 ```
 
 It opens a quick tunnel to `localhost:8080`, needing no Cloudflare account, and starts the proxy with `PROXY_PUBLIC_URL` set to the tunnel's address. A quick tunnel's address changes every time it starts, so an app created through one stops receiving events when the tunnel closes. Disconnect it before you stop.

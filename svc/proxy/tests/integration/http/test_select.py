@@ -1,4 +1,4 @@
-"""integration tests for select(loop, context), a qbrix next surface.
+"""integration tests for select(loop, context).
 
 invariants verified:
   a draft or paused loop answers its fallback with its reason, no request_id,
@@ -33,11 +33,9 @@ import grpc
 import pytest
 import pytest_asyncio
 
-import proxysvc.config
 from proxysvc.core.error import UsageLimitError
 from proxysvc.core.actor import Actor
 from proxysvc.mod.loop.token import DecisionToken
-from proxysvc.next import next_routes
 
 TENANT = "dev-tenant"
 ACTOR = Actor.member("user-ada")
@@ -49,11 +47,8 @@ OPTIONS = [
 
 
 @pytest_asyncio.fixture
-async def api(wired_app, client, next_enabled):
-    """the client with the next routes mounted, and a metric to improve."""
-    app = wired_app.app
-    routes = list(app.router.routes)
-    next_routes(app, proxysvc.config.settings)
+async def api(wired_app, client):
+    """the client, and a metric to improve."""
     await wired_app.svc.create_metric(
         TENANT,
         name="purchase",
@@ -63,7 +58,6 @@ async def api(wired_app, client, next_enabled):
         actor=ACTOR,
     )
     yield client
-    app.router.routes[:] = routes
 
 
 async def _loop(wired_app, *, launch: bool = False, **overrides) -> dict:
@@ -364,10 +358,10 @@ class TestLive:
         ] == 0
 
     async def test_a_cycle_motor_cant_find_is_qbrixs_error(self, wired_app, api):
-        from proxysvc.core.error import ExperimentNotFoundError
+        from proxysvc.core.error import CycleNotFoundError
 
         loop = await _loop(wired_app, launch=True)
-        wired_app.motor_mock.select.side_effect = ExperimentNotFoundError()
+        wired_app.motor_mock.select.side_effect = CycleNotFoundError()
 
         resp = await _select(api, loop["key"])
         await _settled(wired_app)

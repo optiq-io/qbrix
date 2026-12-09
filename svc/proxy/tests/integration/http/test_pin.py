@@ -1,4 +1,4 @@
-"""integration tests for pins, a qbrix next surface.
+"""integration tests for pins.
 
 invariants verified:
   a pin belongs to one person: it lists for them in the order they pinned, with
@@ -17,9 +17,7 @@ from sqlalchemy import select
 from sqlalchemy import update
 from sqlalchemy.exc import IntegrityError
 
-import proxysvc.config
 from proxysvc.core.actor import Actor
-from proxysvc.next import next_routes
 from proxysvc.transport.http.auth.dependencies import get_actor
 from qbrixstore.postgres.models import Change
 from qbrixstore.postgres.models import Loop
@@ -48,13 +46,9 @@ HEADLINE = {
 
 
 @pytest_asyncio.fixture
-async def pins(wired_app, client, next_enabled):
-    """the client, with the next routes mounted on the app for this test only."""
-    app = wired_app.app
-    routes = list(app.router.routes)
-    next_routes(app, proxysvc.config.settings)
+async def pins(wired_app, client):
+    """the client."""
     yield client
-    app.router.routes[:] = routes
 
 
 async def _metric(client) -> dict:

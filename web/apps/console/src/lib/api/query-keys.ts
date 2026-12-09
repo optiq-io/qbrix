@@ -29,7 +29,7 @@ export const queryKeys = {
     }) => ["workspace", "invites", params ?? {}] as const,
   },
 
-  // resource: connections (qbrix next)
+  // resource: connections
   connections: {
     all: ["connections"] as const,
     list: ["connections", "list"] as const,
@@ -37,12 +37,12 @@ export const queryKeys = {
     levels: (id: string) => ["connections", "levels", id] as const,
   },
 
-  // resource: pins (qbrix next)
+  // resource: pins
   pins: {
     all: ["pins"] as const,
   },
 
-  // resource: loops (qbrix next)
+  // resource: loops
   loops: {
     all: ["loops"] as const,
     list: ["loops", "list"] as const,

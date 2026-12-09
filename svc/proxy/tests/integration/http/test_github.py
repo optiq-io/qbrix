@@ -1,5 +1,5 @@
-"""integration tests for connecting a workspace's own github app, a qbrix
-next surface, against a fake github.
+"""integration tests for connecting a workspace's own github app, against a
+fake github.
 
 invariants verified:
   an admin gets a manifest naming this install's addresses and asking only
@@ -50,7 +50,6 @@ from qbrixstore.postgres.session import get_session
 from proxysvc.core.actor import Actor
 from proxysvc.mod.github.client import GitHubClient
 from proxysvc.mod.github.service import GitHubService
-from proxysvc.next import next_routes
 from proxysvc.transport.http.auth.dependencies import get_actor
 
 from svc.proxy.tests.integration.http.conftest import as_tenant
@@ -198,7 +197,7 @@ def _service(wired_app, github: _GitHub, clock: _Clock, *, origin=ORIGIN):
 
 
 @pytest_asyncio.fixture
-async def github(wired_app, next_enabled) -> _GitHub:
+async def github(wired_app) -> _GitHub:
     return _GitHub()
 
 
@@ -212,8 +211,6 @@ async def clock(wired_app, github) -> _Clock:
 @pytest_asyncio.fixture
 async def api(wired_app, client, clock):
     app = wired_app.app
-    routes = list(app.router.routes)
-    next_routes(app, proxysvc.config.settings)
     async with get_session() as session:
         session.add(Tenant(id=TENANT, name="Acme", slug="acme"))
         session.add(Tenant(id=OTHER_TENANT, name="Other", slug="other"))
@@ -232,7 +229,6 @@ async def api(wired_app, client, clock):
             )
     with as_tenant(app, tenant_id=TENANT, user_id=ADA, role="admin"):
         yield client
-    app.router.routes[:] = routes
 
 
 def _query(url: str) -> dict[str, str]:
