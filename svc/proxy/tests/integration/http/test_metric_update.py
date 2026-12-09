@@ -1,4 +1,4 @@
-"""integration tests for changing and deleting a metric, a qbrix next surface.
+"""integration tests for changing and deleting a metric.
 
 invariants verified:
   a new window is a minor version that every loop using the metric serves at
@@ -18,11 +18,9 @@ from __future__ import annotations
 import pytest
 import pytest_asyncio
 
-import proxysvc.config
 from proxysvc.core.actor import Actor
 from proxysvc.core.error import ChangeConflictError
 from proxysvc.core.error import ChangeNotUndoableError
-from proxysvc.next import next_routes
 
 TENANT = "dev-tenant"
 UNDOER = Actor.member("user-undo", request_id="req-undo")
@@ -36,15 +34,11 @@ SIGNUP = {"name": "signup", "semantic": "a new account", "type": "conversion"}
 
 
 @pytest_asyncio.fixture
-async def metrics(wired_app, client, next_enabled):
-    app = wired_app.app
-    routes = list(app.router.routes)
-    next_routes(app, proxysvc.config.settings)
+async def metrics(wired_app, client):
     for metric in (PURCHASE, SIGNUP):
         resp = await client.post("/api/v1/metrics", json=metric)
         assert resp.status_code == 201, resp.text
     yield client
-    app.router.routes[:] = routes
 
 
 async def _loop(client, name: str, *, then: tuple[str, ...] = ()) -> dict:

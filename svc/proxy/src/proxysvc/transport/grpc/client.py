@@ -8,7 +8,7 @@ from qbrixproto import common_pb2
 from qbrixproto import motor_pb2
 from qbrixproto import motor_pb2_grpc
 from proxysvc.config import MotorClientSettings, CortexClientSettings
-from proxysvc.core.error import ExperimentNotFoundError
+from proxysvc.core.error import CycleNotFoundError
 
 logger = logging.getLogger(__name__)
 
@@ -112,7 +112,7 @@ class MotorClient:
             )
         except grpc.aio.AioRpcError as e:
             if e.code() == grpc.StatusCode.NOT_FOUND:
-                raise ExperimentNotFoundError(e.details()) from e
+                raise CycleNotFoundError(e.details()) from e
             raise
         result = {
             "arm": {

@@ -73,6 +73,6 @@ Signing a client in uses OAuth 2.1, which requires HTTPS everywhere except `loca
 
 A client describes itself at a URL on the public internet, which qbrix fetches when the client signs in. An install that can't reach the internet still works: the client registers itself instead.
 
-Asking in your client relies on the API's secret box key, `PROXY_SECRET_BOX_KEY` (`SECRET_BOX_KEY` in the Docker Compose `.env`). `bin/selfhost-init` and the Helm chart generate it; an install from before this release adds a long random value by hand, and the API won't start with qbrix next on without one. Never change it once set.
+Asking in your client relies on the API's secret box key, `PROXY_SECRET_BOX_KEY` (`SECRET_BOX_KEY` in the Docker Compose `.env`). `bin/selfhost-init` and the Helm chart generate it; an install from before this release adds a long random value by hand, and the API won't start without one. Never change it once set.
 
 To change a connection's limits, set `PROXY_MCP_CALLS_PER_MINUTE` (default `120`) and `PROXY_MCP_CHANGES_PER_MINUTE` (default `30`). Both must be at least `1`, and the API won't start otherwise. The cap on changes only binds below the cap on calls. With the Helm chart, pass them through `proxy.extraEnv`.

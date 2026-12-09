@@ -1,4 +1,4 @@
-"""integration tests for a person's inbox, a qbrix next surface.
+"""integration tests for a person's inbox.
 
 invariants verified:
   waiting holds the changes the reader's own connections asked for, oldest
@@ -12,8 +12,7 @@ invariants verified:
   safety pauses and warnings alike, for every role, until they recover; a
   person's pause is no alert. a viewer gets alerts only and a count of
   nothing. the count equals waiting and runs one statement. a source added
-  to the registry lands in its section. it is never another workspace's, and
-  with next off the routes don't exist.
+  to the registry lands in its section. it is never another workspace's.
 """
 
 from __future__ import annotations
@@ -27,7 +26,6 @@ import pytest
 import pytest_asyncio
 from sqlalchemy import update
 
-import proxysvc.config
 import qbrixstore.postgres.session as _session_module
 from qbrixstore.postgres.models import Alert
 from qbrixstore.postgres.models import Change
@@ -39,7 +37,6 @@ from proxysvc.mod.safety.repository import AlertRepository
 from proxysvc.mod.safety.rule import OUTCOMES_STOPPED
 from proxysvc.mod.safety.service import CLEARED
 from proxysvc.mod.safety.service import AlertService
-from proxysvc.next import next_routes
 
 from svc.proxy.tests.integration.http.conftest import as_tenant
 from svc.proxy.tests.integration.http.test_loop_read import _counting
@@ -78,14 +75,10 @@ STOPPED = {
 
 
 @pytest_asyncio.fixture
-async def api(wired_app, client, next_enabled):
-    app = wired_app.app
-    routes = list(app.router.routes)
-    next_routes(app, proxysvc.config.settings)
+async def api(wired_app, client):
     resp = await client.post("/api/v1/metrics", json=PURCHASE)
     assert resp.status_code == 201, resp.text
     yield client
-    app.router.routes[:] = routes
 
 
 async def _draft(api, name: str = "Pricing page CTA") -> dict:
@@ -481,9 +474,3 @@ class TestBoundaries:
 
         inbox = resp.json()
         assert inbox["waiting"] == inbox["alerts"] == []
-
-    @pytest.mark.parametrize("path", ["/api/v1/inbox", "/api/v1/inbox/count"])
-    async def test_with_next_off_the_routes_do_not_exist(self, client, path):
-        resp = await client.get(path)
-
-        assert resp.status_code == 404

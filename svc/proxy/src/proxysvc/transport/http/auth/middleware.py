@@ -112,12 +112,12 @@ class AuthMiddleware(BaseHTTPMiddleware):
                 request.state.tenant_id = api_key.tenant_id
             else:
                 if not await self._ensure_scoped_permission(
-                    api_key, user, request.method, request.url.path
+                    user, request.method, request.url.path
                 ):
                     raise InsufficientScopesException()
 
-                request.state.api_key = api_key
-                request.state.user_id = api_key.user_id if api_key else user.id
+                request.state.api_key = None
+                request.state.user_id = user.id
                 request.state.user = user
                 request.state.tenant_id = user.tenant_id
 
@@ -225,8 +225,7 @@ class AuthMiddleware(BaseHTTPMiddleware):
     async def _ensure_request_auth(
         request: Request, skip_rate_limit: bool = False
     ) -> Tuple[Optional[APIKey], Optional[User]]:
-        """the key and its creator, or a workspace key and no user with next
-        on, or no key and the signed-in user."""
+        """a workspace key and no user, or no key and the signed-in user."""
         api_key_header = request.headers.get("X-API-Key")
 
         if api_key_header:
@@ -279,32 +278,17 @@ class AuthMiddleware(BaseHTTPMiddleware):
     @staticmethod
     async def _key_principal(
         request: Request, api_key: APIKey, skip_rate_limit: bool
-    ) -> Tuple[APIKey, Optional[User]]:
-        if settings.next_enabled:
-            if (request.method, request.url.path) not in KEY_ROUTES:
-                raise ForbiddenException(KEY_REFUSED)
-            if (
-                not skip_rate_limit
-                and not await operator.auth_operator.check_key_rate_limit(api_key)
-            ):
-                raise RateLimitedException(
-                    f"rate limit exceeded: {api_key.rate_limit_per_minute} requests per minute"
-                )
-            return api_key, None
-
+    ) -> Tuple[APIKey, None]:
+        if (request.method, request.url.path) not in KEY_ROUTES:
+            raise ForbiddenException(KEY_REFUSED)
         if (
             not skip_rate_limit
-            and not await operator.auth_operator.check_api_key_rate_limit(api_key)
+            and not await operator.auth_operator.check_key_rate_limit(api_key)
         ):
             raise RateLimitedException(
                 f"rate limit exceeded: {api_key.rate_limit_per_minute} requests per minute"
             )
-
-        user = await operator.auth_operator.get_user(api_key.user_id)
-        if not user or not user.is_active:
-            raise UnauthorizedException("user account is inactive")
-
-        return api_key, user
+        return api_key, None
 
     @staticmethod
     def _get_required_scope_for_path(method: str, path: str) -> Optional[str]:
@@ -319,13 +303,9 @@ class AuthMiddleware(BaseHTTPMiddleware):
         return None
 
     async def _ensure_scoped_permission(
-        self, api_key: Optional[APIKey], user: User, method: str, path: str
+        self, user: User, method: str, path: str
     ) -> bool:
         required_scope = self._get_required_scope_for_path(method, path)
         if not required_scope:
             return True
-        if api_key:
-            return await operator.auth_operator.api_key_has_scope(
-                api_key, required_scope
-            )
         return await operator.auth_operator.user_has_permission(user.id, required_scope)

@@ -1,5 +1,5 @@
-"""integration tests for pull requests and commits that mention a loop, a
-qbrix next surface, on recorded github payloads.
+"""integration tests for pull requests and commits that mention a loop, on
+recorded github payloads.
 
 invariants verified:
   a pull request whose title, description or branch names a loop explicitly

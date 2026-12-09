@@ -1,4 +1,4 @@
-"""integration tests for what a key reaches with qbrix next on.
+"""integration tests for what a key reaches.
 
 invariants verified:
   a key is its workspace and reaches select, outcome and track, nothing
@@ -28,7 +28,6 @@ from proxysvc.mod.auth import operator
 from proxysvc.mod.auth.repository import UserRepository
 from proxysvc.mod.auth.scope import KEY_REFUSED
 from proxysvc.mod.auth.scope import KEY_ROUTES
-from proxysvc.next import next_routes
 from proxysvc.transport.http.auth.middleware import AuthMiddleware
 
 TENANT = "tenant-a"
@@ -58,11 +57,8 @@ async def _key(user_id: str, scopes: list[str] | None = None) -> str:
 
 
 @pytest_asyncio.fixture
-async def api(wired_app, client, next_enabled, monkeypatch):
-    """next mounted, auth enforced, and a draft loop in tenant-a."""
-    app = wired_app.app
-    routes = list(app.router.routes)
-    next_routes(app, proxysvc.config.settings)
+async def api(wired_app, client, monkeypatch):
+    """auth enforced, and a draft loop in tenant-a."""
     await _member(TENANT, "user-ada")
     await _member(OTHER, "user-bo")
     await wired_app.svc.create_metric(
@@ -82,7 +78,6 @@ async def api(wired_app, client, next_enabled, monkeypatch):
     )
     monkeypatch.setattr(proxysvc.config.settings, "runenv", "test")
     yield client
-    app.router.routes[:] = routes
 
 
 def _every_route(app) -> list[tuple[str, str]]:

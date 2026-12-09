@@ -50,7 +50,7 @@ ABUSE_RATE_LIMIT_PER_MINUTE = 6000
 INVITES_PER_TENANT_PER_DAY = 25
 
 
-# with next on, everything a key reaches. a key's scopes are not consulted.
+# everything a key reaches. a key's scopes are not consulted.
 KEY_ROUTES: frozenset[tuple[str, str]] = frozenset(
     {
         ("POST", "/api/v1/select"),

@@ -1,4 +1,4 @@
-"""integration tests for engines and their minors, a qbrix next surface.
+"""integration tests for engines and their minors.
 
 invariants verified:
   a loop is created on any engine spec, and on leibniz with the context it
@@ -19,7 +19,6 @@ import json
 import pytest
 import pytest_asyncio
 
-import proxysvc.config
 from qbrixcore.engine import ENGINES
 from qbrixcore.engine import Buridan
 from qbrixcore.engine import EngineRegistry
@@ -30,7 +29,6 @@ from qbrixcore.engine import Spinoza
 
 from proxysvc.mod.loop.upgrade import follow_minors
 from proxysvc.mod.status import VERSION
-from proxysvc.next import next_routes
 
 TENANT = "dev-tenant"
 CHANGES = "explores less once an option is clearly ahead"
@@ -73,14 +71,10 @@ def _ship(monkeypatch, *engines) -> None:
 
 
 @pytest_asyncio.fixture
-async def loops(wired_app, client, next_enabled):
-    app = wired_app.app
-    routes = list(app.router.routes)
-    next_routes(app, proxysvc.config.settings)
+async def loops(wired_app, client):
     resp = await client.post("/api/v1/metrics", json=PURCHASE)
     assert resp.status_code == 201, resp.text
     yield client
-    app.router.routes[:] = routes
 
 
 async def _create(client, **overrides) -> dict:

@@ -20,13 +20,11 @@ from __future__ import annotations
 import pytest
 import pytest_asyncio
 
-import proxysvc.config
 from qbrixstore.postgres import session as session_module
 from qbrixstore.postgres.models import User
 
 from proxysvc.core.actor import Actor
 from proxysvc.core.error import LoopStateError
-from proxysvc.next import next_routes
 
 TENANT = "dev-tenant"
 UNDOER = Actor.member("user-undo", request_id="req-undo")
@@ -58,10 +56,7 @@ MOBILE = [{"property": "device", "operator": "is", "value": "mobile"}]
 
 
 @pytest_asyncio.fixture
-async def loops(wired_app, client, next_enabled):
-    app = wired_app.app
-    routes = list(app.router.routes)
-    next_routes(app, proxysvc.config.settings)
+async def loops(wired_app, client):
     for metric in (PURCHASE, SIGNUP):
         resp = await client.post("/api/v1/metrics", json=metric)
         assert resp.status_code == 201, resp.text
@@ -77,7 +72,6 @@ async def loops(wired_app, client, next_enabled):
                 )
             )
     yield client
-    app.router.routes[:] = routes
 
 
 async def _create(client, **overrides) -> dict:

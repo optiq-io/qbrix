@@ -122,11 +122,6 @@ class AuthOperator:
         """deactivate api key."""
         return await self._service.deactivate_api_key(api_key_id, user_id)
 
-    async def check_api_key_rate_limit(self, api_key) -> bool:
-        """check rate limit for api key."""
-        allowed, _, _ = await self._service.check_api_key_rate_limit(api_key.id)
-        return allowed
-
     async def check_key_rate_limit(self, api_key) -> bool:
         """check a workspace key's own rate limit, without its creator."""
         return await self._service.check_key_rate_limit(
@@ -326,11 +321,6 @@ class AuthOperator:
     async def user_has_permission(self, user_id: str, required_scope: str) -> bool:
         """check if user has required scope."""
         return await self._service.check_user_permission(user_id, required_scope)
-
-    @staticmethod
-    async def api_key_has_scope(api_key, required_scope: str) -> bool:
-        """check if api key has required scope."""
-        return required_scope in api_key.scopes or "system:admin" in api_key.scopes
 
     @staticmethod
     def get_scopes_for_role(role: str) -> list[str]:

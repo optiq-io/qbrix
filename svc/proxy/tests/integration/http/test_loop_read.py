@@ -1,4 +1,4 @@
-"""integration tests for reading loops, a qbrix next surface.
+"""integration tests for reading loops.
 
 invariants verified:
   a loop is found by its key or its id, only in its own workspace, with its
@@ -21,7 +21,6 @@ from contextlib import contextmanager
 import pytest_asyncio
 from sqlalchemy import event
 
-import proxysvc.config
 import qbrixstore.postgres.session as _session_module
 from qbrixstore.postgres.models import User
 
@@ -31,7 +30,6 @@ from proxysvc.mod.safety.rule import OUTCOMES_NOT_LEARNED
 from proxysvc.mod.safety.rule import OUTCOMES_STOPPED
 from proxysvc.mod.safety.service import CLEARED
 from proxysvc.mod.safety.service import AlertService
-from proxysvc.next import next_routes
 
 from svc.proxy.tests.integration.http.conftest import as_tenant
 
@@ -61,15 +59,11 @@ EVIDENCE = {
 
 
 @pytest_asyncio.fixture
-async def loops(wired_app, client, next_enabled):
-    """the client, with the next routes mounted and a metric to improve."""
-    app = wired_app.app
-    routes = list(app.router.routes)
-    next_routes(app, proxysvc.config.settings)
+async def loops(wired_app, client):
+    """the client, and a metric to improve."""
     resp = await client.post("/api/v1/metrics", json=PURCHASE)
     assert resp.status_code == 201, resp.text
     yield client
-    app.router.routes[:] = routes
 
 
 async def _create(client, name: str = "Checkout headline") -> dict:

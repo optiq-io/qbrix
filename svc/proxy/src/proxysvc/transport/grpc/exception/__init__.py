@@ -9,7 +9,7 @@ from proxysvc.transport.grpc.exception.base import ResourceExhaustedException
 from proxysvc.transport.grpc.exception.base import DeadlineExceededException
 from proxysvc.transport.grpc.exception.base import InternalException
 from proxysvc.transport.grpc.exception.base import UnavailableException
-from proxysvc.transport.grpc.exception.base import ExperimentNotFoundException
+from proxysvc.transport.grpc.exception.base import CycleNotFoundException
 from proxysvc.transport.grpc.exception.base import SignupClosedException
 from proxysvc.transport.grpc.exception.base import InvalidIdentityException
 from proxysvc.transport.grpc.exception.base import TokenExpiredException
@@ -27,7 +27,7 @@ __all__ = [
     "DeadlineExceededException",
     "InternalException",
     "UnavailableException",
-    "ExperimentNotFoundException",
+    "CycleNotFoundException",
     "SignupClosedException",
     "InvalidIdentityException",
     "TokenExpiredException",

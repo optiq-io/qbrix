@@ -6,7 +6,7 @@ from qbrixlog import get_logger
 
 from proxysvc.core.error import BaseAPIError
 from proxysvc.core.error import DecisionContextError
-from proxysvc.core.error import ExperimentNotFoundError
+from proxysvc.core.error import CycleNotFoundError
 from proxysvc.core.error import InvalidIdentityError
 from proxysvc.core.error import InvalidOutcomeError
 from proxysvc.core.error import LoopNotFoundError
@@ -16,7 +16,7 @@ from proxysvc.core.error import TokenExpiredError
 from proxysvc.core.error import TokenInvalidError
 from proxysvc.core.error import UsageLimitError
 from proxysvc.transport.grpc.exception.base import BaseGRPCException
-from proxysvc.transport.grpc.exception.base import ExperimentNotFoundException
+from proxysvc.transport.grpc.exception.base import CycleNotFoundException
 from proxysvc.transport.grpc.exception.base import UsageLimitException
 from proxysvc.transport.grpc.exception.base import InternalException
 from proxysvc.transport.grpc.exception.base import InvalidDecisionContextException
@@ -32,7 +32,7 @@ logger = get_logger(__name__)
 # maps domain errors (BaseAPIError subclasses) to their grpc counterpart.
 # fallback for unmapped errors is InternalException.
 _DOMAIN_TO_GRPC: dict[type[BaseAPIError], type[BaseGRPCException]] = {
-    ExperimentNotFoundError: ExperimentNotFoundException,
+    CycleNotFoundError: CycleNotFoundException,
     UsageLimitError: UsageLimitException,
     SignupClosedError: SignupClosedException,
     InvalidIdentityError: InvalidIdentityException,

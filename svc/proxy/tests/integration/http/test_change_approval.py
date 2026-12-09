@@ -1,4 +1,4 @@
-"""integration tests for changes that ask first, a qbrix next surface.
+"""integration tests for changes that ask first.
 
 invariants verified:
   a connection's change at ask is recorded waiting with its proposal, its
@@ -19,13 +19,11 @@ from dataclasses import replace
 import pytest
 import pytest_asyncio
 
-import proxysvc.config
 from proxysvc.core.actor import Actor
 from proxysvc.core.error import ChangeAnswerForbiddenError
 from proxysvc.core.error import ChangeWaitingError
 from proxysvc.core.error import LoopStateError
 from proxysvc.mod.change.proposal import Waiting
-from proxysvc.next import next_routes
 from proxysvc.transport.http.auth.dependencies import get_actor
 
 from svc.proxy.tests.integration.http.conftest import as_tenant
@@ -52,14 +50,10 @@ NEW_OPTIONS = [*OPTIONS, {"name": "Social proof", "config": {"text": "Loved by 1
 
 
 @pytest_asyncio.fixture
-async def api(wired_app, client, next_enabled):
-    app = wired_app.app
-    routes = list(app.router.routes)
-    next_routes(app, proxysvc.config.settings)
+async def api(wired_app, client):
     resp = await client.post("/api/v1/metrics", json=PURCHASE)
     assert resp.status_code == 201, resp.text
     yield client
-    app.router.routes[:] = routes
 
 
 async def _draft(api) -> dict:

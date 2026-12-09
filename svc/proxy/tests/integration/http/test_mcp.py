@@ -1,4 +1,4 @@
-"""integration tests for qbrix's mcp server at /mcp, a qbrix next surface.
+"""integration tests for qbrix's mcp server at /mcp.
 
 invariants verified:
   only a connection's access token reaches the tools: no token, a key, a
@@ -68,7 +68,6 @@ from proxysvc.mod.safety.rule import OUTCOMES_NOT_LEARNED
 from proxysvc.mod.safety.rule import OUTCOMES_STOPPED
 from proxysvc.mod.safety.service import CLEARED
 from proxysvc.mod.safety.service import AlertService
-from proxysvc.next import next_routes
 from proxysvc.transport.http.router.loop import Lift
 from proxysvc.transport.http.router.loop import LoopResults
 from proxysvc.transport.http.router.loop import ResultsResponse
@@ -77,6 +76,8 @@ from proxysvc.transport.http.router.summary import WeekSummary
 from proxysvc.transport.mcp.instructions import INSTRUCTIONS
 from proxysvc.transport.mcp.prompt import PROMPTS
 from proxysvc.transport.mcp.server import MCP_PATH
+from proxysvc.transport.mcp.server import METADATA_PATH
+from proxysvc.transport.mcp.server import mount
 from proxysvc.transport.mcp.schema import LiftView
 from proxysvc.transport.mcp.schema import LoopPage
 from proxysvc.transport.mcp.schema import LoopResultsView
@@ -158,9 +159,9 @@ METRIC = {
 
 
 @pytest_asyncio.fixture
-async def mcp(wired_app, next_enabled):
-    """the app with the next routes mounted and the mcp server running, and a
-    workspace with a member and a viewer."""
+async def mcp(wired_app):
+    """the app with a fresh mcp server running, and a workspace with a member
+    and a viewer. a session manager runs once, so each test mounts its own."""
     async with session_module.get_session() as session:
         session.add(Tenant(id=TENANT, name=TENANT, slug=TENANT))
         for user_id, (role, name) in PEOPLE.items():
@@ -177,12 +178,15 @@ async def mcp(wired_app, next_enabled):
 
     app = wired_app.app
     routes = list(app.router.routes)
-    next_routes(app, proxysvc.config.settings)
-    stop = await _hold(app.state.mcp)
+    served = app.state.mcp
+    app.router.routes[:] = [
+        r for r in routes if getattr(r, "path", None) not in (MCP_PATH, METADATA_PATH)
+    ]
+    stop = await _hold(mount(app, proxysvc.config.settings))
     yield app
     await stop()
     app.router.routes[:] = routes
-    del app.state.mcp
+    app.state.mcp = served
 
 
 async def _hold(server):

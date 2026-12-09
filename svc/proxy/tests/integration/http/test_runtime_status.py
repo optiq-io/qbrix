@@ -1,9 +1,9 @@
-"""integration tests for the workspace's status, a qbrix next surface.
+"""integration tests for the workspace's status.
 
 invariants verified:
   one read returns the version, whether each service answers, and how far
   learning trails the ledger. learning is behind when cortex left no progress
-  or trails past the limit. with next off the route doesn't exist.
+  or trails past the limit.
 """
 
 from __future__ import annotations
@@ -12,23 +12,17 @@ from unittest.mock import AsyncMock
 
 import pytest_asyncio
 
-import proxysvc.config
 from qbrixstore.redis.health import LedgerProgress
 
 from proxysvc.mod.status import LEARNING_BEHIND_MS
 from proxysvc.mod.status import VERSION
-from proxysvc.next import next_routes
 
 CHECKED_MS = 1_700_000_000_000
 
 
 @pytest_asyncio.fixture
-async def api(wired_app, client, next_enabled):
-    app = wired_app.app
-    routes = list(app.router.routes)
-    next_routes(app, proxysvc.config.settings)
+async def api(wired_app, client):
     yield client
-    app.router.routes[:] = routes
 
 
 async def _progress(wired_app, lag_ms: int) -> None:
@@ -80,9 +74,3 @@ async def test_learning_is_behind_when_cortex_left_no_progress(api):
     body = await _status(api)
 
     assert body["learning"] == {"lag_ms": None, "checked_at": None, "behind": True}
-
-
-async def test_without_next_the_route_doesnt_exist(wired_app, client):
-    resp = await client.get("/api/v1/runtime/status")
-
-    assert resp.status_code == 404

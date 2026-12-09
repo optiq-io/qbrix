@@ -169,13 +169,10 @@ class TestAuthInterceptorIdentity:
     @pytest.mark.asyncio
     @patch("proxysvc.mod.auth.operator.auth_operator")
     async def test_api_key_id_and_inbound_request_id_are_kept(self, mock_auth_operator):
-        api_key = _make_api_key(user_id="u-456")
+        api_key = _workspace_key()
         api_key.id = "key-9"
         mock_auth_operator.validate_api_key = AsyncMock(return_value=api_key)
-        mock_auth_operator.get_user = AsyncMock(
-            return_value=_make_user(user_id="u-456")
-        )
-        mock_auth_operator.check_api_key_rate_limit = AsyncMock(return_value=True)
+        mock_auth_operator.check_key_rate_limit = AsyncMock(return_value=True)
 
         ctx, logged = await self._run(
             AuthInterceptor(ProxySettings(runenv="production")),
@@ -207,72 +204,6 @@ class TestAuthInterceptorAPIKey:
 
     @pytest.mark.asyncio
     @patch("proxysvc.mod.auth.operator.auth_operator")
-    async def test_valid_api_key_via_metadata(self, mock_auth_operator):
-        user = _make_user(tenant_id="t-123", user_id="u-456", role="member")
-        api_key = _make_api_key(user_id="u-456", scopes=["agent:write"])
-
-        mock_auth_operator.validate_api_key = AsyncMock(return_value=api_key)
-        mock_auth_operator.get_user = AsyncMock(return_value=user)
-        mock_auth_operator.check_api_key_rate_limit = AsyncMock(return_value=True)
-
-        settings = ProxySettings(runenv="production")
-        interceptor = AuthInterceptor(settings)
-
-        handler = _make_handler()
-        continuation = AsyncMock(return_value=handler)
-        details = _make_handler_call_details(
-            "/qbrix.loop.LoopService/Outcome",
-            metadata={"x-api-key": "optiq_testkey123"},
-        )
-
-        result = await interceptor.intercept_service(continuation, details)
-
-        # invoke to verify context
-        set_grpc_auth_context(None)
-        mock_request = MagicMock()
-        mock_context = MagicMock()
-        await result.unary_unary(mock_request, mock_context)
-
-        ctx = get_grpc_auth_context()
-        assert ctx.tenant_id == "t-123"
-        assert ctx.user_id == "u-456"
-        assert ctx.scopes == ["agent:write"]
-
-        mock_auth_operator.validate_api_key.assert_awaited_once_with("optiq_testkey123")
-        set_grpc_auth_context(None)
-
-    @pytest.mark.asyncio
-    @patch("proxysvc.mod.auth.operator.auth_operator")
-    async def test_valid_api_key_via_bearer(self, mock_auth_operator):
-        """api key passed via authorization: Bearer optiq_... should work."""
-        user = _make_user(tenant_id="t-123")
-        api_key = _make_api_key(scopes=["agent:write"])
-
-        mock_auth_operator.validate_api_key = AsyncMock(return_value=api_key)
-        mock_auth_operator.get_user = AsyncMock(return_value=user)
-        mock_auth_operator.check_api_key_rate_limit = AsyncMock(return_value=True)
-
-        settings = ProxySettings(runenv="production")
-        interceptor = AuthInterceptor(settings)
-
-        handler = _make_handler()
-        continuation = AsyncMock(return_value=handler)
-        details = _make_handler_call_details(
-            "/qbrix.loop.LoopService/Outcome",
-            metadata={"authorization": "Bearer optiq_testkey123"},
-        )
-
-        result = await interceptor.intercept_service(continuation, details)
-
-        set_grpc_auth_context(None)
-        await result.unary_unary(MagicMock(), MagicMock())
-
-        ctx = get_grpc_auth_context()
-        assert ctx.tenant_id == "t-123"
-        set_grpc_auth_context(None)
-
-    @pytest.mark.asyncio
-    @patch("proxysvc.mod.auth.operator.auth_operator")
     async def test_invalid_api_key(self, mock_auth_operator):
         mock_auth_operator.validate_api_key = AsyncMock(return_value=None)
 
@@ -296,90 +227,6 @@ class TestAuthInterceptorAPIKey:
         mock_context.abort.assert_awaited_once()
         args = mock_context.abort.call_args
         assert args[0][0] == grpc.StatusCode.UNAUTHENTICATED
-
-    @pytest.mark.asyncio
-    @patch("proxysvc.mod.auth.operator.auth_operator")
-    async def test_inactive_user_via_api_key(self, mock_auth_operator):
-        api_key = _make_api_key()
-        user = _make_user(is_active=False)
-
-        mock_auth_operator.validate_api_key = AsyncMock(return_value=api_key)
-        mock_auth_operator.get_user = AsyncMock(return_value=user)
-
-        settings = ProxySettings(runenv="production")
-        interceptor = AuthInterceptor(settings)
-
-        handler = _make_handler()
-        continuation = AsyncMock(return_value=handler)
-        details = _make_handler_call_details(
-            "/qbrix.loop.LoopService/Outcome",
-            metadata={"x-api-key": "optiq_testkey"},
-        )
-
-        result = await interceptor.intercept_service(continuation, details)
-
-        mock_context = MagicMock()
-        mock_context.abort = AsyncMock()
-        await result.unary_unary(MagicMock(), mock_context)
-
-        mock_context.abort.assert_awaited_once()
-        assert mock_context.abort.call_args[0][0] == grpc.StatusCode.UNAUTHENTICATED
-
-    @pytest.mark.asyncio
-    @patch("proxysvc.mod.auth.operator.auth_operator")
-    async def test_rate_limited_api_key_on_agent_path(self, mock_auth_operator):
-        api_key = _make_api_key(rate_limit=100)
-        user = _make_user()
-
-        mock_auth_operator.validate_api_key = AsyncMock(return_value=api_key)
-        mock_auth_operator.get_user = AsyncMock(return_value=user)
-        mock_auth_operator.check_api_key_rate_limit = AsyncMock(return_value=False)
-
-        settings = ProxySettings(runenv="production")
-        interceptor = AuthInterceptor(settings)
-
-        handler = _make_handler()
-        continuation = AsyncMock(return_value=handler)
-        details = _make_handler_call_details(
-            "/qbrix.loop.LoopService/Select",
-            metadata={"x-api-key": "optiq_testkey"},
-        )
-
-        result = await interceptor.intercept_service(continuation, details)
-
-        mock_context = MagicMock()
-        mock_context.abort = AsyncMock()
-        await result.unary_unary(MagicMock(), mock_context)
-
-        mock_context.abort.assert_awaited_once()
-        assert mock_context.abort.call_args[0][0] == grpc.StatusCode.UNAUTHENTICATED
-        assert "rate limit" in mock_context.abort.call_args[0][1].lower()
-
-    @pytest.mark.asyncio
-    @patch("proxysvc.mod.auth.operator.auth_operator")
-    async def test_management_path_skips_rate_limit(self, mock_auth_operator):
-        """rpc methods off the request path should not be rate-limited."""
-        api_key = _make_api_key(rate_limit=100)
-        user = _make_user()
-
-        mock_auth_operator.validate_api_key = AsyncMock(return_value=api_key)
-        mock_auth_operator.get_user = AsyncMock(return_value=user)
-        mock_auth_operator.check_api_key_rate_limit = AsyncMock(return_value=False)
-        mock_auth_operator.api_key_has_scope = AsyncMock(return_value=True)
-
-        settings = ProxySettings(runenv="production")
-        interceptor = AuthInterceptor(settings)
-
-        handler = _make_handler()
-        continuation = AsyncMock(return_value=handler)
-        details = _make_handler_call_details(
-            "/qbrix.auth.AuthService/GetUser",
-            metadata={"x-api-key": "optiq_testkey"},
-        )
-
-        result = await interceptor.intercept_service(continuation, details)
-
-        mock_auth_operator.check_api_key_rate_limit.assert_not_called()
 
 
 class TestAuthInterceptorJWT:
@@ -547,96 +394,55 @@ class TestAuthInterceptorMissingCredentials:
 
 
 class TestAuthInterceptorScopeAuthorization:
-    """test scope-based authorization."""
+    """a signed-in person reaches a method by their role's scopes."""
+
+    @staticmethod
+    async def _outcome_as(role, mock_token_operator, mock_auth_operator):
+        mock_token_operator.get_user_id_from_token = MagicMock(return_value="u-1")
+        mock_auth_operator.get_user = AsyncMock(return_value=_make_user(role=role))
+        mock_auth_operator.check_user_rate_limit = AsyncMock(return_value=True)
+
+        interceptor = AuthInterceptor(ProxySettings(runenv="production"))
+        handler = _make_handler()
+        result = await interceptor.intercept_service(
+            AsyncMock(return_value=handler),
+            _make_handler_call_details(
+                "/qbrix.loop.LoopService/Outcome",
+                metadata={"authorization": "Bearer eyJhbGciOiJIUzI1NiJ9.fake"},
+            ),
+        )
+        context = MagicMock()
+        context.abort = AsyncMock()
+        await result.unary_unary(MagicMock(), context)
+        set_grpc_auth_context(None)
+        return handler, context
 
     @pytest.mark.asyncio
     @patch("proxysvc.mod.auth.operator.auth_operator")
-    async def test_sufficient_scope_allowed(self, mock_auth_operator):
-        user = _make_user()
-        api_key = _make_api_key(scopes=["agent:write", "agent:read"])
-
-        mock_auth_operator.validate_api_key = AsyncMock(return_value=api_key)
-        mock_auth_operator.get_user = AsyncMock(return_value=user)
-        mock_auth_operator.check_api_key_rate_limit = AsyncMock(return_value=True)
-
-        settings = ProxySettings(runenv="production")
-        interceptor = AuthInterceptor(settings)
-
-        handler = _make_handler()
-        continuation = AsyncMock(return_value=handler)
-        details = _make_handler_call_details(
-            "/qbrix.loop.LoopService/Outcome",  # requires agent:write
-            metadata={"x-api-key": "optiq_testkey"},
+    @patch("proxysvc.mod.auth.operator.token_operator")
+    async def test_sufficient_scope_allowed(
+        self, mock_token_operator, mock_auth_operator
+    ):
+        handler, context = await self._outcome_as(
+            "member", mock_token_operator, mock_auth_operator
         )
 
-        result = await interceptor.intercept_service(continuation, details)
-
-        # should be a wrapped handler, not error handler
-        set_grpc_auth_context(None)
-        await result.unary_unary(MagicMock(), MagicMock())
-        ctx = get_grpc_auth_context()
-        assert ctx is not None
-        assert ctx.tenant_id == "t-1"
-        set_grpc_auth_context(None)
+        handler.unary_unary.assert_awaited_once()
+        context.abort.assert_not_awaited()
 
     @pytest.mark.asyncio
     @patch("proxysvc.mod.auth.operator.auth_operator")
-    async def test_insufficient_scope_denied(self, mock_auth_operator):
-        user = _make_user()
-        api_key = _make_api_key(scopes=["agent:read"])  # only read, not write
-
-        mock_auth_operator.validate_api_key = AsyncMock(return_value=api_key)
-        mock_auth_operator.get_user = AsyncMock(return_value=user)
-        mock_auth_operator.check_api_key_rate_limit = AsyncMock(return_value=True)
-
-        settings = ProxySettings(runenv="production")
-        interceptor = AuthInterceptor(settings)
-
-        handler = _make_handler()
-        continuation = AsyncMock(return_value=handler)
-        details = _make_handler_call_details(
-            "/qbrix.loop.LoopService/Outcome",  # requires agent:write
-            metadata={"x-api-key": "optiq_testkey"},
+    @patch("proxysvc.mod.auth.operator.token_operator")
+    async def test_insufficient_scope_denied(
+        self, mock_token_operator, mock_auth_operator
+    ):
+        handler, context = await self._outcome_as(
+            "viewer", mock_token_operator, mock_auth_operator
         )
 
-        result = await interceptor.intercept_service(continuation, details)
-
-        mock_context = MagicMock()
-        mock_context.abort = AsyncMock()
-        await result.unary_unary(MagicMock(), mock_context)
-
-        mock_context.abort.assert_awaited_once()
-        assert mock_context.abort.call_args[0][0] == grpc.StatusCode.PERMISSION_DENIED
-        assert "agent:write" in mock_context.abort.call_args[0][1]
-
-    @pytest.mark.asyncio
-    @patch("proxysvc.mod.auth.operator.auth_operator")
-    async def test_system_admin_bypasses_scope_check(self, mock_auth_operator):
-        user = _make_user(role="admin")
-        api_key = _make_api_key(scopes=["system:admin"])
-
-        mock_auth_operator.validate_api_key = AsyncMock(return_value=api_key)
-        mock_auth_operator.get_user = AsyncMock(return_value=user)
-        mock_auth_operator.check_api_key_rate_limit = AsyncMock(return_value=True)
-
-        settings = ProxySettings(runenv="production")
-        interceptor = AuthInterceptor(settings)
-
-        handler = _make_handler()
-        continuation = AsyncMock(return_value=handler)
-        details = _make_handler_call_details(
-            "/qbrix.loop.LoopService/Outcome",  # requires agent:write
-            metadata={"x-api-key": "optiq_adminkey"},
-        )
-
-        result = await interceptor.intercept_service(continuation, details)
-
-        # admin should pass even without explicit agent:write scope
-        set_grpc_auth_context(None)
-        await result.unary_unary(MagicMock(), MagicMock())
-        ctx = get_grpc_auth_context()
-        assert ctx is not None
-        set_grpc_auth_context(None)
+        handler.unary_unary.assert_not_awaited()
+        assert context.abort.call_args[0][0] == grpc.StatusCode.PERMISSION_DENIED
+        assert "agent:write" in context.abort.call_args[0][1]
 
 
 class TestWrapHandler:
@@ -695,7 +501,7 @@ def _workspace_key(scopes=None):
 
 
 class TestAuthInterceptorWorkspaceKey:
-    """with next on, a key is its workspace and reaches only select and outcome."""
+    """a key is its workspace and reaches only select and outcome."""
 
     @pytest.mark.asyncio
     @pytest.mark.parametrize(
@@ -716,9 +522,7 @@ class TestAuthInterceptorWorkspaceKey:
         mock_auth_operator.validate_api_key = AsyncMock(return_value=_workspace_key())
         mock_auth_operator.get_user = AsyncMock()
 
-        interceptor = AuthInterceptor(
-            ProxySettings(runenv="production", next_enabled=True)
-        )
+        interceptor = AuthInterceptor(ProxySettings(runenv="production"))
         handler = _make_handler()
         result = await interceptor.intercept_service(
             AsyncMock(return_value=handler),
@@ -755,9 +559,7 @@ class TestAuthInterceptorWorkspaceKey:
         mock_auth_operator.check_key_rate_limit = AsyncMock(return_value=True)
         mock_auth_operator.get_user = AsyncMock()
 
-        interceptor = AuthInterceptor(
-            ProxySettings(runenv="production", next_enabled=True)
-        )
+        interceptor = AuthInterceptor(ProxySettings(runenv="production"))
         handler = _make_handler()
         seen = {}
 
@@ -787,9 +589,7 @@ class TestAuthInterceptorWorkspaceKey:
         mock_auth_operator.validate_api_key = AsyncMock(return_value=_workspace_key())
         mock_auth_operator.check_key_rate_limit = AsyncMock(return_value=False)
 
-        interceptor = AuthInterceptor(
-            ProxySettings(runenv="production", next_enabled=True)
-        )
+        interceptor = AuthInterceptor(ProxySettings(runenv="production"))
         result = await interceptor.intercept_service(
             AsyncMock(return_value=_make_handler()),
             _make_handler_call_details(

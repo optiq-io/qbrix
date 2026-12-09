@@ -1,5 +1,5 @@
-"""the runtime starts the safety watch and the webhook dispatch only with
-qbrix next switched on."""
+"""the runtime starts the safety watch and the webhook dispatch, stops them
+with itself, and refuses to start without its secrets outside dev."""
 
 from __future__ import annotations
 
@@ -42,6 +42,10 @@ class _Component:
         pass
 
 
+async def _no_minors(redis) -> None:
+    pass
+
+
 @pytest.fixture
 def watches(monkeypatch) -> list[_Component]:
     built: list[_Component] = []
@@ -67,6 +71,7 @@ def watches(monkeypatch) -> list[_Component]:
         runtime_module.edition, "register_components", lambda settings, bus: None
     )
     monkeypatch.setattr(runtime_module, "SafetyWatch", watch)
+    monkeypatch.setattr(runtime_module, "follow_minors", _no_minors)
     return built
 
 
@@ -86,18 +91,8 @@ def _settings(**overrides) -> ProxySettings:
     return ProxySettings(runenv="dev", clickhouse_host="clickhouse", **overrides)
 
 
-async def test_no_watch_runs_with_next_off(watches, dispatches):
-    async with ProxyRuntime(_settings(next_enabled=False)):
-        pass
-
-    assert watches == []
-    assert dispatches == []
-
-
-async def test_the_watch_runs_with_next_on_and_stops_with_the_runtime(
-    watches, dispatches
-):
-    async with ProxyRuntime(_settings(next_enabled=True, safety_interval_sec=15)):
+async def test_the_watch_runs_and_stops_with_the_runtime(watches, dispatches):
+    async with ProxyRuntime(_settings(safety_interval_sec=15)):
         (watch,) = watches
         assert watch.started and not watch.stopped
         assert watch.kwargs["interval_sec"] == 15
@@ -106,12 +101,8 @@ async def test_the_watch_runs_with_next_on_and_stops_with_the_runtime(
     assert watch.stopped
 
 
-async def test_the_dispatch_runs_with_next_on_and_stops_with_the_runtime(
-    dispatches,
-):
-    settings = _settings(
-        next_enabled=True, webhook_interval_sec=5, console_url="https://console.acme"
-    )
+async def test_the_dispatch_runs_and_stops_with_the_runtime(dispatches):
+    settings = _settings(webhook_interval_sec=5, console_url="https://console.acme")
     async with ProxyRuntime(settings):
         (dispatch,) = dispatches
         assert dispatch.started and not dispatch.stopped
@@ -138,22 +129,15 @@ def _production(**overrides) -> ProxySettings:
 
 
 @pytest.mark.parametrize("key", ["", "change-me-in-production"])
-def test_next_needs_the_secret_box_key_outside_dev(key):
+def test_the_secret_box_key_is_needed_outside_dev(key):
     with pytest.raises(RuntimeError, match="PROXY_SECRET_BOX_KEY"):
-        ProxyRuntime(
-            _production(next_enabled=True, secret_box_key=key)
-        )._verify_secrets()
+        ProxyRuntime(_production(secret_box_key=key))._verify_secrets()
 
 
-def test_without_next_the_secret_box_key_can_wait():
-    ProxyRuntime(_production(next_enabled=False))._verify_secrets()
-    ProxyRuntime(
-        _production(next_enabled=True, secret_box_key="s" * 64)
-    )._verify_secrets()
+def test_a_long_secret_box_key_is_accepted():
+    ProxyRuntime(_production(secret_box_key="s" * 64))._verify_secrets()
 
 
-def test_a_short_secret_box_key_is_refused_with_next_on():
+def test_a_short_secret_box_key_is_refused():
     with pytest.raises(RuntimeError, match="at least 32 characters"):
-        ProxyRuntime(
-            _production(next_enabled=True, secret_box_key="hunter2")
-        )._verify_secrets()
+        ProxyRuntime(_production(secret_box_key="hunter2"))._verify_secrets()

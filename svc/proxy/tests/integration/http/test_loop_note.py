@@ -1,4 +1,4 @@
-"""integration tests for notes in a loop's history, a qbrix next surface.
+"""integration tests for notes in a loop's history.
 
 invariants verified:
   a person adds a note to a loop in any state, recorded as a note.add change
@@ -14,11 +14,9 @@ from __future__ import annotations
 
 import pytest_asyncio
 
-import proxysvc.config
 
 from proxysvc.core.actor import Actor
 from proxysvc.mod.change.note import NOTE_MAX_LENGTH
-from proxysvc.next import next_routes
 from proxysvc.transport.http.auth.dependencies import get_actor
 
 from svc.proxy.tests.integration.http.conftest import as_tenant
@@ -42,15 +40,11 @@ HEADLINE = {
 
 
 @pytest_asyncio.fixture
-async def loops(wired_app, client, next_enabled):
-    """the client, with the next routes mounted and a draft loop."""
-    app = wired_app.app
-    routes = list(app.router.routes)
-    next_routes(app, proxysvc.config.settings)
+async def loops(wired_app, client):
+    """the client, and a draft loop."""
     assert (await client.post("/api/v1/metrics", json=PURCHASE)).status_code == 201
     assert (await client.post("/api/v1/loops", json=HEADLINE)).status_code == 201
     yield client
-    app.router.routes[:] = routes
 
 
 async def _note(client, text: str, loop: str = "checkout-headline"):

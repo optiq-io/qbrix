@@ -4,7 +4,7 @@ from unittest.mock import Mock
 
 from qbrixcore.context import Context
 
-from motorsvc.service import ExperimentNotFoundError
+from motorsvc.service import CycleNotFoundError
 from motorsvc.service import MotorService
 
 
@@ -82,7 +82,7 @@ class TestMotorServiceSelect:
         mock_redis_client.get_experiment.assert_awaited_once_with(tenant_id, "exp-123")
 
     @pytest.mark.asyncio
-    async def test_select_raises_error_when_experiment_not_found(
+    async def test_select_raises_error_when_the_cycle_is_not_found(
         self, tenant_id, motor_settings, mock_redis_client
     ):
         service = MotorService(motor_settings)
@@ -90,7 +90,7 @@ class TestMotorServiceSelect:
 
         mock_redis_client.get_experiment.return_value = None
 
-        with pytest.raises(ExperimentNotFoundError, match="experiment not found"):
+        with pytest.raises(CycleNotFoundError, match="cycle not found"):
             await service.select(
                 tenant_id=tenant_id,
                 experiment_id="nonexistent-exp",

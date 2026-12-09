@@ -1,4 +1,4 @@
-"""integration tests for a loop's results, a qbrix next surface.
+"""integration tests for a loop's results.
 
 invariants verified:
   a draft reads its calls by reason with no share and no lift. a live loop's
@@ -23,7 +23,6 @@ from datetime import timezone
 import pytest
 import pytest_asyncio
 
-import proxysvc.config
 from qbrixstore.postgres.models import Cycle
 from qbrixstore.postgres.session import get_session
 from qbrixstore.redis import Learning
@@ -37,7 +36,6 @@ from proxysvc.core.actor import Actor
 from proxysvc.mod.loop.stat import DAY_MS
 from proxysvc.mod.loop.stat import HOUR_MS
 from proxysvc.mod.loop.stat import MINUTE_MS
-from proxysvc.next import next_routes
 
 from svc.proxy.tests.integration.http.conftest import as_tenant
 
@@ -52,11 +50,8 @@ OPTIONS = [
 
 
 @pytest_asyncio.fixture
-async def api(wired_app, client, next_enabled):
-    """the client with the next routes mounted, and a one-hour conversion."""
-    app = wired_app.app
-    routes = list(app.router.routes)
-    next_routes(app, proxysvc.config.settings)
+async def api(wired_app, client):
+    """the client, and a one-hour conversion."""
     await wired_app.svc.create_metric(
         TENANT,
         name="purchase",
@@ -66,7 +61,6 @@ async def api(wired_app, client, next_enabled):
         actor=ACTOR,
     )
     yield client
-    app.router.routes[:] = routes
 
 
 async def _loop(wired_app, *, launch: bool = True, **overrides) -> dict:

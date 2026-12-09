@@ -1,5 +1,5 @@
 """integration tests for switching a running cycle between following its
-engine's major and staying on the minor it runs, a qbrix next surface.
+engine's major and staying on the minor it runs.
 
 invariants verified:
   staying on the running minor keeps the cycle, its record and what it
@@ -20,7 +20,6 @@ import json
 import pytest
 import pytest_asyncio
 
-import proxysvc.config
 from qbrixcore.engine import ENGINES
 from qbrixcore.engine import Buridan
 from qbrixcore.engine import EngineRegistry
@@ -35,7 +34,6 @@ from proxysvc.core.error import LoopInvalidError
 from proxysvc.core.error import LoopRetiredError
 from proxysvc.core.error import LoopStateError
 from proxysvc.mod.loop.upgrade import follow_minors
-from proxysvc.next import next_routes
 
 TENANT = "dev-tenant"
 MEMBER = Actor.member("dev-user", request_id="req-switch")
@@ -79,14 +77,10 @@ def _ship_newer_minor(monkeypatch) -> None:
 
 
 @pytest_asyncio.fixture
-async def loops(wired_app, client, next_enabled):
-    app = wired_app.app
-    routes = list(app.router.routes)
-    next_routes(app, proxysvc.config.settings)
+async def loops(wired_app, client):
     resp = await client.post("/api/v1/metrics", json=PURCHASE)
     assert resp.status_code == 201, resp.text
     yield client
-    app.router.routes[:] = routes
 
 
 async def _create(client, **overrides) -> dict:

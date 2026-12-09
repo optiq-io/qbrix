@@ -51,7 +51,7 @@ def _make_api_key_wrapper(**overrides):
         "id": "key-1",
         "user_id": "u-1",
         "rate_limit_per_minute": 100,
-        "scopes": ["pool:read", "pool:write"],
+        "scopes": [],
         "is_active": True,
     }
     defaults.update(overrides)
@@ -117,43 +117,10 @@ class TestMiddlewareAPIKeyAuth:
     @patch("proxysvc.transport.http.auth.middleware.settings")
     @patch("proxysvc.mod.auth.operator.auth_operator")
     @patch("proxysvc.mod.auth.operator.token_operator")
-    async def test_valid_api_key_proceeds(
-        self, mock_token_op, mock_auth_op, mock_settings
-    ):
-        mock_settings.runenv = "prod"
-        mock_settings.next_enabled = False
-
-        api_key = _make_api_key_wrapper()
-        user = _make_user_wrapper()
-
-        mock_auth_op.validate_api_key = AsyncMock(return_value=api_key)
-        mock_auth_op.check_api_key_rate_limit = AsyncMock(return_value=True)
-        mock_auth_op.get_user = AsyncMock(return_value=user)
-        mock_auth_op.api_key_has_scope = AsyncMock(return_value=True)
-
-        app = MagicMock()
-        middleware = AuthMiddleware(app)
-
-        request = _make_request(headers={"X-API-Key": "optiq_testkey"})
-        expected_response = MagicMock()
-        expected_response.status_code = 200
-        call_next = AsyncMock(return_value=expected_response)
-
-        response = await middleware.dispatch(request, call_next)
-
-        assert response.status_code == 200
-        assert request.state.user_id == "u-1"
-        assert request.state.tenant_id == "t-1"
-
-    @pytest.mark.asyncio
-    @patch("proxysvc.transport.http.auth.middleware.settings")
-    @patch("proxysvc.mod.auth.operator.auth_operator")
-    @patch("proxysvc.mod.auth.operator.token_operator")
     async def test_invalid_api_key_returns_401(
         self, mock_token_op, mock_auth_op, mock_settings
     ):
         mock_settings.runenv = "prod"
-        mock_settings.next_enabled = False
         # api key validation returns None (invalid key)
         mock_auth_op.validate_api_key = AsyncMock(return_value=None)
 
@@ -176,11 +143,10 @@ class TestMiddlewareAPIKeyAuth:
         self, mock_token_op, mock_auth_op, mock_settings
     ):
         mock_settings.runenv = "prod"
-        mock_settings.next_enabled = False
 
         api_key = _make_api_key_wrapper()
         mock_auth_op.validate_api_key = AsyncMock(return_value=api_key)
-        mock_auth_op.check_api_key_rate_limit = AsyncMock(return_value=False)
+        mock_auth_op.check_key_rate_limit = AsyncMock(return_value=False)
 
         app = MagicMock()
         middleware = AuthMiddleware(app)
@@ -196,64 +162,6 @@ class TestMiddlewareAPIKeyAuth:
 
         assert response.status_code == 429
 
-    @pytest.mark.asyncio
-    @patch("proxysvc.transport.http.auth.middleware.settings")
-    @patch("proxysvc.mod.auth.operator.auth_operator")
-    @patch("proxysvc.mod.auth.operator.token_operator")
-    async def test_non_agent_path_skips_rate_limit(
-        self, mock_token_op, mock_auth_op, mock_settings
-    ):
-        """management endpoints like /api/v1/loops should not be rate-limited."""
-        mock_settings.runenv = "prod"
-        mock_settings.next_enabled = False
-
-        api_key = _make_api_key_wrapper()
-        user = _make_user_wrapper()
-        mock_auth_op.validate_api_key = AsyncMock(return_value=api_key)
-        mock_auth_op.check_api_key_rate_limit = AsyncMock(return_value=False)
-        mock_auth_op.get_user = AsyncMock(return_value=user)
-        mock_auth_op.api_key_has_scope = AsyncMock(return_value=True)
-
-        app = MagicMock()
-        middleware = AuthMiddleware(app)
-
-        request = _make_request(headers={"X-API-Key": "optiq_testkey"})
-        expected_response = MagicMock()
-        expected_response.status_code = 200
-        call_next = AsyncMock(return_value=expected_response)
-
-        response = await middleware.dispatch(request, call_next)
-
-        assert response.status_code == 200
-        mock_auth_op.check_api_key_rate_limit.assert_not_called()
-
-    @pytest.mark.asyncio
-    @patch("proxysvc.transport.http.auth.middleware.settings")
-    @patch("proxysvc.mod.auth.operator.auth_operator")
-    @patch("proxysvc.mod.auth.operator.token_operator")
-    async def test_inactive_user_returns_401(
-        self, mock_token_op, mock_auth_op, mock_settings
-    ):
-        mock_settings.runenv = "prod"
-        mock_settings.next_enabled = False
-
-        api_key = _make_api_key_wrapper()
-        user = _make_user_wrapper(is_active=False)
-
-        mock_auth_op.validate_api_key = AsyncMock(return_value=api_key)
-        mock_auth_op.check_api_key_rate_limit = AsyncMock(return_value=True)
-        mock_auth_op.get_user = AsyncMock(return_value=user)
-
-        app = MagicMock()
-        middleware = AuthMiddleware(app)
-
-        request = _make_request(headers={"X-API-Key": "optiq_testkey"})
-        call_next = AsyncMock()
-
-        response = await middleware.dispatch(request, call_next)
-
-        assert response.status_code == 401
-
 
 class TestMiddlewareBearerAPIKey:
     """test the code path where an optiq_ api key is passed as a Bearer token."""
@@ -266,21 +174,20 @@ class TestMiddlewareBearerAPIKey:
         self, mock_token_op, mock_auth_op, mock_settings
     ):
         mock_settings.runenv = "prod"
-        mock_settings.next_enabled = False
 
-        api_key = _make_api_key_wrapper()
-        user = _make_user_wrapper()
+        api_key = _make_api_key_wrapper(tenant_id="t-key")
 
-        # no X-API-Key header → validate_api_key only called once (Bearer path)
         mock_auth_op.validate_api_key = AsyncMock(return_value=api_key)
-        mock_auth_op.check_api_key_rate_limit = AsyncMock(return_value=True)
-        mock_auth_op.get_user = AsyncMock(return_value=user)
-        mock_auth_op.api_key_has_scope = AsyncMock(return_value=True)
+        mock_auth_op.check_key_rate_limit = AsyncMock(return_value=True)
 
         app = MagicMock()
         middleware = AuthMiddleware(app)
 
-        request = _make_request(headers={"Authorization": "Bearer optiq_my_api_key"})
+        request = _make_request(
+            method="POST",
+            path="/api/v1/select",
+            headers={"Authorization": "Bearer optiq_my_api_key"},
+        )
         expected_response = MagicMock()
         expected_response.status_code = 200
         call_next = AsyncMock(return_value=expected_response)
@@ -288,7 +195,7 @@ class TestMiddlewareBearerAPIKey:
         response = await middleware.dispatch(request, call_next)
 
         assert response.status_code == 200
-        assert request.state.user_id == "u-1"
+        assert request.state.tenant_id == "t-key"
 
     @pytest.mark.asyncio
     @patch("proxysvc.transport.http.auth.middleware.settings")
@@ -298,11 +205,10 @@ class TestMiddlewareBearerAPIKey:
         self, mock_token_op, mock_auth_op, mock_settings
     ):
         mock_settings.runenv = "prod"
-        mock_settings.next_enabled = False
 
         api_key = _make_api_key_wrapper()
         mock_auth_op.validate_api_key = AsyncMock(return_value=api_key)
-        mock_auth_op.check_api_key_rate_limit = AsyncMock(return_value=False)
+        mock_auth_op.check_key_rate_limit = AsyncMock(return_value=False)
 
         app = MagicMock()
         middleware = AuthMiddleware(app)
@@ -327,7 +233,6 @@ class TestMiddlewareBearerAPIKey:
     ):
         """no X-API-Key and no Authorization header at all."""
         mock_settings.runenv = "prod"
-        mock_settings.next_enabled = False
 
         app = MagicMock()
         middleware = AuthMiddleware(app)
@@ -348,7 +253,6 @@ class TestMiddlewareJWTAuth:
     @patch("proxysvc.mod.auth.operator.token_operator")
     async def test_valid_jwt_proceeds(self, mock_token_op, mock_auth_op, mock_settings):
         mock_settings.runenv = "prod"
-        mock_settings.next_enabled = False
 
         user = _make_user_wrapper()
         mock_token_op.get_user_id_from_token = MagicMock(return_value="u-1")
@@ -376,7 +280,6 @@ class TestMiddlewareJWTAuth:
         self, mock_token_op, mock_auth_op, mock_settings
     ):
         mock_settings.runenv = "prod"
-        mock_settings.next_enabled = False
 
         mock_token_op.get_user_id_from_token = MagicMock(return_value=None)
 
@@ -398,7 +301,6 @@ class TestMiddlewareJWTAuth:
         self, mock_token_op, mock_auth_op, mock_settings
     ):
         mock_settings.runenv = "prod"
-        mock_settings.next_enabled = False
 
         user = _make_user_wrapper(is_active=False)
         mock_token_op.get_user_id_from_token = MagicMock(return_value="u-1")
@@ -425,7 +327,6 @@ class TestMiddlewareScopeCheck:
         self, mock_token_op, mock_auth_op, mock_settings
     ):
         mock_settings.runenv = "prod"
-        mock_settings.next_enabled = False
 
         user = _make_user_wrapper()
         mock_token_op.get_user_id_from_token = MagicMock(return_value="u-1")
@@ -457,7 +358,6 @@ class TestMiddlewareScopeCheck:
         self, mock_token_op, mock_auth_op, mock_settings
     ):
         mock_settings.runenv = "prod"
-        mock_settings.next_enabled = False
 
         user = _make_user_wrapper()
         mock_token_op.get_user_id_from_token = MagicMock(return_value="u-1")
@@ -525,48 +425,11 @@ class TestMiddlewareRateLimitExemptPaths:
     @patch("proxysvc.transport.http.auth.middleware.settings")
     @patch("proxysvc.mod.auth.operator.auth_operator")
     @patch("proxysvc.mod.auth.operator.token_operator")
-    async def test_management_path_skips_rate_limit_for_api_key(
-        self, mock_token_op, mock_auth_op, mock_settings
-    ):
-        """a rate-limited api key should still reach non-agent endpoints."""
-        mock_settings.runenv = "prod"
-        mock_settings.next_enabled = False
-
-        api_key = _make_api_key_wrapper()
-        user = _make_user_wrapper()
-
-        mock_auth_op.validate_api_key = AsyncMock(return_value=api_key)
-        # rate limit would reject but should not be called
-        mock_auth_op.check_api_key_rate_limit = AsyncMock(return_value=False)
-        mock_auth_op.get_user = AsyncMock(return_value=user)
-        mock_auth_op.api_key_has_scope = AsyncMock(return_value=True)
-
-        app = MagicMock()
-        middleware = AuthMiddleware(app)
-
-        request = _make_request(
-            path="/api/v1/runtime/redis/health",
-            headers={"X-API-Key": "optiq_testkey"},
-        )
-        expected_response = MagicMock()
-        expected_response.status_code = 200
-        call_next = AsyncMock(return_value=expected_response)
-
-        response = await middleware.dispatch(request, call_next)
-
-        assert response.status_code == 200
-        mock_auth_op.check_api_key_rate_limit.assert_not_called()
-
-    @pytest.mark.asyncio
-    @patch("proxysvc.transport.http.auth.middleware.settings")
-    @patch("proxysvc.mod.auth.operator.auth_operator")
-    @patch("proxysvc.mod.auth.operator.token_operator")
     async def test_management_path_skips_rate_limit_for_jwt(
         self, mock_token_op, mock_auth_op, mock_settings
     ):
         """a rate-limited jwt user should still reach non-agent endpoints."""
         mock_settings.runenv = "prod"
-        mock_settings.next_enabled = False
 
         user = _make_user_wrapper()
         mock_token_op.get_user_id_from_token = MagicMock(return_value="u-1")
@@ -600,11 +463,10 @@ class TestMiddlewareRateLimitExemptPaths:
     ):
         """verify rate limiting is enforced on operational agent paths."""
         mock_settings.runenv = "prod"
-        mock_settings.next_enabled = False
 
         api_key = _make_api_key_wrapper()
         mock_auth_op.validate_api_key = AsyncMock(return_value=api_key)
-        mock_auth_op.check_api_key_rate_limit = AsyncMock(return_value=False)
+        mock_auth_op.check_key_rate_limit = AsyncMock(return_value=False)
 
         app = MagicMock()
         middleware = AuthMiddleware(app)
@@ -619,7 +481,7 @@ class TestMiddlewareRateLimitExemptPaths:
         response = await middleware.dispatch(request, call_next)
 
         assert response.status_code == 429
-        mock_auth_op.check_api_key_rate_limit.assert_called_once()
+        mock_auth_op.check_key_rate_limit.assert_called_once()
 
 
 class TestMiddlewareAuthEndpointRateLimit:
@@ -638,7 +500,6 @@ class TestMiddlewareAuthEndpointRateLimit:
         self, mock_auth_op, mock_settings
     ):
         mock_settings.runenv = "prod"
-        mock_settings.next_enabled = False
         mock_auth_op.check_auth_endpoint_rate_limit = AsyncMock(
             return_value=(False, 30)
         )
@@ -661,7 +522,6 @@ class TestMiddlewareAuthEndpointRateLimit:
     @patch("proxysvc.mod.auth.operator.auth_operator")
     async def test_login_under_ip_limit_proceeds(self, mock_auth_op, mock_settings):
         mock_settings.runenv = "prod"
-        mock_settings.next_enabled = False
         mock_auth_op.check_auth_endpoint_rate_limit = AsyncMock(return_value=(True, 59))
 
         app = MagicMock()
@@ -710,23 +570,19 @@ class TestMiddlewareAuthEndpointRateLimit:
         self, mock_token_op, mock_auth_op, mock_settings
     ):
         mock_settings.runenv = "prod"
-        mock_settings.next_enabled = False
         mock_auth_op.check_auth_endpoint_rate_limit = AsyncMock(
             return_value=(False, 30)
         )
 
         api_key = _make_api_key_wrapper()
-        user = _make_user_wrapper()
         mock_auth_op.validate_api_key = AsyncMock(return_value=api_key)
-        mock_auth_op.check_api_key_rate_limit = AsyncMock(return_value=True)
-        mock_auth_op.get_user = AsyncMock(return_value=user)
-        mock_auth_op.api_key_has_scope = AsyncMock(return_value=True)
+        mock_auth_op.check_key_rate_limit = AsyncMock(return_value=True)
 
         app = MagicMock()
         middleware = AuthMiddleware(app)
 
         request = _make_request(
-            path="/api/v1/loops", headers={"X-API-Key": "optiq_testkey"}
+            method="POST", path="/api/v1/select", headers={"X-API-Key": "optiq_testkey"}
         )
         expected_response = MagicMock()
         expected_response.status_code = 200
@@ -745,11 +601,10 @@ class TestMiddlewareAuthEndpointRateLimit:
     ):
         """the existing per-principal limiter now also returns Retry-After."""
         mock_settings.runenv = "prod"
-        mock_settings.next_enabled = False
 
         api_key = _make_api_key_wrapper()
         mock_auth_op.validate_api_key = AsyncMock(return_value=api_key)
-        mock_auth_op.check_api_key_rate_limit = AsyncMock(return_value=False)
+        mock_auth_op.check_key_rate_limit = AsyncMock(return_value=False)
         # not an auth endpoint, so the auth-endpoint limiter is not consulted
         mock_auth_op.check_auth_endpoint_rate_limit = AsyncMock(return_value=(True, 0))
 
@@ -855,7 +710,7 @@ class TestMiddlewareAuthEndpointLimiterEndToEnd:
 
 
 class TestMiddlewareWorkspaceKey:
-    """with next on, a key is its workspace and reaches only the request path."""
+    """a key is its workspace and reaches only the request path."""
 
     @staticmethod
     def _workspace_key(**overrides):
@@ -864,9 +719,8 @@ class TestMiddlewareWorkspaceKey:
         )
 
     @staticmethod
-    def _next_on(mock_settings):
+    def _prod(mock_settings):
         mock_settings.runenv = "prod"
-        mock_settings.next_enabled = True
 
     @pytest.mark.asyncio
     @pytest.mark.parametrize(
@@ -882,10 +736,9 @@ class TestMiddlewareWorkspaceKey:
     async def test_request_path_takes_the_workspace(
         self, mock_auth_op, mock_settings, method, path
     ):
-        self._next_on(mock_settings)
+        self._prod(mock_settings)
         mock_auth_op.validate_api_key = AsyncMock(return_value=self._workspace_key())
         mock_auth_op.check_key_rate_limit = AsyncMock(return_value=True)
-        mock_auth_op.check_api_key_rate_limit = AsyncMock()
         mock_auth_op.get_user = AsyncMock()
 
         request = _make_request(
@@ -902,7 +755,6 @@ class TestMiddlewareWorkspaceKey:
         assert request.state.tenant_id == "t-key"
         mock_auth_op.check_key_rate_limit.assert_awaited_once()
         mock_auth_op.get_user.assert_not_awaited()
-        mock_auth_op.check_api_key_rate_limit.assert_not_awaited()
 
     @pytest.mark.asyncio
     @pytest.mark.parametrize(
@@ -922,7 +774,7 @@ class TestMiddlewareWorkspaceKey:
     async def test_anything_else_is_refused(
         self, mock_auth_op, mock_settings, method, path, headers
     ):
-        self._next_on(mock_settings)
+        self._prod(mock_settings)
         mock_auth_op.validate_api_key = AsyncMock(
             return_value=self._workspace_key(scopes=["system:admin"])
         )
@@ -942,7 +794,7 @@ class TestMiddlewareWorkspaceKey:
     @patch("proxysvc.transport.http.auth.middleware.settings")
     @patch("proxysvc.mod.auth.operator.auth_operator")
     async def test_its_own_rate_limit_applies(self, mock_auth_op, mock_settings):
-        self._next_on(mock_settings)
+        self._prod(mock_settings)
         mock_auth_op.validate_api_key = AsyncMock(return_value=self._workspace_key())
         mock_auth_op.check_key_rate_limit = AsyncMock(return_value=False)
 
@@ -962,7 +814,7 @@ class TestMiddlewareWorkspaceKey:
     async def test_a_person_is_unchanged(
         self, mock_token_op, mock_auth_op, mock_settings
     ):
-        self._next_on(mock_settings)
+        self._prod(mock_settings)
         mock_token_op.get_user_id_from_token = MagicMock(return_value="u-1")
         mock_auth_op.get_user = AsyncMock(return_value=_make_user_wrapper())
         mock_auth_op.user_has_permission = AsyncMock(return_value=True)

@@ -1,5 +1,4 @@
-"""integration tests for track(metric, value, {decisions, unit, id, at}), a
-qbrix next surface.
+"""integration tests for track(metric, value, {decisions, unit, id, at}).
 
 invariants verified:
   an event carrying a decisions token publishes one metric event that credits
@@ -23,12 +22,10 @@ from datetime import timezone
 import pytest
 import pytest_asyncio
 
-import proxysvc.config
 from proxysvc.core.actor import Actor
 from proxysvc.mod.loop.token import Decision
 from proxysvc.mod.loop.token import DecisionToken
 from proxysvc.mod.loop.token import DecisionsToken
-from proxysvc.next import next_routes
 
 TENANT = "dev-tenant"
 ACTOR = Actor.member("user-ada")
@@ -40,11 +37,8 @@ OPTIONS = [
 
 
 @pytest_asyncio.fixture
-async def api(wired_app, client, next_enabled):
-    """the client with the next routes mounted, and three metrics."""
-    app = wired_app.app
-    routes = list(app.router.routes)
-    next_routes(app, proxysvc.config.settings)
+async def api(wired_app, client):
+    """the client, and three metrics."""
     for name, metric_type in [
         ("purchase", "conversion"),
         ("add_to_cart", "conversion"),
@@ -63,7 +57,6 @@ async def api(wired_app, client, next_enabled):
         "policy": "BetaTSPolicy",
     }
     yield client
-    app.router.routes[:] = routes
 
 
 async def _decision(wired_app, api, name: str, metric: str = "purchase") -> str:

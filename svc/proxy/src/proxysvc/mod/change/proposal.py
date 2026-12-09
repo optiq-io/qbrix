@@ -17,7 +17,6 @@ class Draft:
     target_id: str
     before: dict | None
     after: dict | None
-    learning: dict | None
     reason: str | None
     evidence: dict | None
     undoes_id: str | None

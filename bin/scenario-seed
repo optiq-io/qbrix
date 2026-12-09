@@ -1,8 +1,8 @@
 #!/usr/bin/env -S uv run python
-"""bring a fresh qbrix next install to the states story g's scenarios read,
+"""bring a fresh qbrix install to the states story g's scenarios read,
 then keep its loops deciding until stopped.
 
-run against `make dev-next` (with motor, cortex and trace running), which
+run against `make dev-proxy` (with motor, cortex and trace running), which
 answers every call as the dev user: the same person a claude code connection
 signs in as. metric windows are minutes long, so about an hour of traffic
 gives the loops a history to read.
@@ -192,9 +192,7 @@ class Seed:
         try:
             response = await self._api.get("/loops")
         except httpx.ConnectError:
-            sys.exit(f"nothing answers at {self._url}: start it with make dev-next")
-        if response.status_code == 404:
-            sys.exit("qbrix next is off: start the proxy with make dev-next")
+            sys.exit(f"nothing answers at {self._url}: start it with make dev-proxy")
         response.raise_for_status()
         taken = {item["key"] for item in response.json()["loops"]} & set(self._loops)
         if taken:

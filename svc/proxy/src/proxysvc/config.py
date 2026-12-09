@@ -85,7 +85,6 @@ class ProxySettings(GrpcSettings):
     http_port: int = 8080
 
     ee_enabled: bool = False
-    next_enabled: bool = False
 
     # under the safety watch's 60 s lease, so its holder renews it in time
     safety_interval_sec: float = Field(default=30.0, gt=0, lt=60)

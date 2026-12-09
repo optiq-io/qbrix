@@ -1,5 +1,4 @@
-"""integration tests for sending alerts to the workspace webhook, a qbrix
-next surface.
+"""integration tests for sending alerts to the workspace webhook.
 
 invariants verified:
   an alert opening or ending queues a notice in its own transaction, and
@@ -113,7 +112,7 @@ def receiver() -> _Receiver:
 
 
 @pytest_asyncio.fixture
-async def workspace(wired_app, next_enabled):
+async def workspace(wired_app):
     async with get_session() as session:
         session.add(Tenant(id=TENANT, name="Acme", slug="acme"))
         session.add(

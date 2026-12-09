@@ -103,7 +103,6 @@ class ChangeRepository:
         *,
         before: dict | None = None,
         after: dict | None = None,
-        learning: dict | None = None,
         reason: str | None = None,
         evidence: dict | None = None,
         undoing: Undoing | None = None,
@@ -128,7 +127,6 @@ class ChangeRepository:
                     target_id=target_id,
                     before=before,
                     after=after,
-                    learning=learning,
                     reason=reason,
                     evidence=evidence,
                     undoes_id=undoing.change_id if undoing else None,
@@ -140,7 +138,6 @@ class ChangeRepository:
                 target_id=target_id,
                 before=before,
                 after=after,
-                learning=learning,
             )
         change = Change(
             tenant_id=self._tenant_id,
@@ -157,7 +154,6 @@ class ChangeRepository:
             evidence=evidence,
             before=before,
             after=after,
-            learning=learning,
             undoes_id=undoing.change_id if undoing else None,
             level=actor.level or None,
         )
@@ -187,7 +183,6 @@ class ChangeRepository:
             evidence=draft.evidence,
             before=draft.before,
             after=draft.after,
-            learning=draft.learning,
             undoes_id=draft.undoes_id,
             status=WAITING,
             level=actor.level,
@@ -256,7 +251,6 @@ class ChangeRepository:
         target_id: str,
         before: dict | None,
         after: dict | None,
-        learning: dict | None,
     ) -> Change:
         """the approved write, recorded on the change that waited for it: it
         happened now, so it moves to now; asked_at keeps when it was asked."""
@@ -274,7 +268,6 @@ class ChangeRepository:
                 target_id=target_id,
                 before=before,
                 after=after,
-                learning=learning,
                 request_id=actor.request_id or None,
                 created_at=datetime.now(timezone.utc),
             )

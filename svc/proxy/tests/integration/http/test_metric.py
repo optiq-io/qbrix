@@ -1,4 +1,4 @@
-"""integration tests for metrics, a qbrix next surface.
+"""integration tests for metrics.
 
 invariants verified:
   a metric is created at version 1.0 with its semantic, type and window (24
@@ -19,11 +19,9 @@ from qbrixstore.clickhouse.ledger import MetricArrival
 from qbrixstore.clickhouse.ledger import MetricPulse
 from qbrixstore.redis import OutcomeDisposition
 
-import proxysvc.config
 from proxysvc.core.actor import Actor
 from proxysvc.core.error import ChangeConflictError
 from proxysvc.core.error import ChangeNotUndoableError
-from proxysvc.next import next_routes
 
 from svc.proxy.tests.integration.http.conftest import as_tenant
 
@@ -38,13 +36,9 @@ PURCHASE = {
 
 
 @pytest_asyncio.fixture
-async def metrics(wired_app, client, next_enabled):
-    """the client, with the next routes mounted on the app for this test only."""
-    app = wired_app.app
-    routes = list(app.router.routes)
-    next_routes(app, proxysvc.config.settings)
+async def metrics(wired_app, client):
+    """the client."""
     yield client
-    app.router.routes[:] = routes
 
 
 async def _create(client, **overrides) -> dict:

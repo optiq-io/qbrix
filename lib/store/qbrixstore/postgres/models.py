@@ -330,9 +330,6 @@ class Change(Base):
     )
     before: Mapped[dict | None] = mapped_column(JSON(none_as_null=True), nullable=True)
     after: Mapped[dict | None] = mapped_column(JSON(none_as_null=True), nullable=True)
-    learning: Mapped[dict | None] = mapped_column(
-        JSON(none_as_null=True), nullable=True
-    )
     # applied, undone, waiting (asked first, not applied) or declined
     status: Mapped[str] = mapped_column(String(16), nullable=False, default="applied")
     undoes_id: Mapped[str | None] = mapped_column(

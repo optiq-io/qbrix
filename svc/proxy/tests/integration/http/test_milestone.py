@@ -1,11 +1,10 @@
-"""integration tests for a workspace's milestones, a qbrix next surface.
+"""integration tests for a workspace's milestones.
 
 invariants verified:
   milestones read newest first, in sentences made from current names, with the
   leader's change as a diff. a first leader says no one it came from. each
   filter narrows them and an unknown loop or metric is not found. they are never
-  another workspace's, and a deleted draft's are gone. with next off the route
-  doesn't exist.
+  another workspace's, and a deleted draft's are gone.
 """
 
 from __future__ import annotations
@@ -15,11 +14,9 @@ from datetime import timezone
 
 import pytest_asyncio
 
-import proxysvc.config
 from qbrixstore.event import MilestoneEvent
 
 from proxysvc.core.actor import Actor
-from proxysvc.next import next_routes
 
 from svc.proxy.tests.integration.http.conftest import as_tenant
 
@@ -35,10 +32,7 @@ OPTIONS = [
 
 
 @pytest_asyncio.fixture
-async def api(wired_app, client, next_enabled):
-    app = wired_app.app
-    routes = list(app.router.routes)
-    next_routes(app, proxysvc.config.settings)
+async def api(wired_app, client):
     await wired_app.svc.create_metric(
         TENANT,
         name="purchase",
@@ -48,7 +42,6 @@ async def api(wired_app, client, next_enabled):
         actor=ACTOR,
     )
     yield client
-    app.router.routes[:] = routes
 
 
 async def _live(wired_app, name: str = "Checkout headline") -> dict:
@@ -221,8 +214,3 @@ class TestList:
         await wired_app.svc.loops.delete_loop(TENANT, loop["id"], actor=ACTOR)
 
         assert await _milestones(api) == []
-
-
-class TestSwitchedOff:
-    async def test_the_route_doesnt_exist(self, client):
-        assert (await client.get("/api/v1/milestones")).status_code == 404
