@@ -10,7 +10,8 @@ Requirements: Kubernetes 1.25+, Helm 3.10+, an ingress controller (the examples 
 
 ```bash
 curl -fsSL -o values.yaml https://raw.githubusercontent.com/optiq-io/qbrix/main/helm/qbrix/examples/values-selfhost.yaml
-# edit the host (qbrix.example.com) in values.yaml, then
+# edit the host (qbrix.example.com) in values.yaml, and provide its certificate
+# in the qbrix-tls secret or through cert-manager, then
 helm install qbrix oci://ghcr.io/optiq-io/charts/qbrix -f values.yaml
 ```
 
@@ -31,7 +32,7 @@ The console calls the API on its own origin, under `/api`, so **both ingresses m
 | `/mcp`, `/.well-known/oauth-protected-resource` | proxy, port 8080 (`proxy.ingress`) |
 | `/` | console, port 3000 (`console.ingress`) |
 
-Email links (verification, password reset, invites) use `proxy.config.consoleUrl`. When that is unset they use the proxy ingress host, over `https` when `proxy.ingress.tls` is set.
+Agents sign in to `proxy.config.consoleUrl`, and every link qbrix sends uses it. When that is unset it is the proxy ingress host, over `https` when `proxy.ingress.tls` is set. Agents can't sign in over plain `http` anywhere but `localhost`, so the self-host example sets `tls` on both ingresses.
 
 ## Secrets
 

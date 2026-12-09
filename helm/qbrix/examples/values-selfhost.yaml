@@ -5,7 +5,9 @@
 #   helm install qbrix oci://ghcr.io/optiq-io/charts/qbrix -f values.yaml
 #
 # replace qbrix.example.com with your host. the console calls /api on its own
-# origin, so both ingresses must serve the same host.
+# origin, so both ingresses must serve the same host. agents sign in only over
+# https, so both ingresses serve tls from the qbrix-tls secret: create it
+# yourself, or let cert-manager issue it from the console ingress's annotation.
 
 proxy:
   replicaCount: 1
@@ -44,10 +46,10 @@ proxy:
           - path: /mcp
             pathType: Exact
             port: 8080
-    # tls:
-    #   - secretName: qbrix-tls
-    #     hosts:
-    #       - qbrix.example.com
+    tls:
+      - secretName: qbrix-tls
+        hosts:
+          - qbrix.example.com
 
 console:
   replicaCount: 1
@@ -58,15 +60,17 @@ console:
   ingress:
     enabled: true
     className: nginx
+    # annotations:
+    #   cert-manager.io/cluster-issuer: letsencrypt-prod
     hosts:
       - host: qbrix.example.com
         paths:
           - path: /
             pathType: Prefix
-    # tls:
-    #   - secretName: qbrix-tls
-    #     hosts:
-    #       - qbrix.example.com
+    tls:
+      - secretName: qbrix-tls
+        hosts:
+          - qbrix.example.com
 
 motor:
   replicaCount: 1
