@@ -11,6 +11,8 @@
 #     external address or a bind address and is left alone.
 #   - every secret / configmap a pod references exists in the render, with the
 #     key it asks for, unless the scenario supplies it as an existingSecret.
+#   - the self-host example derives an https console url, since agents can't
+#     sign in over plain http.
 #
 # it also checks that the chart's in-cluster postgres, redis and clickhouse are
 # the exact images compose pins. dependabot keeps compose current but cannot
@@ -58,7 +60,11 @@ class Scenario:
 
 SCENARIOS = [
     Scenario("defaults"),
-    Scenario("selfhost", values=[EXAMPLES / "values-selfhost.yaml"]),
+    Scenario(
+        "selfhost",
+        values=[EXAMPLES / "values-selfhost.yaml"],
+        expect_config={"PROXY_CONSOLE_URL": "https://qbrix.example.com"},
+    ),
     Scenario(
         "selfhost and cloud",
         values=[EXAMPLES / "values-selfhost.yaml"],
@@ -182,6 +188,9 @@ def check(scenario: Scenario, manifest: str) -> list[str]:
 
     config = {}
     for doc in docs:
+        if doc["kind"] == "ConfigMap":
+            for key, value in (doc.get("data") or {}).items():
+                config.setdefault(key, str(value))
         for where, key, value in hosts(doc):
             config.setdefault(key, value)
             if "." not in value and value not in services:

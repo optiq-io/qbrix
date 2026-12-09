@@ -31,7 +31,13 @@ helm install qbrix oci://ghcr.io/optiq-io/charts/qbrix -f values.yaml
 ```
 </Callout>
 
-To run qbrix with Compose on a server that other people reach, see [self-hosting](/docs/self-hosting).
+To run qbrix with Compose on a server that other people reach, give `bin/selfhost-init` the address they'll use, behind your own TLS, before you connect any agent:
+
+```bash
+bin/selfhost-init --url https://qbrix.example.com
+```
+
+Signing a client in needs HTTPS everywhere except `localhost`, and changing the address later signs every client out. Use that address wherever this guide says `http://localhost:8000`, and see [self-hosting](/docs/self-hosting) for TLS and the rest.
 
 ## Create your workspace
 

@@ -34,7 +34,9 @@ make docker                   # core services and the console
 make docker-ee                # plus the cloud edition (meter)
 ```
 
-Settings for that stack are in `.env.dev.example`.
+Settings for that stack are in `.env.dev.example`. It always reuses the `qbrix-dev`
+volumes, so for a clean stack give it another project name:
+`docker compose -p qbrix-clean -f docker-compose.dev.yml up -d --build`.
 
 The console:
 
