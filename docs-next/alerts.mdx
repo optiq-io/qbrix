@@ -49,7 +49,7 @@ The count restarts when the loop resumes or a new cycle starts.
 
 ### Outcomes not learned
 
-Outcomes arrive, but more than 10% of the last hour's were late, duplicates or invalid, with at least 100 outcomes in that hour. qbrix doesn't judge this while it is more than 5 minutes behind on its [ledger](/docs/running-the-ledger), because outcomes it hasn't read yet would look missing.
+Outcomes arrive, but more than 10% of the last hour's were late, duplicates or invalid, with at least 100 outcomes in that hour. qbrix doesn't judge this while it is more than 5 minutes behind on its [ledger](/docs/architecture#the-ledger), because outcomes it hasn't read yet would look missing.
 
 **What to check:** the alert's `value` names how many fell under each reason.
 
