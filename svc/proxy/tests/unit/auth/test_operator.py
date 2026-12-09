@@ -154,10 +154,8 @@ class TestAPIKeyWrapper:
     def test_attribute_access(self):
         data = {
             "id": "key-1",
-            "user_id": "u-1",
             "name": "My Key",
             "rate_limit_per_minute": 100,
-            "scopes": ["pool:read", "pool:write"],
             "is_active": True,
             "created_at": 1000.0,
             "last_used_at": 2000.0,
@@ -165,10 +163,8 @@ class TestAPIKeyWrapper:
         wrapper = _APIKeyWrapper(data)
 
         assert wrapper.id == "key-1"
-        assert wrapper.user_id == "u-1"
         assert wrapper.name == "My Key"
         assert wrapper.rate_limit_per_minute == 100
-        assert wrapper.scopes == ["pool:read", "pool:write"]
         assert wrapper.is_active is True
         assert wrapper.created_at == 1000.0
         assert wrapper.last_used_at == 2000.0

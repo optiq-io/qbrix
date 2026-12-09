@@ -41,7 +41,6 @@ async def _seed_member(session, *, tenant_id: str, user_id: str, keys: list[bool
             APIKey(
                 id=f"{user_id}-k{index}",
                 tenant_id=tenant_id,
-                user_id=user_id,
                 created_by_id=user_id,
                 app="shop",
                 environment="production",
@@ -120,7 +119,6 @@ class TestKeyOutlivesItsCreator:
             key = await repo.get_by_hash("u-1-hash-0")
             assert key is not None
             assert key.tenant_id == "t-1"
-            assert key.user_id is None
             assert await repo.count_by_tenant("t-1") == 3
 
 

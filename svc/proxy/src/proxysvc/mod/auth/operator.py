@@ -85,42 +85,12 @@ class AuthOperator:
             return None
         return _UserWrapper(user_dict)
 
-    async def create_api_key(
-        self,
-        user_id: str,
-        name: str = "Default API Key",
-        scopes: list[str] | None = None,
-    ) -> tuple:
-        """create api key for user. returns (api_key_wrapper, plain_key)."""
-        api_key_dict, plain_key = await self._service.create_api_key(
-            user_id=user_id,
-            name=name,
-            scopes=scopes,
-        )
-        return _APIKeyWrapper(api_key_dict), plain_key
-
-    async def get_api_key(self, api_key_id: str):
-        """get api key by id."""
-        api_key_dict = await self._service.get_api_key(api_key_id)
-        if api_key_dict is None:
-            return None
-        return _APIKeyWrapper(api_key_dict)
-
     async def validate_api_key(self, plain_key: str):
         """validate api key and return wrapper if valid."""
         api_key_dict = await self._service.validate_api_key(plain_key)
         if api_key_dict is None:
             return None
         return _APIKeyWrapper(api_key_dict)
-
-    async def get_user_api_keys(self, user_id: str) -> list:
-        """get all api keys for user."""
-        api_keys = await self._service.list_user_api_keys(user_id)
-        return [_APIKeyWrapper(k) for k in api_keys]
-
-    async def deactivate_api_key(self, api_key_id: str, user_id: str) -> bool:
-        """deactivate api key."""
-        return await self._service.deactivate_api_key(api_key_id, user_id)
 
     async def check_key_rate_limit(self, api_key) -> bool:
         """check a workspace key's own rate limit, without its creator."""
@@ -140,10 +110,6 @@ class AuthOperator:
         return await self._service.check_auth_endpoint_rate_limit(
             scope, identifier, limit
         )
-
-    async def get_api_key_usage(self, api_key) -> dict:
-        """get api key usage stats."""
-        return await self._service.get_api_key_usage(api_key.id)
 
     async def assign_role_to_user(
         self, user_id: str, role: str, *, tenant_id: str
@@ -284,21 +250,6 @@ class AuthOperator:
         return await self._service.list_invites(
             tenant_id=tenant_id, status=status, limit=limit, offset=offset
         )
-
-    async def update_api_key_name(self, api_key_id: str, user_id: str, name: str):
-        """update api key name."""
-        api_key_dict = await self._service.update_api_key(api_key_id, user_id, name)
-        if api_key_dict is None:
-            return None
-        return _APIKeyWrapper(api_key_dict)
-
-    async def rotate_api_key(self, api_key_id: str, user_id: str) -> tuple | None:
-        """rotate api key. returns (api_key_wrapper, plain_key)."""
-        result = await self._service.rotate_api_key(api_key_id, user_id)
-        if result is None:
-            return None
-        api_key_dict, plain_key = result
-        return _APIKeyWrapper(api_key_dict), plain_key
 
     async def forgot_password(self, email: str, reset_base_url: str) -> None:
         """initiate password reset flow."""
@@ -489,10 +440,6 @@ class _APIKeyWrapper:
         return self._data["tenant_id"]
 
     @property
-    def user_id(self) -> str | None:
-        return self._data["user_id"]
-
-    @property
     def name(self) -> str:
         return self._data["name"]
 
@@ -512,10 +459,6 @@ class _APIKeyWrapper:
     @property
     def rate_limit_per_minute(self) -> int:
         return self._data["rate_limit_per_minute"]
-
-    @property
-    def scopes(self) -> list[str]:
-        return self._data.get("scopes", [])
 
     @property
     def is_active(self) -> bool:

@@ -19,7 +19,7 @@ from qbrixstore.postgres.models import User
 # every user load carries its tenant, because the tenant owns the plan tier and
 # callers read it off the user. joinedload keeps it in the same query, so the
 # authenticated request path costs no extra round trip.
-_USER_LOADS = (selectinload(User.api_keys), joinedload(User.tenant))
+_USER_LOADS = (joinedload(User.tenant),)
 
 
 class TenantRepository:
@@ -341,21 +341,17 @@ class APIKeyRepository:
         app: str,
         environment: str,
         created_by_id: str | None,
-        user_id: str | None = None,
         name: str = "Default API Key",
         rate_limit_per_minute: int = 1000,
-        scopes: list[str] | None = None,
     ) -> APIKey:
         api_key = APIKey(
             tenant_id=tenant_id,
-            user_id=user_id,
             created_by_id=created_by_id,
             app=app,
             environment=environment,
             key_hash=key_hash,
             name=name,
             rate_limit_per_minute=rate_limit_per_minute,
-            scopes=scopes or [],
         )
         self._session.add(api_key)
         await self._session.flush()
@@ -370,15 +366,6 @@ class APIKeyRepository:
         stmt = select(APIKey).where(APIKey.key_hash == key_hash)
         response = await self._session.execute(stmt)
         return response.scalar_one_or_none()
-
-    async def list_by_user(self, user_id: str) -> list[APIKey]:
-        stmt = (
-            select(APIKey)
-            .where(APIKey.user_id == user_id, APIKey.is_active == True)
-            .order_by(APIKey.created_at.desc())
-        )
-        response = await self._session.execute(stmt)
-        return list(response.scalars().all())
 
     async def get_active_in_tenant(
         self, tenant_id: str, api_key_id: str

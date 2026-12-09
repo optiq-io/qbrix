@@ -92,7 +92,6 @@ class TestCreate:
             key = await session.get(APIKey, created["id"])
         assert key.tenant_id == TENANT
         assert key.created_by_id == ADA
-        assert key.user_id is None
         assert key.key_hash == hashlib.sha256(created["secret"].encode()).hexdigest()
         assert await _accepted(created["secret"])
 

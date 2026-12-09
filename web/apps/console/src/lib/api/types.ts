@@ -69,9 +69,10 @@ export interface LoginResponse {
   token_type: string;
 }
 
-export type LoginRequest =
-  | { email: string; password: string }
-  | { api_key: string };
+export interface LoginRequest {
+  email: string;
+  password: string;
+}
 
 export interface RegisterRequest {
   name: string;

@@ -20,7 +20,6 @@ from proxysvc.core.error import SignupClosedError
 from proxysvc.mod.auth import operator
 from proxysvc.config import settings
 from proxysvc.transport.http.auth import constant
-from proxysvc.transport.http.auth.dependencies import get_current_user_id
 from proxysvc.transport.http.auth.dependencies import get_current_user
 from proxysvc.transport.http.auth.dependencies import get_current_active_user
 from proxysvc.transport.http.auth.dependencies import require_admin_user
@@ -35,7 +34,6 @@ from proxysvc.transport.http.exception import RateLimitedException
 from proxysvc.transport.http.exception import InternalServerException
 from proxysvc.transport.http.exception import InvalidTokenException
 from proxysvc.transport.http.exception import BadRequestException
-from proxysvc.transport.http.exception import APIKeyLimitException
 from proxysvc.transport.http.exception import NotFoundException
 from proxysvc.transport.http.exception import UserNotFoundException
 from proxysvc.transport.http.exception import OwnMembershipException
@@ -101,7 +99,7 @@ class PlanLimitsResponse(BaseModel):
 
 
 class TenantUsageResponse(BaseModel):
-    """workspace-wide counts, unlike the caller-scoped GET /auth/api-keys."""
+    """workspace-wide counts."""
 
     api_keys: int
     seats: int
@@ -170,35 +168,6 @@ class LoginResponse(BaseModel):
     token_type: str = "bearer"
 
 
-class APIKeyCreateRequest(BaseModel):
-    name: str = "Default API Key"
-
-
-class APIKeyResponse(BaseModel):
-    id: str
-    name: str
-    key: str
-    rate_limit_per_minute: int
-    scopes: List[str]
-    created_at: float
-    is_active: bool
-
-
-class APIKeyListResponse(BaseModel):
-    id: str
-    name: str
-    rate_limit_per_minute: int
-    scopes: List[str]
-    created_at: float
-    last_used_at: Optional[float] = None
-    is_active: bool
-
-
-class UsageResponse(BaseModel):
-    current_minute_usage: int
-    rate_limit_per_minute: int
-
-
 class RefreshTokenRequest(BaseModel):
     refresh_token: str
 
@@ -238,10 +207,6 @@ class VerifyEmailRequest(BaseModel):
 class ResendVerificationRequest(BaseModel):
     email: EmailStr
     redirect: str | None = None
-
-
-class UpdateAPIKeyRequest(BaseModel):
-    name: str
 
 
 class UpdateWorkspaceRequest(BaseModel):
@@ -354,101 +319,6 @@ async def refresh_access_token(body: RefreshTokenRequest):
     if not access_token:
         raise InvalidTokenException("invalid or expired refresh token")
     return RefreshTokenResponse(access_token=access_token)
-
-
-@router.post(
-    "/api-keys", status_code=status.HTTP_201_CREATED, response_model=APIKeyResponse
-)
-async def create_api_key(
-    body: APIKeyCreateRequest, user_id: str = Depends(get_current_user_id)
-):
-    try:
-        api_key, plain_key = await operator.auth_operator.create_api_key(
-            user_id, body.name
-        )
-
-        logger.info(f"api key created for user {user_id}: {api_key.id}")
-        return APIKeyResponse(
-            id=api_key.id,
-            name=api_key.name,
-            key=plain_key,
-            rate_limit_per_minute=api_key.rate_limit_per_minute,
-            scopes=api_key.scopes,
-            created_at=api_key.created_at,
-            is_active=api_key.is_active,
-        )
-    except ValueError as e:
-        error_msg = str(e)
-        if "limit" in error_msg.lower():
-            raise APIKeyLimitException(error_msg)
-        raise BadRequestException(error_msg)
-    except APIKeyLimitException, BadRequestException:
-        raise
-    except Exception as e:
-        logger.error(f"api key creation error: {str(e)}")
-        raise InternalServerException("api key creation failed")
-
-
-@router.get(
-    "/api-keys", status_code=status.HTTP_200_OK, response_model=List[APIKeyListResponse]
-)
-async def list_api_keys(user_id: str = Depends(get_current_user_id)):
-    try:
-        api_keys = await operator.auth_operator.get_user_api_keys(user_id)
-
-        return [
-            APIKeyListResponse(
-                id=key.id,
-                name=key.name,
-                rate_limit_per_minute=key.rate_limit_per_minute,
-                scopes=key.scopes,
-                created_at=key.created_at,
-                last_used_at=key.last_used_at,
-                is_active=key.is_active,
-            )
-            for key in api_keys
-        ]
-    except Exception as e:
-        logger.error(f"api key listing error: {str(e)}")
-        raise InternalServerException("failed to retrieve api keys")
-
-
-@router.delete("/api-keys/{api_key_id}", status_code=status.HTTP_200_OK)
-async def deactivate_api_key(
-    api_key_id: str, user_id: str = Depends(get_current_user_id)
-):
-    api_key = await operator.auth_operator.get_api_key(api_key_id)
-    if not api_key or api_key.user_id != user_id:
-        raise NotFoundException("api key not found or access denied")
-
-    success = await operator.auth_operator.deactivate_api_key(api_key_id, user_id)
-    if not success:
-        raise NotFoundException("failed to deactivate api key")
-
-    logger.info(f"api key deactivated: {api_key_id} by user {user_id}")
-    return {"message": "api key deactivated successfully"}
-
-
-@router.get(
-    "/api-keys/{api_key_id}/usage",
-    status_code=status.HTTP_200_OK,
-    response_model=UsageResponse,
-)
-async def get_api_key_usage(
-    api_key_id: str, user_id: str = Depends(get_current_user_id)
-):
-    api_key = await operator.auth_operator.get_api_key(api_key_id)
-    if not api_key or api_key.user_id != user_id:
-        raise NotFoundException("api key not found or access denied")
-
-    try:
-        usage_stats = await operator.auth_operator.get_api_key_usage(api_key)
-        return UsageResponse(**usage_stats)
-    except NotFoundException:
-        raise
-    except Exception as e:
-        logger.error(f"usage stats error: {str(e)}")
-        raise InternalServerException("failed to retrieve usage statistics")
 
 
 @router.get("/profile", status_code=status.HTTP_200_OK, response_model=UserResponse)
@@ -688,79 +558,6 @@ async def delete_account(
     except Exception as e:
         logger.error(f"account deletion error: {str(e)}")
         raise InternalServerException("failed to delete account")
-
-
-@router.patch(
-    "/api-keys/{api_key_id}",
-    status_code=status.HTTP_200_OK,
-    response_model=APIKeyListResponse,
-)
-async def update_api_key(
-    api_key_id: str,
-    body: UpdateAPIKeyRequest,
-    user_id: str = Depends(get_current_user_id),
-):
-    """update api key name."""
-    try:
-        api_key = await operator.auth_operator.update_api_key_name(
-            api_key_id=api_key_id,
-            user_id=user_id,
-            name=body.name,
-        )
-        if not api_key:
-            raise NotFoundException("api key not found or access denied")
-
-        logger.info(f"api key {api_key_id} updated by user {user_id}")
-        return APIKeyListResponse(
-            id=api_key.id,
-            name=api_key.name,
-            rate_limit_per_minute=api_key.rate_limit_per_minute,
-            scopes=api_key.scopes,
-            created_at=api_key.created_at,
-            last_used_at=api_key.last_used_at,
-            is_active=api_key.is_active,
-        )
-    except NotFoundException:
-        raise
-    except Exception as e:
-        logger.error(f"api key update error: {str(e)}")
-        raise InternalServerException("failed to update api key")
-
-
-@router.post(
-    "/api-keys/{api_key_id}/rotate",
-    status_code=status.HTTP_200_OK,
-    response_model=APIKeyResponse,
-)
-async def rotate_api_key(
-    api_key_id: str,
-    user_id: str = Depends(get_current_user_id),
-):
-    """rotate api key by generating new key."""
-    try:
-        result = await operator.auth_operator.rotate_api_key(
-            api_key_id=api_key_id,
-            user_id=user_id,
-        )
-        if not result:
-            raise NotFoundException("api key not found or access denied")
-
-        api_key, plain_key = result
-        logger.info(f"api key {api_key_id} rotated by user {user_id}")
-        return APIKeyResponse(
-            id=api_key.id,
-            name=api_key.name,
-            key=plain_key,
-            rate_limit_per_minute=api_key.rate_limit_per_minute,
-            scopes=api_key.scopes,
-            created_at=api_key.created_at,
-            is_active=api_key.is_active,
-        )
-    except NotFoundException:
-        raise
-    except Exception as e:
-        logger.error(f"api key rotation error: {str(e)}")
-        raise InternalServerException("failed to rotate api key")
 
 
 @router.get(

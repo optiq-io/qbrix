@@ -61,11 +61,12 @@ def _make_api_key_record(**overrides):
     """create a mock api key ORM object."""
     defaults = {
         "id": "key-1",
-        "user_id": "u-1",
+        "tenant_id": "t-1",
+        "app": "shop",
+        "environment": "production",
         "key_hash": "abc123",
         "name": "Test Key",
         "rate_limit_per_minute": 100,
-        "scopes": ["loop:read"],
         "is_active": True,
         "created_at": datetime(2024, 1, 1),
         "last_used_at": None,
@@ -452,99 +453,6 @@ class TestAuthServiceAPIKey:
 
     @pytest.mark.asyncio
     @patch("proxysvc.mod.auth.service.get_session")
-    async def test_create_with_role_scopes(self, mock_get_session, auth_service):
-        mock_session = AsyncMock()
-        mock_get_session.return_value.__aenter__ = AsyncMock(return_value=mock_session)
-        mock_get_session.return_value.__aexit__ = AsyncMock(return_value=False)
-
-        user = _make_user_record(role="member", plan_tier="free")
-        mock_user_repo = AsyncMock()
-        mock_user_repo.get = AsyncMock(return_value=user)
-
-        api_key = _make_api_key_record(scopes=["loop:read", "loop:write"])
-        mock_key_repo = AsyncMock()
-        mock_key_repo.count_by_tenant = AsyncMock(return_value=0)
-        mock_key_repo.create = AsyncMock(return_value=api_key)
-
-        with (
-            patch(
-                "proxysvc.mod.auth.service.UserRepository", return_value=mock_user_repo
-            ),
-            patch(
-                "proxysvc.mod.auth.service.APIKeyRepository", return_value=mock_key_repo
-            ),
-        ):
-            result_dict, plain_key = await auth_service.create_api_key("u-1")
-
-        assert plain_key.startswith("optiq_")
-        assert result_dict["id"] == "key-1"
-        # scopes arg should be the role scopes (no explicit scopes passed)
-        create_call = mock_key_repo.create.call_args
-        assert "scopes" in create_call.kwargs
-        assert create_call.kwargs["tenant_id"] == user.tenant_id
-        assert create_call.kwargs["created_by_id"] == "u-1"
-        assert create_call.kwargs["app"] == "Default API Key"
-        assert create_call.kwargs["environment"] == "production"
-
-    @pytest.mark.asyncio
-    @patch("proxysvc.mod.auth.service.get_session")
-    async def test_revoked_key_frees_a_slot(self, mock_get_session, auth_service):
-        """the count is of active keys, so revoking one lets the tenant create again."""
-        mock_session = AsyncMock()
-        mock_get_session.return_value.__aenter__ = AsyncMock(return_value=mock_session)
-        mock_get_session.return_value.__aexit__ = AsyncMock(return_value=False)
-
-        user = _make_user_record(plan_tier="free")
-        mock_user_repo = AsyncMock()
-        mock_user_repo.get = AsyncMock(return_value=user)
-
-        # 2 keys issued, 1 since revoked
-        mock_key_repo = AsyncMock()
-        mock_key_repo.count_by_tenant = AsyncMock(return_value=1)
-        mock_key_repo.create = AsyncMock(return_value=_make_api_key_record())
-
-        with (
-            patch(
-                "proxysvc.mod.auth.service.UserRepository", return_value=mock_user_repo
-            ),
-            patch(
-                "proxysvc.mod.auth.service.APIKeyRepository", return_value=mock_key_repo
-            ),
-        ):
-            _, plain_key = await auth_service.create_api_key("u-1")
-
-        assert plain_key.startswith("optiq_")
-        mock_key_repo.create.assert_awaited_once()
-
-    @pytest.mark.asyncio
-    @patch("proxysvc.mod.auth.service.get_session")
-    async def test_paid_tier_is_unlimited(self, mock_get_session, auth_service):
-        mock_session = AsyncMock()
-        mock_get_session.return_value.__aenter__ = AsyncMock(return_value=mock_session)
-        mock_get_session.return_value.__aexit__ = AsyncMock(return_value=False)
-
-        user = _make_user_record(plan_tier="growth")
-        mock_user_repo = AsyncMock()
-        mock_user_repo.get = AsyncMock(return_value=user)
-
-        mock_key_repo = AsyncMock()
-        mock_key_repo.count_by_tenant = AsyncMock(return_value=500)
-        mock_key_repo.create = AsyncMock(return_value=_make_api_key_record())
-
-        with (
-            patch(
-                "proxysvc.mod.auth.service.UserRepository", return_value=mock_user_repo
-            ),
-            patch(
-                "proxysvc.mod.auth.service.APIKeyRepository", return_value=mock_key_repo
-            ),
-        ):
-            _, plain_key = await auth_service.create_api_key("u-1")
-
-        assert plain_key.startswith("optiq_")
-
-    @pytest.mark.asyncio
-    @patch("proxysvc.mod.auth.service.get_session")
     async def test_validate_valid_key(self, mock_get_session, auth_service):
         mock_session = AsyncMock()
         mock_get_session.return_value.__aenter__ = AsyncMock(return_value=mock_session)
@@ -743,109 +651,6 @@ class TestAuthServiceRateLimit:
 
     @pytest.mark.asyncio
     @patch("proxysvc.mod.auth.service.get_session")
-    async def test_under_limit_allowed(self, mock_get_session, auth_service):
-        mock_session = AsyncMock()
-        mock_get_session.return_value.__aenter__ = AsyncMock(return_value=mock_session)
-        mock_get_session.return_value.__aexit__ = AsyncMock(return_value=False)
-
-        api_key = _make_api_key_record(rate_limit_per_minute=100)
-        mock_repo = AsyncMock()
-        mock_repo.get = AsyncMock(return_value=api_key)
-
-        # user rate limit check also needs to pass
-        user = _make_user_record(plan_tier="growth")
-        mock_user_repo = AsyncMock()
-        mock_user_repo.get = AsyncMock(return_value=user)
-
-        # pipeline returns low count
-        auth_service._redis.client.pipeline = MagicMock(
-            return_value=_make_mock_pipeline(get_return=b"5")
-        )
-
-        with (
-            patch("proxysvc.mod.auth.service.APIKeyRepository", return_value=mock_repo),
-            patch(
-                "proxysvc.mod.auth.service.UserRepository", return_value=mock_user_repo
-            ),
-        ):
-            allowed, remaining, limit = await auth_service.check_api_key_rate_limit(
-                "key-1"
-            )
-
-        assert allowed is True
-        assert limit == 100
-
-    @pytest.mark.asyncio
-    @patch("proxysvc.mod.auth.service.get_session")
-    async def test_over_limit_denied(self, mock_get_session, auth_service):
-        mock_session = AsyncMock()
-        mock_get_session.return_value.__aenter__ = AsyncMock(return_value=mock_session)
-        mock_get_session.return_value.__aexit__ = AsyncMock(return_value=False)
-
-        api_key = _make_api_key_record(rate_limit_per_minute=100)
-        mock_repo = AsyncMock()
-        mock_repo.get = AsyncMock(return_value=api_key)
-
-        user = _make_user_record(plan_tier="growth")
-        mock_user_repo = AsyncMock()
-        mock_user_repo.get = AsyncMock(return_value=user)
-
-        # pipeline returns count at the limit
-        auth_service._redis.client.pipeline = MagicMock(
-            return_value=_make_mock_pipeline(get_return=b"100")
-        )
-
-        with (
-            patch("proxysvc.mod.auth.service.APIKeyRepository", return_value=mock_repo),
-            patch(
-                "proxysvc.mod.auth.service.UserRepository", return_value=mock_user_repo
-            ),
-        ):
-            allowed, remaining, limit = await auth_service.check_api_key_rate_limit(
-                "key-1"
-            )
-
-        assert allowed is False
-        assert remaining == 0
-        assert limit == 100
-
-    @pytest.mark.asyncio
-    @patch("proxysvc.mod.auth.service.get_session")
-    async def test_unlimited_api_key_skips_key_limit(
-        self, mock_get_session, auth_service
-    ):
-        mock_session = AsyncMock()
-        mock_get_session.return_value.__aenter__ = AsyncMock(return_value=mock_session)
-        mock_get_session.return_value.__aexit__ = AsyncMock(return_value=False)
-
-        api_key = _make_api_key_record(rate_limit_per_minute=-1)
-        mock_repo = AsyncMock()
-        mock_repo.get = AsyncMock(return_value=api_key)
-
-        user = _make_user_record(plan_tier="enterprise")
-        mock_user_repo = AsyncMock()
-        mock_user_repo.get = AsyncMock(return_value=user)
-
-        # per-user abuse check still runs; keep it under the ceiling
-        auth_service._redis.client.pipeline = MagicMock(
-            return_value=_make_mock_pipeline(get_return=b"5")
-        )
-
-        with (
-            patch("proxysvc.mod.auth.service.APIKeyRepository", return_value=mock_repo),
-            patch(
-                "proxysvc.mod.auth.service.UserRepository", return_value=mock_user_repo
-            ),
-        ):
-            allowed, remaining, limit = await auth_service.check_api_key_rate_limit(
-                "key-1"
-            )
-
-        assert allowed is True
-        assert limit == -1
-
-    @pytest.mark.asyncio
-    @patch("proxysvc.mod.auth.service.get_session")
     async def test_user_rate_limit_uses_abuse_ceiling(
         self, mock_get_session, auth_service
     ):
@@ -868,77 +673,6 @@ class TestAuthServiceRateLimit:
 
         assert allowed is True
         assert limit == ABUSE_RATE_LIMIT_PER_MINUTE
-
-    @pytest.mark.asyncio
-    @patch("proxysvc.mod.auth.service.get_session")
-    async def test_finite_api_key_allowed_when_under_abuse_ceiling(
-        self, mock_get_session, auth_service
-    ):
-        """finite per-key limit passes when both key and user counts are under."""
-        mock_session = AsyncMock()
-        mock_get_session.return_value.__aenter__ = AsyncMock(return_value=mock_session)
-        mock_get_session.return_value.__aexit__ = AsyncMock(return_value=False)
-
-        # api key has old baked-in limit from when user was on free plan
-        api_key = _make_api_key_record(rate_limit_per_minute=100)
-        mock_repo = AsyncMock()
-        mock_repo.get = AsyncMock(return_value=api_key)
-
-        user = _make_user_record(plan_tier="enterprise")
-        mock_user_repo = AsyncMock()
-        mock_user_repo.get = AsyncMock(return_value=user)
-
-        # pipeline returns count under the api key limit
-        auth_service._redis.client.pipeline = MagicMock(
-            return_value=_make_mock_pipeline(get_return=b"5")
-        )
-
-        with (
-            patch("proxysvc.mod.auth.service.APIKeyRepository", return_value=mock_repo),
-            patch(
-                "proxysvc.mod.auth.service.UserRepository", return_value=mock_user_repo
-            ),
-        ):
-            allowed, remaining, limit = await auth_service.check_api_key_rate_limit(
-                "key-1"
-            )
-
-        assert allowed is True
-
-    @pytest.mark.asyncio
-    @patch("proxysvc.mod.auth.service.get_session")
-    async def test_full_redis_lets_selection_through(
-        self, mock_get_session, auth_service, caplog
-    ):
-        """redis refuses writes under noeviction when full; the abuse guard must
-        not turn that into a select outage."""
-        mock_get_session.return_value.__aenter__ = AsyncMock(return_value=AsyncMock())
-        mock_get_session.return_value.__aexit__ = AsyncMock(return_value=False)
-        mock_repo = AsyncMock()
-        mock_repo.get = AsyncMock(
-            return_value=_make_api_key_record(rate_limit_per_minute=100)
-        )
-        mock_user_repo = AsyncMock()
-        mock_user_repo.get = AsyncMock(return_value=_make_user_record())
-        pipe = _make_mock_pipeline()
-        pipe.execute = AsyncMock(
-            side_effect=OutOfMemoryError(
-                "command not allowed when used memory > 'maxmemory'"
-            )
-        )
-        auth_service._redis.client.pipeline = MagicMock(return_value=pipe)
-
-        with (
-            patch("proxysvc.mod.auth.service.APIKeyRepository", return_value=mock_repo),
-            patch(
-                "proxysvc.mod.auth.service.UserRepository", return_value=mock_user_repo
-            ),
-        ):
-            allowed, _, limit = await auth_service.check_api_key_rate_limit("key-1")
-
-        assert allowed is True
-        assert limit == 100
-        assert "redis is full" in caplog.text
 
     @pytest.mark.asyncio
     @patch("proxysvc.mod.auth.service.get_session")
@@ -1503,3 +1237,18 @@ class TestWorkspaceKeyRateLimit:
 
         assert await auth_service.check_key_rate_limit("key-1", -1) is True
         auth_service._redis.client.pipeline.assert_not_called()
+
+    @pytest.mark.asyncio
+    async def test_full_redis_lets_selection_through(self, auth_service, caplog):
+        """redis refuses writes under noeviction when full; the abuse guard must
+        not turn that into a select outage."""
+        pipeline = _make_mock_pipeline()
+        pipeline.execute = AsyncMock(
+            side_effect=OutOfMemoryError(
+                "command not allowed when used memory > 'maxmemory'"
+            )
+        )
+        auth_service._redis.client.pipeline = MagicMock(return_value=pipeline)
+
+        assert await auth_service.check_key_rate_limit("key-1", 100) is True
+        assert "redis is full" in caplog.text

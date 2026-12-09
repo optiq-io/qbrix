@@ -10,7 +10,6 @@ interface AuthContextValue {
   user: User | null;
   loading: boolean;
   login: (email: string, password: string) => Promise<void>;
-  loginWithApiKey: (apiKey: string) => Promise<void>;
   register: (name: string, email: string, password: string, workspaceName?: string, workspaceSlug?: string, redirect?: string) => Promise<User>;
   logout: () => Promise<void>;
   refresh: () => Promise<void>;
@@ -45,21 +44,6 @@ export function AuthProvider({ children }: AuthProviderProps) {
         purgeQueryCache();
         queryClient.clear();
         const result = await auth.login({ email, password });
-        setUser(result.user);
-      } finally {
-        setLoading(false);
-      }
-    },
-    [queryClient],
-  );
-
-  const loginWithApiKey = useCallback(
-    async (apiKey: string) => {
-      setLoading(true);
-      try {
-        purgeQueryCache();
-        queryClient.clear();
-        const result = await auth.login({ api_key: apiKey });
         setUser(result.user);
       } finally {
         setLoading(false);
@@ -111,7 +95,6 @@ export function AuthProvider({ children }: AuthProviderProps) {
     user,
     loading,
     login,
-    loginWithApiKey,
     register,
     logout,
     refresh,

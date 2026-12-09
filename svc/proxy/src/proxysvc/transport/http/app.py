@@ -15,6 +15,7 @@ from proxysvc.transport.http.router.engine import router as engine_router
 from proxysvc.transport.http.router.github import router as github_router
 from proxysvc.transport.http.router.inbox import router as inbox_router
 from proxysvc.transport.http.router.invite import router as invite_router
+from proxysvc.transport.http.router.key import get_proxy_service
 from proxysvc.transport.http.router.key import router as key_router
 from proxysvc.transport.http.router.loop import router as loop_router
 from proxysvc.transport.http.router.metric import router as metric_router
@@ -56,7 +57,7 @@ async def lifespan(application: FastAPI):  # noqa
         # attention: happens only during http spin up, not for grpc.
         # let it crash the container loudly — with migrations run ahead of proxy
         # startup, a seed failure here is a real bug, not an empty-db race.
-        await seed_dev_user()
+        await seed_dev_user(get_proxy_service().keys)
 
     async with mcp.running(application):
         logger.info("proxy http server initialized")

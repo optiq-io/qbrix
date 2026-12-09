@@ -29,7 +29,6 @@ from proxysvc.core.error import InvitePendingError
 from proxysvc.core.error import LastAdminError
 from proxysvc.core.error import SeatLimitError
 from proxysvc.core.error import SignupClosedError
-from proxysvc.mod.auth.constant import DEFAULT_KEY_ENVIRONMENT
 from proxysvc.mod.auth.repository import TenantRepository
 from proxysvc.mod.auth.repository import UserRepository
 from proxysvc.mod.auth.repository import APIKeyRepository
@@ -247,32 +246,6 @@ class AuthService:
             if user is None:
                 return None
             return self._user_to_dict(user)
-
-    async def update_user(
-        self,
-        user_id: str,
-        is_active: bool | None = None,
-    ) -> dict | None:
-        """update user fields."""
-        async with get_session() as session:
-            repo = UserRepository(session)
-            kwargs = {}
-            if is_active is not None:
-                kwargs["is_active"] = is_active
-            user = await repo.update(user_id, **kwargs)
-            if user is None:
-                return None
-            return self._user_to_dict(user)
-
-    @staticmethod
-    async def deactivate_user(user_id: str) -> bool:
-        """deactivate user account."""
-        async with get_session() as session:
-            repo = UserRepository(session)
-            result = await repo.deactivate(user_id)
-            if result:
-                logger.info(f"deactivated user {user_id}")
-            return result
 
     async def assign_role(
         self, user_id: str, role: str, *, tenant_id: str
@@ -875,62 +848,6 @@ class AuthService:
 
     # api key management
 
-    async def create_api_key(
-        self,
-        user_id: str,
-        name: str = "Default API Key",
-        scopes: list[str] | None = None,
-    ) -> tuple[dict, str]:
-        """create new api key for user. returns (api_key_dict, plain_key)."""
-        async with get_session() as session:
-            user_repo = UserRepository(session)
-            user = await user_repo.get(user_id)
-
-            if not user:
-                raise ValueError(f"user {user_id} not found")
-
-            api_key_repo = APIKeyRepository(session)
-            active_keys = await api_key_repo.count_by_tenant(user.tenant_id)
-
-            tenant_tier = user.tenant.plan_tier
-            max_keys = self._entitlements.limits(tenant_tier)["max_api_keys"]
-            if max_keys != -1 and active_keys >= max_keys:
-                raise ValueError(
-                    f"api key limit reached for {tenant_tier} plan "
-                    f"({max_keys} active keys per workspace)"
-                )
-
-            plain_key, key_hash = mint_api_key()
-
-            if scopes is None:
-                scopes = ROLE_SCOPES.get(user.role, [])
-
-            rate_limit = ABUSE_RATE_LIMIT_PER_MINUTE
-
-            api_key = await api_key_repo.create(
-                tenant_id=user.tenant_id,
-                key_hash=key_hash,
-                app=name,
-                environment=DEFAULT_KEY_ENVIRONMENT,
-                created_by_id=user_id,
-                user_id=user_id,
-                name=name,
-                rate_limit_per_minute=rate_limit,
-                scopes=scopes,
-            )
-
-            logger.info(f"created api key {api_key.id} for user {user_id}")
-            return self._api_key_to_dict(api_key), plain_key
-
-    async def get_api_key(self, api_key_id: str) -> dict | None:
-        """get api key by id."""
-        async with get_session() as session:
-            repo = APIKeyRepository(session)
-            api_key = await repo.get(api_key_id)
-            if api_key is None:
-                return None
-            return self._api_key_to_dict(api_key)
-
     async def validate_api_key(self, plain_key: str) -> dict | None:
         """validate api key and return api key dict if valid."""
         if not plain_key.startswith(API_KEY_PREFIX):
@@ -955,92 +872,6 @@ class AuthService:
 
     def evict_api_key(self, key_hash: str) -> None:
         self._api_key_cache.pop(key_hash, None)
-
-    async def list_user_api_keys(self, user_id: str) -> list[dict]:
-        """list all api keys for user."""
-        async with get_session() as session:
-            repo = APIKeyRepository(session)
-            api_keys = await repo.list_by_user(user_id)
-            return [self._api_key_to_dict(k) for k in api_keys]
-
-    async def update_api_key(
-        self, api_key_id: str, user_id: str, name: str
-    ) -> dict | None:
-        """update api key name if it belongs to user."""
-        async with get_session() as session:
-            repo = APIKeyRepository(session)
-            api_key = await repo.get(api_key_id)
-
-            if not api_key or api_key.user_id != user_id:
-                return None
-
-            api_key = await repo.update(api_key_id, name=name)
-            if api_key:
-                logger.info(f"updated api key {api_key_id} name to {name}")
-            return self._api_key_to_dict(api_key) if api_key else None
-
-    async def rotate_api_key(
-        self, api_key_id: str, user_id: str
-    ) -> tuple[dict, str] | None:
-        """rotate api key by generating new key. returns (api_key_dict, plain_key)."""
-        async with get_session() as session:
-            repo = APIKeyRepository(session)
-            api_key = await repo.get(api_key_id)
-
-            if not api_key or api_key.user_id != user_id:
-                return None
-
-            expired_key_hash = api_key.key_hash
-
-            plain_key, key_hash = mint_api_key()
-
-            api_key = await repo.update(api_key_id, key_hash=key_hash)
-            if api_key:
-                # evict the expired hash so subsequent validate_api_key calls hit the db
-                self._api_key_cache.pop(expired_key_hash, None)
-                logger.info(f"rotated api key {api_key_id}")
-                return self._api_key_to_dict(api_key), plain_key
-            return None
-
-    async def deactivate_api_key(self, api_key_id: str, user_id: str) -> bool:
-        """deactivate api key if it belongs to user."""
-        async with get_session() as session:
-            repo = APIKeyRepository(session)
-            api_key = await repo.get(api_key_id)
-
-            if not api_key or api_key.user_id != user_id:
-                return False
-
-            old_key_hash = api_key.key_hash
-
-            result = await repo.deactivate(api_key_id)
-            if result:
-                # evict the cached entry so the deactivated key is rejected immediately
-                self._api_key_cache.pop(old_key_hash, None)
-                logger.info(f"deactivated api key {api_key_id}")
-            return result
-
-    async def get_api_key_usage(self, api_key_id: str) -> dict:
-        """get current usage stats for api key."""
-        current_minute = int(time.time() // 60)
-        rate_key = f"rate_limit:{api_key_id}:{current_minute}"
-
-        current_count = await self._redis.client.get(rate_key)
-        current_count = int(current_count) if current_count else 0
-
-        async with get_session() as session:
-            repo = APIKeyRepository(session)
-            api_key = await repo.get(api_key_id)
-            rate_limit = (
-                api_key.rate_limit_per_minute
-                if api_key
-                else ABUSE_RATE_LIMIT_PER_MINUTE
-            )
-
-        return {
-            "current_minute_usage": current_count,
-            "rate_limit_per_minute": rate_limit,
-        }
 
     # rate limiting
 
@@ -1081,44 +912,6 @@ class AuthService:
             return False, retry_after
 
         return True, retry_after
-
-    async def check_api_key_rate_limit(self, api_key_id: str) -> tuple[bool, int, int]:
-        """
-        check rate limit for api key.
-        returns (allowed, remaining, limit).
-        """
-        async with get_session() as session:
-            repo = APIKeyRepository(session)
-            api_key = await repo.get(api_key_id)
-
-            if not api_key:
-                return False, 0, 0
-
-            user_allowed, _, _ = await self._check_user_rate_limit(
-                session, api_key.user_id
-            )
-            if not user_allowed:
-                return False, 0, api_key.rate_limit_per_minute
-
-            # unlimited api key — skip rate limiting entirely
-            if api_key.rate_limit_per_minute == -1:
-                return True, -1, -1
-
-            current_minute = int(time.time() // 60)
-            current_count = await self._count_this_minute(
-                f"rate_limit:{api_key_id}:{current_minute}"
-            )
-            if current_count is None:
-                return (
-                    True,
-                    api_key.rate_limit_per_minute,
-                    api_key.rate_limit_per_minute,
-                )
-            if current_count >= api_key.rate_limit_per_minute:
-                return False, 0, api_key.rate_limit_per_minute
-
-            remaining = api_key.rate_limit_per_minute - current_count - 1
-            return True, remaining, api_key.rate_limit_per_minute
 
     async def check_key_rate_limit(self, api_key_id: str, limit: int) -> bool:
         """a workspace key's own per-minute bucket, counted in redis alone."""
@@ -1183,18 +976,6 @@ class AuthService:
             return required_scope in user_scopes or "system:admin" in user_scopes
 
     @staticmethod
-    async def check_api_key_scope(api_key_id: str, required_scope: str) -> bool:
-        """check if api key has required scope."""
-        async with get_session() as session:
-            repo = APIKeyRepository(session)
-            api_key = await repo.get(api_key_id)
-
-            if not api_key:
-                return False
-
-            return required_scope in api_key.scopes or "system:admin" in api_key.scopes
-
-    @staticmethod
     def get_scopes_for_role(role: str) -> list[str]:
         """get scopes for a given role."""
         return ROLE_SCOPES.get(role, [])
@@ -1221,13 +1002,11 @@ class AuthService:
         return {
             "id": api_key.id,
             "tenant_id": api_key.tenant_id,
-            "user_id": api_key.user_id,
             "created_by_id": api_key.created_by_id,
             "app": api_key.app,
             "environment": api_key.environment,
             "name": api_key.name,
             "rate_limit_per_minute": api_key.rate_limit_per_minute,
-            "scopes": api_key.scopes,
             "is_active": api_key.is_active,
             "created_at": (
                 api_key.created_at.timestamp() if api_key.created_at else None

@@ -104,18 +104,6 @@ class CycleNotFoundException(NotFoundException):
     detail = "cycle not found"
 
 
-class SignupClosedException(PermissionDeniedException):
-    """public registration is closed by the deployment's signup mode."""
-
-    detail = "public registration is closed - ask an administrator for an invite"
-
-
-class InvalidIdentityException(InvalidArgumentException):
-    """a user or workspace name or slug failed validation."""
-
-    detail = "invalid name or slug"
-
-
 class UsageLimitException(ResourceExhaustedException):
     """included selection quota exceeded for the current billing period."""
 

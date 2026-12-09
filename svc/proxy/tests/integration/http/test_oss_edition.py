@@ -148,7 +148,9 @@ class TestNoCaps:
 
         for i in range(3):
             resp = await auth_client.post(
-                "/api/auth/api-keys", json={"name": f"key-{i}"}, headers=admin
+                "/api/v1/keys",
+                json={"app": f"app-{i}", "environment": "production"},
+                headers=admin,
             )
             assert resp.status_code == 201, resp.text
 

@@ -20,14 +20,6 @@ from proxysvc.mod.auth.model import Role
 
 logger = get_logger(__name__)
 
-# rpc methods that skip authentication
-PUBLIC_METHODS = frozenset(
-    {
-        "/qbrix.auth.AuthService/RegisterUser",
-        "/qbrix.auth.AuthService/AuthenticateUser",
-    }
-)
-
 # only operational (hot-path) rpc methods are rate-limited
 RATE_LIMITED_METHODS = frozenset(
     {
@@ -56,10 +48,6 @@ class AuthInterceptor(grpc.aio.ServerInterceptor):
 
         handler = await continuation(handler_call_details)
         if handler is None:
-            return handler
-
-        # public endpoints skip auth
-        if method in PUBLIC_METHODS:
             return handler
 
         request_id = inbound_request_id(metadata.get("x-request-id"))
