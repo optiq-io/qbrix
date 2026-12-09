@@ -1,0 +1,87 @@
+---
+title: How qbrix works
+description: The services behind qbrix, how a decision becomes learning through the ledger, what qbrix guarantees, and how long changes take.
+order: 3
+---
+
+# How qbrix works
+
+qbrix runs two paths that never wait on each other. **Deciding** answers `select`: it picks an option for a request from what the loop has learned so far. **Learning** turns decisions and their outcomes into what the loop knows next. Deciding stays fast because it never waits for learning, and learning stays correct because it never has to fit inside a request.
+
+## The services
+
+| Service | What it does |
+|---|---|
+| **API** (`proxy`) | Every request comes in here: the REST API, the MCP server your agents call, and the console's backend. It owns loops, metrics and changes in Postgres, and checks keys, sessions and connections |
+| **Selection** (`motor`) | Picks an option for each decision, from what the loop learned, held in memory |
+| **Analytics writer** (`trace`) | Writes every decision, outcome and milestone to the ledger in ClickHouse |
+| **Learning** (`cortex`) | Seals decisions from the ledger and teaches each loop what sealed |
+| **Console** | The web app, on the same address as the API |
+
+They share three stores. **Postgres** holds workspaces, people, loops, metrics and every change. **Redis** holds what each loop has learned, and queues decisions and outcomes on their way to the ledger. **ClickHouse** holds the ledger. See [backups](/docs/self-hosting#backups) for what each one holds.
+
+## Deciding
+
+<Flow caption="select never waits for an outcome, the ledger or learning.">
+  <Step label="Your app" detail="select(loop, context)" />
+  <Step label="The loop" detail="state and delivery" owned />
+  <Step label="Its engine" detail="picks an option" owned />
+  <Step label="Decision" detail="option, request_id, reason" />
+</Flow>
+
+1. The API checks the key.
+2. It looks at the loop. A draft, a paused or retired loop, and a request outside its [delivery](/docs/loops#who-gets-what) get the fallback, and nothing else happens.
+3. Otherwise the selection service asks the loop's [engine](/docs/engines) to pick an option from what the loop has learned. That runs in memory: no database call and no lock.
+4. The answer carries the option, a signed `request_id` and a reason, and the decision is queued for the ledger.
+
+Because step 3 only reads what was learned, the time `select` takes doesn't move with how many outcomes arrive.
+
+## Outcomes
+
+Your app reports what happened with `track`, an event wherever the result happens, or with `outcome`, for one decision it holds. qbrix checks the signature on each `request_id`, queues the outcome for the ledger, and answers. Nothing waits for learning. See [metrics and outcomes](/docs/metrics-and-outcomes).
+
+The signed `request_id` is how an outcome finds its decision, so you store nothing between the two: carry the `request_id`, or the decisions token, to wherever the result happens, and send it back whenever it is known, within the metric's window.
+
+## The ledger
+
+Every decision and every outcome is written once to a ledger in ClickHouse. Loops learn from the ledger, and results are read from it, so what you see and what a loop learned never disagree.
+
+<Flow caption="Each step runs on its own time; select is never one of them.">
+  <Step label="Queued" detail="in Redis" owned />
+  <Step label="Written" detail="to the ledger, in batches" owned />
+  <Step label="Sealed" detail="when it can't change" owned />
+  <Step label="Learned" detail="by its loop" owned />
+</Flow>
+
+1. A decision is queued when `select` answers, and an outcome when qbrix accepts it.
+2. The analytics writer writes the queue to the ledger in batches.
+3. Every few seconds the learning service runs a sealing pass. It seals what can no longer change: a conversion at its first outcome, and every other decision when its metric's window closes, with what arrived, or the metric's value for no outcome. It records the sealed decisions in the ledger.
+4. Each loop learns from what sealed.
+5. Decisions use what it learned on their next refresh.
+
+A pass never seals past the point the ledger is known to be complete, the time before which every decision and outcome has been written. If the analytics writer falls behind or stops, sealing waits for it and loses nothing, while decisions keep being answered. Each loop's learning records how far it has sealed in the same step, so a pass repeated after a crash never teaches a loop anything twice.
+
+When learning falls behind, the console's workspace menu says so, such as "Learning is 4 minutes behind". Once the ledger is more than `CORTEX_LEDGER_STALL_SEC` behind, the learning service also logs an error. When writing resumes, sealing catches up from where it stopped.
+
+## Timings
+
+| Change | Takes effect |
+|---|---|
+| An outcome, on the decisions after it | About a minute after it seals |
+| A change to a loop: launching, pausing, committing, its delivery, a new cycle | Within 30 seconds |
+
+A conversion seals at its first outcome; any other outcome waits for its metric's window to close. During a refresh, some requests are still answered from what the loop knew before, which is correct for a loop that never stops learning: a handful of requests either side of a refresh changes nothing about where it settles. [Configuration](/docs/configuration#learning-speed-and-write-load) has the settings behind these numbers.
+
+## Guarantees
+
+**An accepted outcome is not lost.** Decisions and outcomes are queued in Redis before qbrix answers. The analytics writer acknowledges an entry only once it is in the ledger, and drains what it holds when it stops, so a restart picks up where it left off. The queue is bounded: a writer stopped for long enough loses the oldest entries. See [the ledger](/docs/self-hosting#the-ledger) on your install.
+
+**Learning never counts twice.** A decision is sealed once, and a loop learns from it once, however many times a pass runs.
+
+**A failure in qbrix never breaks your page.** When qbrix can't answer, the SDKs return your app's own offline option and never throw. See [the SDKs](/docs/sdks).
+
+## Next steps
+
+- [Self-hosting](/docs/self-hosting): run qbrix, and keep the ledger safe
+- [Configuration](/docs/configuration): every setting each service reads
+- [Metrics and outcomes](/docs/metrics-and-outcomes): `track`, `outcome` and the window

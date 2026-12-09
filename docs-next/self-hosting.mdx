@@ -1,0 +1,194 @@
+---
+title: Self-hosting
+description: Run qbrix with Docker Compose or Helm on your own address, with HTTPS, email, upgrades, and backups of what your loops learned.
+order: 2
+---
+
+# Self-hosting
+
+qbrix is open source under Apache-2.0, and the version you run yourself is the whole product: loops, metrics and engines, the console, the MCP server your agents connect to, alerts and GitHub. A self-hosted install has no usage limits, no seat or loop caps and no license key.
+
+There are two supported ways to run it. **Docker Compose** puts everything on one machine and is the fastest way to a working install. **Helm** runs it on Kubernetes, where each service scales on its own.
+
+## Docker Compose
+
+You need Docker with Compose v2.
+
+<Steps>
+
+## Get the files
+
+```bash
+git clone https://github.com/optiq-io/qbrix.git
+cd qbrix
+```
+
+## Write the configuration
+
+```bash
+bin/selfhost-init --url https://qbrix.example.com
+```
+
+This copies `.env.example` to `.env`, generates the four secrets qbrix needs, and sets the address people and agents reach qbrix at. Leave out `--url` to run on [http://localhost:8000](http://localhost:8000), and add `--port 9000` to serve on a port other than `8000`. See [your address](#your-address) before you choose one.
+
+## Start qbrix
+
+```bash
+docker compose up -d
+```
+
+Compose pulls the images from `ghcr.io/optiq-io/qbrix`, runs the database migrations, and serves the console, the API and the MCP server together on one port.
+
+## Create your workspace
+
+Open your address and register. The first account creates the workspace and becomes its admin. After that, registration closes and teammates join by invite from the console's settings.
+
+</Steps>
+
+From here, [getting started](/docs/getting-started) connects your agent and launches a first loop.
+
+## Your address
+
+qbrix needs to know the address people and agents open, such as `https://qbrix.example.com`. Your agents sign in to it, and every link qbrix sends, in emails, alerts and its answers to agents, uses it. With Compose it is `CONSOLE_URL` in `.env`, which `bin/selfhost-init --url` writes.
+
+**Off localhost, it must be HTTPS.** Signing a client in needs HTTPS everywhere except `localhost`. The bundled gateway speaks plain HTTP on `QBRIX_PORT`, so put your own TLS terminator or load balancer in front of it. If that hop appends to `X-Forwarded-For`, set `TRUSTED_PROXY_HOPS=2` in `.env`, so sign-in rate limits key on each client rather than on your load balancer.
+
+**Choose it before you connect agents.** Every connection is tied to the address it signed in to, so changing it signs every client out, and each has to sign in again. A GitHub app connected through the old address stops receiving events: disconnect it and connect again.
+
+**Keep it fixed.** A quick tunnel is fine for trying qbrix from a laptop, but its address changes every time it starts. Agents and [GitHub](/docs/github) need an address that stays.
+
+After you change `.env`, run `docker compose up -d` again.
+
+## Who can sign up
+
+`SIGNUP_MODE` decides who may create a workspace through the registration page:
+
+| Value | Behaviour |
+|---|---|
+| `first-user` (default) | The first registration creates the workspace and its admin; after that, registration is closed |
+| `invite-only` | Registration is always closed; accounts are created only by accepting an invite |
+| `open` | Anyone who can reach the console may create a workspace |
+
+Invites work in every mode. An admin invites people from the members page in the console's settings, and the invite link lets them create an account in that workspace.
+
+## Email
+
+qbrix sends three kinds of email: account verification, password reset and invites. It picks a provider from `EMAIL_PROVIDER`:
+
+| Value | Behaviour |
+|---|---|
+| `auto` (default) | Resend when `RESEND_API_KEY` is set, otherwise SMTP when `SMTP_HOST` is set, otherwise none |
+| `smtp` | Any SMTP relay, configured by `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD` and `SMTP_STARTTLS` |
+| `resend` | [Resend](https://resend.com), with `RESEND_API_KEY` |
+| `none` | No email is sent |
+
+Set `EMAIL_FROM` to an address your relay is allowed to send from, such as `qbrix <noreply@example.com>`.
+
+With no provider, qbrix verifies new accounts automatically, because a verification link that can't be delivered would only lock people out. Reset and invite links are written to the API's log instead (`docker compose logs proxy`). A provider you name but don't configure stops the API at startup rather than failing later.
+
+<Callout type="tip">
+To see the emails without a real relay, run [Mailpit](https://mailpit.axllent.org) next to qbrix on the `qbrix_default` network and set `SMTP_HOST=mailpit`, `SMTP_PORT=1025` and `SMTP_STARTTLS=false`.
+</Callout>
+
+## Kubernetes with Helm
+
+The chart runs the same images on Kubernetes 1.25+ with Helm 3.10+. You need an ingress controller (the example uses ingress-nginx), a default StorageClass for the in-cluster databases, and a TLS certificate for your host.
+
+```bash
+curl -fsSL -o values.yaml https://raw.githubusercontent.com/optiq-io/qbrix/main/helm/qbrix/examples/values-selfhost.yaml
+# replace qbrix.example.com with your host, then
+helm install qbrix oci://ghcr.io/optiq-io/charts/qbrix -f values.yaml
+```
+
+Any release name works. By default the chart runs Postgres, Redis and ClickHouse in the cluster, and generates the secrets on first install, keeping them across upgrades.
+
+**One host.** The console calls the API on its own origin, so both ingresses serve the same host. The proxy's ingress takes `/api`, the sign-in paths `/oauth` and `/.well-known/oauth-authorization-server`, and `/mcp` with `/.well-known/oauth-protected-resource`. The console's takes everything else. The example already routes all of them.
+
+**TLS.** Both ingresses serve TLS from the `qbrix-tls` secret. Create it yourself, or let [cert-manager](https://cert-manager.io) issue it: uncomment the annotation on the console's ingress, and only there, since one certificate owns the secret both ingresses share.
+
+**Your address.** The chart sets it from the proxy's ingress host, over `https` because `tls` is set. Set `proxy.config.consoleUrl` only when people reach qbrix at another address. What [your address](#your-address) says about choosing it applies here too.
+
+**Secrets.** Generated values are read back from the cluster, which render-only tools can't do: Argo CD, Flux and `helm template` would get fresh ones on every render. For those, or to manage secrets yourself, create them and name them with `existingSecret` values. Never rotate the secret box key.
+
+**Email, signup and the rest** are values under `proxy.config`, such as `signupMode`, `emailProvider` and `smtp`. Settings without a value of their own, such as a connection's request limits, go through `proxy.extraEnv`.
+
+The chart's [README](https://github.com/optiq-io/qbrix/tree/main/helm) lists every value, the secrets and their keys, and how to use your own Postgres, Redis and ClickHouse.
+
+### Your own databases
+
+For anything beyond a single node, point the chart at managed Postgres, Redis and ClickHouse; `examples/values-external-services.yaml` shows how.
+
+Your own Redis must run `maxmemory-policy noeviction`, with `appendonly yes` and `appendfsync everysec`, and needs at least 1 GB of `maxmemory`, which the event streams are sized to fit. An eviction policy would silently drop what loops have learned. With `noeviction`, a full Redis refuses writes loudly instead: learning pauses, and decisions keep being answered.
+
+### Scaling
+
+| Service | Scales | Why |
+|---|---|---|
+| API (`proxy`) | Horizontally | Stateless. Background checks, such as alerts and webhook deliveries, run on one replica at a time |
+| Selection (`motor`) | Horizontally | Stateless, and the path every decision takes |
+| Console | Horizontally | Stateless |
+| Analytics writer (`trace`) | Horizontally | Writes are append-only, and the replicas share one consumer group. Give each its own `TRACE_CONSUMER_NAME` |
+| Learning (`cortex`) | **One instance** | It seals decisions and trains each loop in order; two would race on the same learning. Scale it vertically |
+
+## The ledger
+
+Every decision and every outcome is written once to a ledger in ClickHouse. Loops learn from it, and results are read from it, so what you see and what qbrix learned never disagree. See [how qbrix works](/docs/architecture#the-ledger).
+
+The ledger is a primary store, so treat ClickHouse with the same care as Postgres. qbrix creates the ledger's tables when it starts and keeps decisions and outcomes for 90 days. You size it and back it up:
+
+- **Disk.** Size it for every decision and outcome over those 90 days: each decision is one row, each outcome one row, and each sealed decision one more.
+- **The writer.** Keep the analytics writer running. If it stops, decisions and outcomes queue in Redis and learning waits. The queue is bounded: bring the writer back before it fills, or the oldest entries are dropped before they reach the ledger.
+
+## Backups
+
+Three stores hold state you can't rebuild. Back them up together, so a restore brings back loops, what they learned and the record they learned from at the same point in time.
+
+| Store | Holds |
+|---|---|
+| **Postgres** | Workspaces, people, keys and connections; loops, metrics and their cycles; every change, alert and webhook |
+| **Redis** | What each loop has learned, the cycles decisions are served from, how far learning has sealed, and decisions and outcomes not yet in the ledger |
+| **ClickHouse** | The ledger: every decision and outcome, the decisions sealed from them, and each loop's milestones. Results are read from it |
+
+Redis is not a cache you can drop. Without it, live loops can't decide, so your apps serve their offline option, and loops don't rebuild what they learned on their own. Replication is not a backup either: it copies a mistake as faithfully as the data.
+
+With Compose:
+
+```bash
+docker compose exec -T postgres pg_dump -U qbrix qbrix > qbrix-$(date +%F).sql
+docker compose exec redis redis-cli SAVE
+docker compose cp redis:/data/dump.rdb ./redis-$(date +%F).rdb
+```
+
+For ClickHouse, use its [`BACKUP`](https://clickhouse.com/docs/en/operations/backup) command to a backup disk you configure, or a tool such as [clickhouse-backup](https://github.com/Altinity/clickhouse-backup). Copying the volume of a running ClickHouse doesn't give a consistent backup.
+
+## Upgrading
+
+Releases are tagged `vX.Y.Z` on [GitHub](https://github.com/optiq-io/qbrix/releases), and each release's notes say what changed. Images are tagged with the full version, with `X.Y` for the latest patch of a minor, and with `latest` for the newest release.
+
+**Compose.** Pin a version in `.env` rather than following `latest`, so an upgrade happens when you choose:
+
+```bash
+# in .env: QBRIX_VERSION=<version>
+docker compose pull
+docker compose up -d
+```
+
+The `migrate` service applies any database migrations before the new version serves. Read the release notes first: a release that needs a manual step says so there.
+
+**Helm.**
+
+```bash
+helm upgrade qbrix oci://ghcr.io/optiq-io/charts/qbrix --version <version> -f values.yaml
+```
+
+Migrations run as a hook before the new pods roll out, and a failed migration fails the upgrade instead of starting new code on an old schema.
+
+## Getting help
+
+Ask questions and report bugs in [GitHub issues](https://github.com/optiq-io/qbrix/issues). Support for self-hosted installs is community, best-effort. Report security issues privately, as described in [SECURITY.md](https://github.com/optiq-io/qbrix/blob/main/SECURITY.md).
+
+## Next steps
+
+- [Configuration](/docs/configuration): every setting each service reads
+- [How qbrix works](/docs/architecture): the services, the ledger, and how long changes take
+- [Connections on your own install](/docs/connections-and-autonomy#on-your-own-install): what signing agents in needs

@@ -32,7 +32,7 @@ There is no finished state. A loop doesn't stop when one option looks ahead: it 
 
 ## How it works
 
-Deciding and learning run apart. `select` answers from what each loop has learned so far, without waiting for anything else, so it stays fast however many outcomes arrive. Every decision and outcome is written to a ledger. qbrix seals each decision, a conversion at its first outcome and any other once its metric's window has closed, and the loop learns from what it sealed. Decisions use what it learned within about a minute of the seal. See [running the ledger](/docs/running-the-ledger).
+Deciding and learning run apart. `select` answers from what each loop has learned so far, without waiting for anything else, so it stays fast however many outcomes arrive. Every decision and outcome is written to a ledger. qbrix seals each decision, a conversion at its first outcome and any other once its metric's window has closed, and the loop learns from what it sealed. Decisions use what it learned within about a minute of the seal. See [how qbrix works](/docs/architecture#the-ledger).
 
 When qbrix can't be reached, the SDKs return your app's own offline option and never throw, so a page always renders.
 

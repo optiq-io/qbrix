@@ -9,8 +9,7 @@ gets too is documented in `docs/` as usual.
 - Pages are `.mdx` with the same frontmatter as `docs/` (`title`, `description`,
   `order`). The order is settled when the pages move.
 - Link with `/docs/<slug>`, as the published docs do. A link resolves to a page
-  here first, then to one in `docs/`, so pages that stay (self-hosting,
-  configuration) are linked, not copied.
+  here first, then to one in `docs/`.
 - Check them from `web/` with `pnpm check-docs:next`; CI runs it.
 
 The release PR moves every page into `docs/`, replacing the pages they

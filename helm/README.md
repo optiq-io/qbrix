@@ -1,6 +1,6 @@
 # qbrix Helm chart
 
-Runs qbrix on Kubernetes: the proxy (API gateway), motor (selection), cortex (training), trace (the analytics writer) and the console, with in-cluster Postgres, Redis and ClickHouse by default.
+Runs qbrix on Kubernetes: the proxy (API gateway), motor (selection), cortex (learning), trace (the analytics writer) and the console, with in-cluster Postgres, Redis and ClickHouse by default.
 
 For a single machine, the Docker Compose quickstart at the repository root is simpler.
 
@@ -54,7 +54,7 @@ Generated values are read back from the cluster, which render-only tools cannot 
 
 For anything beyond a single-node install, point the chart at managed Postgres, Redis and ClickHouse. `examples/values-external-services.yaml` shows how; layer it on top of the self-host values. With in-cluster Postgres disabled, a Postgres secret (or password) is required, and rendering fails without one.
 
-Redis is not a cache here: it holds what every experiment has learned, and nothing else has a copy. Your own Redis must run `maxmemory-policy noeviction` with `appendonly yes` and `appendfsync everysec`, the settings the in-cluster one uses, and needs at least 1 GB of `maxmemory`, which the event streams are sized to fit. An eviction policy silently resets learning and takes experiments offline. When Redis is full, writes fail loudly instead, learning pauses, and selection keeps working.
+Redis is not a cache here: it holds what every loop has learned, and nothing else has a copy. Your own Redis must run `maxmemory-policy noeviction` with `appendonly yes` and `appendfsync everysec`, the settings the in-cluster one uses, and needs at least 1 GB of `maxmemory`, which the event streams are sized to fit. An eviction policy silently resets learning and takes loops offline. When Redis is full, writes fail loudly instead, learning pauses, and selection keeps working.
 
 ## Email
 
@@ -68,7 +68,7 @@ Without an email provider, new accounts are verified automatically, and reset an
 | `global.imageTag` | Image tag for every service (per service: `<svc>.image.tag`) | chart `appVersion` |
 | `global.postgres.host` / `port` / `database` | Postgres connection; an empty host is the in-cluster service | `<release>-postgres` / `5432` / `qbrix` |
 | `global.redis.host` / `port` | Redis connection; an empty host is the in-cluster service | `<release>-redis` / `6379` |
-| `global.clickhouse.host` / `port` / `database` | ClickHouse connection, behind insights and the event log; an empty host is the in-cluster service | `<release>-clickhouse` / `8123` / `qbrix` |
+| `global.clickhouse.host` / `port` / `database` | ClickHouse connection, the ledger loops learn from and results are read from; an empty host is the in-cluster service | `<release>-clickhouse` / `8123` / `qbrix` |
 | `global.logging.format` / `level` | `json` or `text` / log level | `json` / `WARNING` |
 | `infrastructure.postgres.enabled` | In-cluster Postgres | `true` |
 | `infrastructure.redis.enabled` | In-cluster Redis | `true` |
@@ -93,7 +93,7 @@ Without an email provider, new accounts are verified automatically, and reset an
 | motor | horizontal | stateless selection; the hot path |
 | console | horizontal | stateless web app |
 | trace | horizontal | append-only writes; replicas share one consumer group |
-| cortex | **single instance** | training consumes feedback in order, so parameter updates are correct by construction; scale it vertically |
+| cortex | **single instance** | it seals decisions and teaches each loop in order, and two would race on the same learning; scale it vertically |
 
 ## Database migrations
 
