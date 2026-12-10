@@ -1,4 +1,5 @@
 import { routes } from "../../config/routes";
+import { connectClientHref } from "../../components/settings/section";
 
 export type SetUpKey = "connection" | "webhook" | "github" | "loop";
 
@@ -31,7 +32,7 @@ function nextLine(key: Exclude<SetUpKey, "github">, admin: boolean): { line: str
     case "connection":
       return {
         line: "Next, connect your client, so your agent can draft and change loops for you.",
-        href: routes.yourSettings("connections"),
+        href: connectClientHref,
       };
     case "webhook":
       return {
