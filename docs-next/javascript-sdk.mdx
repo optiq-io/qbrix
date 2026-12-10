@@ -107,6 +107,8 @@ await qbrix.track("purchase", 1, { decisions, id: order.id });
 
 `decisions(metric?)` returns the remembered decisions as one token, only those made for `metric` when you name one, or `null` when there are none. Each decision is about 115 characters, so four fit in a 500-character payment metadata value.
 
+When `select` runs on your server instead, the browser doesn't need to remember anything: it tracks with the token the page was rendered with, on `storage: "none"`. See [where to report the result](/docs/sdks#where-to-report-the-result).
+
 ### Storage and consent
 
 | `storage` | Decisions are kept |
@@ -140,6 +142,8 @@ await qbrix.track("purchase", 1, { decisions, id: `order-${orderId}` });
 ```
 
 Outside a browser the client remembers nothing, and the events of one turn of the event loop go out together.
+
+When `select` runs on your server and the result happens in the browser, as in a server-rendered page, pass `requestId` into the page and track there with it; see [where to report the result](/docs/sdks#where-to-report-the-result).
 
 ## Errors
 

@@ -95,6 +95,7 @@ from proxysvc.transport.mcp.schema import PreviewView
 from proxysvc.transport.mcp.schema import ResultsView
 from proxysvc.transport.mcp.schema import WeekView
 from proxysvc.transport.mcp.verifier import current_principal
+from proxysvc.transport.mcp.wire import SERVER_TO_BROWSER
 from proxysvc.transport.mcp.wire import wiring
 
 logger = get_logger(__name__)
@@ -1233,7 +1234,7 @@ def register(
     async def loop_get(
         loop: LoopRef, detail: DetailArg = "concise"
     ) -> Annotated[CallToolResult, LoopView]:
-        """Read one loop, leading with what needs a look: each open alert (outcomes stopped, outcomes not learned, or a safety pause) with its value, then alerts that recovered in the last 7 days. Then its purpose, options, metric, owner, who it decides for (its delivery) and what everyone else gets (its fallback), state (and the option it is committed to, if committed) and current cycle, its latest change, who paused it, when and why if it is paused, this connection's autonomy for each change to the loop, its most recent declined changes with the reasons given, on a draft the pull request mentioning it that merged (launch it then), how to mention it in the pull requests you open for it, and how to wire it, by where select runs: on a server (Python or JavaScript), carry the decision's token to where the result happens and track the metric with it; in a browser, the decision is remembered and track needs nothing more. outcome is the alternative when the result happens in the code that called select."""
+        """Read one loop, leading with what needs a look: each open alert (outcomes stopped, outcomes not learned, or a safety pause) with its value, then alerts that recovered in the last 7 days. Then its purpose, options, metric, owner, who it decides for (its delivery) and what everyone else gets (its fallback), state (and the option it is committed to, if committed) and current cycle, its latest change, who paused it, when and why if it is paused, this connection's autonomy for each change to the loop, its most recent declined changes with the reasons given, on a draft the pull request mentioning it that merged (launch it then), how to mention it in the pull requests you open for it, and how to wire it, by where select runs: on a server (Python or JavaScript), carry the decision's token to where the result happens and track the metric with it; in a browser, the decision is remembered and track needs nothing more; when select runs on a server and the result happens in the browser, the page carries the decision's token and the browser tracks with it. outcome is the alternative when the result happens in the code that called select."""
         principal = current_principal()
         try:
             _require(principal, "loop:read", "read loops")
@@ -1328,7 +1329,8 @@ def register(
             + "How to wire it depends on where select runs.\n\n"
             f"On a server, in Python:\n```python\n{wire['server']['python']}```\n\n"
             f"On a server, in JavaScript:\n```javascript\n{wire['server']['javascript']}```\n\n"
-            f"In the browser:\n```javascript\n{wire['browser']['javascript']}```"
+            f"In the browser:\n```javascript\n{wire['browser']['javascript']}```\n\n"
+            + SERVER_TO_BROWSER
         )
         return _result(text, view)
 

@@ -49,6 +49,29 @@ qbrix.track("add_to_cart", 1);
 
 To credit a result that happens on your server, such as a paid order, send `qbrix.decisions("purchase")` from the browser with the order, and track there with it.
 
+**`select` runs on your server, and the result happens in the browser,** as in a server-rendered page whose visitor then clicks or buys. Pass the decision's `requestId` into the page with the option you render, and track with it in the browser. The browser client keeps nothing, since it has the token, so set `storage: "none"`:
+
+```ts
+// on your server, while rendering the page
+const decision = await qbrix.select(
+  "checkout-headline",
+  { unit: visitorId },
+  { offline: { key: "control", config: { headline: "Buy now" } }, timeout: 300 },
+);
+// render decision.option?.config, and put decision.requestId in the page as its token
+
+// in the browser
+const qbrix = new Qbrix({ apiKey: "optiq_...", storage: "none" });
+qbrix.track("add_to_cart", 1, { decisions: token });
+
+// at checkout, send the token with the order, and in the order route
+await qbrix.track("purchase", 1, { decisions: order.token, id: `order-${order.id}` });
+```
+
+A page that renders several loops has one `requestId` per loop. Join them with a dot into one token, `ids.join(".")`, up to 50, and every `track` carries all of them: qbrix credits only the decisions whose loop improves the event's metric. A token is signed decision by decision, so handing it to the browser can't credit a decision that page never got.
+
+Which fits: when `select` runs on your server, carry its token to where the result happens, in the page, the session or the order, and nothing is kept on the device. When `select` runs in the browser, as in a single-page app, let the client remember its decisions. When the result happens in the code that called `select`, use `outcome`.
+
 **The result happens in the code that called `select`.** Report it with `outcome(request_id, value)`, the shorthand for an event for that one decision.
 
 **The result never passed through anything that holds decisions,** such as a renewal billed months later. Send the `unit` the decision was made for, and qbrix credits that unit's most recent open decision in each loop that improves the metric.

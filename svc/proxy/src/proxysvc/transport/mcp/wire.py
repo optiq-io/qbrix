@@ -6,6 +6,14 @@ from typing import Any
 from proxysvc.transport.mcp.sdk import JAVASCRIPT_INSTALL
 from proxysvc.transport.mcp.sdk import PYTHON_INSTALL
 
+SERVER_TO_BROWSER = (
+    "When select runs on your server and the result happens in the browser, as in a "
+    "server-rendered page: put decision.requestId in the page with the option, create "
+    'the browser client with storage: "none", and track there with { decisions: token }. '
+    'Several loops on one page join their requestIds with "." into one token. '
+    'docs_search, page sdks, "Where to report the result", has the full case.'
+)
+
 
 def _offline(loop: dict) -> dict[str, Any]:
     fallback = next(
