@@ -257,7 +257,7 @@ export QBRIX_BASE_URL="http://localhost:8000"
 export QBRIX_TOKEN="your-sign-in-token"
 ```
 
-`QBRIX_TOKEN` is a person's sign-in token: the `access_token` that `POST /api/auth/login` returns, which lasts 30 minutes. An API key only asks for decisions and sends outcomes and events: `select`, `outcome` and `track`. Every other route refuses a key with `403 FORBIDDEN`.
+`QBRIX_TOKEN` is a person's sign-in token. An API key only reaches `select`, `outcome` and `track`. See [signing in and keys](/docs/api-reference#signing-in-and-keys).
 
 Every role can read loops. Admins and members can change them ([Roles and limits](/docs/roles-and-limits)), and every change is recorded in the loop's history. Committing, reopening, pausing, resuming, retiring, starting or resetting a cycle, editing and adding a note are a person's changes: made in the console, or by a person's client over [MCP](/docs/mcp-server).
 
