@@ -17,6 +17,7 @@ import { endsOn } from "@/lib/connection/health";
 import { kindLabel, levelsSummary, offDefaults, stage, stageDefaults, stagedLine, type StagedLevels } from "@/lib/connection/level";
 import { ago } from "@/lib/loop/fact";
 import { RevokePanel, since, useRevoke } from "./connection-rows";
+import { JustConnected } from "./just-connected";
 import { DefaultDot, LevelsTable } from "./levels";
 import { settingsHref, type SettingsScope } from "./section";
 import { SettingsSlot } from "./settings-slot";
@@ -71,6 +72,7 @@ export function ConnectionPage({ scope, id }: { scope: SettingsScope; id: string
       {onlyReads ? (
         <>
           <ConnectionHeader connection={connection} mine={mine} staged={{}} onlyReads />
+          <JustConnected client={connection.client.name} hasLevels={false} />
           {revokePanel}
           <p className="n-meta text-n-text-3">A viewer&rsquo;s connection only reads, so it has no levels to set.</p>
         </>
@@ -186,6 +188,7 @@ function LevelsSection({
       )}
 
       <ConnectionHeader connection={connection} mine={mine} staged={staged} />
+      <JustConnected client={client} hasLevels />
       {revokePanel}
 
       {read.data && (

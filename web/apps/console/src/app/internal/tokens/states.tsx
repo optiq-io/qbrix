@@ -35,7 +35,11 @@ export function States() {
             title: "Let your agent draft it",
             line: "It finds the place in your code, drafts the loop and asks you before it launches.",
             prompt: "Start a loop for the checkout headline",
-            connect: { command: "claude mcp add qbrix https://qbrix.acme.dev/mcp", href: "#" },
+            connect: {
+              command: "claude mcp add --transport http qbrix https://qbrix.acme.dev/mcp",
+              signIn: "Then run /mcp in Claude Code and choose qbrix to sign in.",
+              href: "#",
+            },
           }}
           hand={{
             title: "Make a loop yourself",

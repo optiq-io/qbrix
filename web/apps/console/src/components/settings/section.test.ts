@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { findSection, settingsHref, visibleSections } from "./section";
+import { connectClientHref, findSection, settingsHref, visibleSections } from "./section";
 
 describe("the workspace's Connections", () => {
   it("sits between Members and Keys for an admin", () => {
@@ -25,5 +25,11 @@ describe("the workspace's Connections", () => {
 describe("settingsHref", () => {
   it("addresses one connection under its section", () => {
     expect(settingsHref("you", "connections", "c 1")).toBe("/settings/you/connections/c%201");
+  });
+});
+
+describe("Connect your client", () => {
+  it("is a page under Your connections, so Your connections stays the current section", () => {
+    expect(connectClientHref).toBe("/settings/you/connections/connect");
   });
 });
