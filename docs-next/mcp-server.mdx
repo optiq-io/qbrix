@@ -141,3 +141,5 @@ A viewer's connection can call every read tool, and gets the role error from eve
 ## On your own install
 
 Route `/mcp` and `/.well-known/oauth-protected-resource` to the API, beside the sign-in paths. The Docker Compose gateway and the Helm chart already do. See [connections on your own install](/docs/connections-and-autonomy#on-your-own-install).
+
+A client stays signed in to the address it connected through. A quick tunnel, such as `make dev-tunnel`, is fine for trying qbrix, but its address changes every time it starts, and every client then has to sign in again. For clients you keep, serve qbrix at an address that stays: a named tunnel or your own hostname. See [your address](/docs/self-hosting#your-address).

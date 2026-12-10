@@ -55,7 +55,7 @@ qbrix needs to know the address people and agents open, such as `https://qbrix.e
 
 **Choose it before you connect agents.** Every connection is tied to the address it signed in to, so changing it signs every client out, and each has to sign in again. A GitHub app connected through the old address stops receiving events: disconnect it and connect again.
 
-**Keep it fixed.** A quick tunnel is fine for trying qbrix from a laptop, but its address changes every time it starts. Agents and [GitHub](/docs/github) need an address that stays.
+**Keep it fixed.** A quick tunnel is fine for trying qbrix from a laptop, but its address changes every time it starts. Agents and [GitHub](/docs/github) need an address that stays, such as a named tunnel or your own hostname.
 
 After you change `.env`, run `docker compose up -d` again.
 
