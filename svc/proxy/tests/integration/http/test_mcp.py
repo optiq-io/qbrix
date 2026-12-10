@@ -1718,6 +1718,8 @@ class TestReads:
         text = result.content[0].text
         assert "```python" in text
         assert "In the browser:" in text
+        assert "server-rendered page" in text
+        assert "docs_search, page sdks" in text
 
     async def test_loop_get_says_how_to_mention_the_loop(self, mcp, wired_app):
         async with _session(mcp, wired_app) as client:
