@@ -2,7 +2,15 @@ export type Pulse = "live" | "paused" | "idle" | "empty";
 
 export type Caption = string | { one: string; many: string };
 
-export type FactRow = { key: string; label: string; caption?: Caption };
+export type FactRow = {
+  key: string;
+  label: string;
+  caption?: Caption;
+  /** the caption while the value is a dash, when a dash alone would read as blank */
+  missing?: string;
+};
+
+const AHEAD: FactRow = { key: "ahead", label: "Ahead", caption: "option", missing: "named after an hour in the lead" };
 
 export type EyebrowPart = { text: string } | { counter: string; unit?: Caption };
 
@@ -54,7 +62,7 @@ const LOOP: Record<LoopStatus, StatusRow> = {
     phrase: "is warming up.",
     eyebrow: [[{ counter: "rate", unit: DECISIONS_A_SECOND }], LEARNED],
     facts: [
-      { key: "ahead", label: "Ahead", caption: "option" },
+      AHEAD,
       { key: "decisions", label: "Decisions", caption: "since launch" },
       { key: "outcomes", label: "Outcomes", caption: "since launch" },
       { key: "firstSeal", label: "First seal", caption: "when the first window closes" },
@@ -66,8 +74,8 @@ const LOOP: Record<LoopStatus, StatusRow> = {
     phrase: "is live and learning.",
     eyebrow: [[{ counter: "rate", unit: DECISIONS_A_SECOND }], LEARNED],
     facts: [
-      { key: "ahead", label: "Ahead", caption: "option" },
-      { key: "share", label: "Share", caption: "of decisions, last 24 h" },
+      AHEAD,
+      { key: "share", label: "Share", caption: "of decisions, last 24 h", missing: "once an option is ahead" },
       { key: "lift", label: "Lift", caption: "vs an even split" },
       { key: "waiting", label: "Waiting", caption: "decisions to seal" },
     ],

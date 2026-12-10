@@ -306,10 +306,16 @@ def _target_pieces(target: dict) -> list[dict]:
     return [{"kind": "text", "text": words}]
 
 
-def pieces(change: Change, target: dict, people: People, count: int = 1) -> list[dict]:
+def pieces(
+    change: Change,
+    target: dict,
+    people: People,
+    count: int = 1,
+    undone_kind: str | None = None,
+) -> list[dict]:
     """the sentence as typed parts: who, one verb per kind, the target. what
     changed stays in the diff, so a value never lands in the sentence."""
-    verb = f"made {count} changes to" if count > 1 else verb_for(change)
+    verb = f"made {count} changes to" if count > 1 else verb_for(change, undone_kind)
     return [
         _actor_piece(change, people),
         {"kind": "text", "text": f" {verb} "},
@@ -323,6 +329,7 @@ def workspace_entry(
     people: People,
     targets: Mapping[tuple[str, str], TargetName],
     undoers: Mapping[str, Change],
+    undone_kinds: Mapping[str, str] | None = None,
 ) -> dict:
     """one row of the workspace's changes: a change, or a fold of them newest
     first. a fold reads as its newest, and its diff runs from the oldest's
@@ -331,13 +338,14 @@ def workspace_entry(
     oldest = changes[-1]
     target = _target(newest, targets)
     undoer = undoers.get(newest.id)
+    undone_kind = (undone_kinds or {}).get(newest.undoes_id or "")
     return {
-        **history_entry(newest, people),
+        **history_entry(newest, people, undone_kind),
         "api_key_id": newest.api_key_id,
         "target": target,
         "before": oldest.before,
         "after": newest.after,
-        "pieces": pieces(newest, target, people, len(changes)),
+        "pieces": pieces(newest, target, people, len(changes), undone_kind),
         "diff": diff(oldest.before, newest.after),
         "undoable": is_undoable(newest.kind, newest.before, newest.after)
         and newest.status == "applied",

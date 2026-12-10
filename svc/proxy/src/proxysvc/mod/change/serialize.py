@@ -36,6 +36,23 @@ VERBS = {
 _ANY_KIND = "changed"
 _METRIC_ON_LOOP = "changed the metric of"
 
+UNDOING = {
+    "loop.create": "the creation of",
+    "loop.rename": "the rename of",
+    "loop.commit": "the commit of",
+    "loop.reopen": "the reopening of",
+    "loop.pause": "the pause of",
+    "loop.resume": "the resumption of",
+    "brief.update": "the change to the brief of",
+    "delivery.update": "the change to the delivery of",
+    "context.update": "the change to the context of",
+    "engine.version": "the change to the engine version of",
+    "metric.create": "the creation of",
+    "metric.update": "the change to",
+    "connection.levels": "the change to the levels of",
+}
+_ANY_UNDOING = "a change to"
+
 ASKING = {
     "loop.create": "create",
     "loop.launch": "launch",
@@ -62,9 +79,17 @@ def verb_of(kind: str) -> str:
     return VERBS.get(kind, _ANY_KIND)
 
 
-def verb_for(change: Change) -> str:
+def verb_for(change: Change, undone_kind: str | None = None) -> str:
     """the verb as the change stands: done, asked for, or asked for and
-    turned down."""
+    turned down. an undo names what it undid, by the undone change's kind,
+    since its own kind is the inverse's."""
+    if change.undoes_id is not None:
+        undoing = UNDOING.get(undone_kind or "", _ANY_UNDOING)
+        if change.status == "waiting":
+            return f"asks to undo {undoing}"
+        if change.status == "declined":
+            return f"asked to undo {undoing}"
+        return f"undid {undoing}"
     if change.status == "waiting":
         return f"asks to {ASKING.get(change.kind, 'change')}"
     if change.status == "declined":
@@ -94,7 +119,9 @@ def who_made(change: Change, people: People) -> dict:
     }
 
 
-def history_entry(change: Change, people: People) -> dict:
+def history_entry(
+    change: Change, people: People, undone_kind: str | None = None
+) -> dict:
     """a change as history reads it: what, when, who and through what, why.
 
     a connection acts for its person, so it reads as that person via the
@@ -103,7 +130,7 @@ def history_entry(change: Change, people: People) -> dict:
     return {
         "id": change.id,
         "kind": change.kind,
-        "verb": verb_for(change),
+        "verb": verb_for(change, undone_kind),
         "at": change.created_at.isoformat() if change.created_at else None,
         "status": change.status,
         "who": who_made(change, people),

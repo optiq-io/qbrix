@@ -110,6 +110,25 @@ function WhatChanged({ entry }: { entry: ChangeEntry }) {
   );
 }
 
+function Undoes({ id, onOpen }: { id: string; onOpen: (id: string) => void }) {
+  const undone = useQuery({
+    queryKey: queryKeys.changes.detail(id),
+    queryFn: () => changes.get(id),
+  });
+  return (
+    <Section title="Undoes">
+      <button
+        type="button"
+        onClick={() => onOpen(id)}
+        className="n-body flex items-start gap-1.5 text-left leading-[1.45] text-n-text-1 hover:underline"
+      >
+        <span className="min-w-0 flex-1">{undone.data ? sentence(undone.data) : "An earlier change."}</span>
+        <ArrowRight size={13} className="mt-1 shrink-0 text-n-text-3" />
+      </button>
+    </Section>
+  );
+}
+
 function Moved({ laterId, onOpen }: { laterId: string; onOpen: (id: string) => void }) {
   const later = useQuery({
     queryKey: queryKeys.changes.detail(laterId),
@@ -301,6 +320,7 @@ export function ChangePanel({
           <p className="n-body whitespace-pre-wrap leading-[1.45] text-n-text-1">{entry.note}</p>
         </Section>
       )}
+      {entry.undoes_id && <Undoes id={entry.undoes_id} onOpen={onOpen} />}
       <Who entry={entry} />
       {entry.reason && (
         <Section title="Why">

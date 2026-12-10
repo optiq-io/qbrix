@@ -1,6 +1,15 @@
 import { describe, expect, it } from "vitest";
 import type { Alert, ChangeEntry, Inbox, InboxItem, MentionEntry } from "@/lib/api/types";
-import { clearEyebrow, inboxSections, INBOX_ORDER, isSelectable, itemTime, nextInboxRow } from "./item";
+import {
+  clearEyebrow,
+  firstOpened,
+  inboxSections,
+  INBOX_ORDER,
+  isSelectable,
+  itemTime,
+  nextInboxRow,
+  paneStatus,
+} from "./item";
 
 const NOW = new Date(2026, 10, 30, 12, 0).getTime();
 const AT = (day: number, hour: number, minute: number) => new Date(2026, 10, day, hour, minute).toISOString();
@@ -238,5 +247,37 @@ describe("nextInboxRow", () => {
     const read = inbox({ waiting: [item("change", AT(30, 10, 14), { change: change("a") })] });
     expect(nextInboxRow(sections(read), "a")).toBeNull();
     expect(nextInboxRow(sections(inbox({})), "a")).toBeNull();
+  });
+});
+
+describe("what opens beside the list", () => {
+  const launch = item("launch", AT(29, 15, 31), {
+    loop: { id: "l3", key: "checkout-headline", name: "Checkout headline" },
+    pull_request: { id: "m1" } as MentionEntry,
+    pieces: [],
+  });
+  const pause = item("safety_pause", AT(30, 3, 12), { alert: alert("p", "decision_errors") });
+  const warning = item("warning", AT(30, 4, 0), { alert: alert("w", "outcomes_stopped") });
+  const notified = item("change", AT(30, 11, 40), { change: change("n", { status: "applied" }) });
+  const open = (read: Inbox) => firstOpened(inboxSections(read, NOW));
+  const status = (read: Inbox) => paneStatus(inboxSections(read, NOW));
+
+  it("opens a waiting change first, then a warning, then a suggestion", () => {
+    const waiting = item("change", AT(30, 10, 14), { change: change("a") });
+    expect(open(inbox({ waiting: [waiting], alerts: [warning], suggestions: [launch] }))).toBe("a");
+    expect(open(inbox({ alerts: [pause, warning], suggestions: [launch] }))).toBe("w");
+    expect(open(inbox({ alerts: [pause], suggestions: [launch] }))).toBe("launch-checkout-headline");
+  });
+
+  it("opens nothing for a safety pause or what was done for your information", () => {
+    expect(open(inbox({ alerts: [pause], notified: [notified] }))).toBeNull();
+  });
+
+  it("needs a look while a loop is paused, and is clear only when nothing is left", () => {
+    expect(status(inbox({ alerts: [pause] }))).toEqual({
+      phrase: "needs a look.",
+      hint: "A paused loop resumes from its row.",
+    });
+    expect(status(inbox({ notified: [notified] })).phrase).toBe("is clear.");
   });
 });

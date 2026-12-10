@@ -247,6 +247,9 @@ async def workspace_rows(
     changes = [change for group in groups for change in group]
     repo = ChangeRepository(session, tenant_id)
     undoers = await repo.undone_by_each([change.id for change in changes])
+    undone_kinds = await repo.kinds_of(
+        [change.undoes_id for change in changes if change.undoes_id]
+    )
     people = await People.load(
         session,
         tenant_id,
@@ -283,7 +286,10 @@ async def workspace_rows(
             targets[(target_type, target_id)] = TargetName(
                 name=last.get("name"), key=last.get("key")
             )
-    return [workspace_entry(group, people, targets, undoers) for group in groups]
+    return [
+        workspace_entry(group, people, targets, undoers, undone_kinds)
+        for group in groups
+    ]
 
 
 async def _current_state(

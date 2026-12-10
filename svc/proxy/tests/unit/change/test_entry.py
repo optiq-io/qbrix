@@ -2,7 +2,11 @@ from __future__ import annotations
 
 import pytest
 
+from qbrixstore.postgres.models import Change
+
+from proxysvc.mod.change.serialize import UNDOING
 from proxysvc.mod.change.serialize import VERBS
+from proxysvc.mod.change.serialize import verb_for
 from proxysvc.mod.change.entry import diff
 from proxysvc.mod.change.undo import NOT_UNDOABLE
 from proxysvc.mod.change.undo import UNDOABLE_KINDS
@@ -12,6 +16,35 @@ pytestmark = pytest.mark.unit
 
 def test_every_kind_has_its_verb():
     assert (UNDOABLE_KINDS | NOT_UNDOABLE.keys()) <= VERBS.keys()
+
+
+def test_every_undoable_kind_names_its_undo():
+    assert UNDOABLE_KINDS <= UNDOING.keys()
+
+
+def _undo(status: str) -> Change:
+    return Change(kind="loop.rename", status=status, undoes_id="c0")
+
+
+@pytest.mark.parametrize(
+    ("status", "verb"),
+    [
+        ("applied", "undid the rename of"),
+        ("waiting", "asks to undo the rename of"),
+        ("declined", "asked to undo the rename of"),
+    ],
+)
+def test_an_undo_names_the_kind_it_undid(status, verb):
+    assert verb_for(_undo(status), "loop.rename") == verb
+
+
+def test_an_undo_of_a_commit_reads_as_that_not_as_a_reopen():
+    undo = Change(kind="loop.reopen", status="applied", undoes_id="c0")
+    assert verb_for(undo, "loop.commit") == "undid the commit of"
+
+
+def test_an_undo_whose_kind_is_unknown_still_says_undid():
+    assert verb_for(_undo("applied")) == "undid a change to"
 
 
 def test_a_change_with_one_side_has_nothing_to_compare():

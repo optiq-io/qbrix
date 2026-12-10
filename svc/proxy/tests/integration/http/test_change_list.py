@@ -416,6 +416,8 @@ class TestUndo:
         assert undo["undoes_id"] == rename["id"]
         assert undo["reason"] == "wrong name"
         assert undo["target"]["name"] == "Pricing page CTA"
+        assert undo["verb"] == "undid the rename of"
+        assert undo["pieces"][1]["text"] == " undid the rename of "
 
         original = (await api.get(f"/api/v1/changes/{rename['id']}")).json()
         assert original["status"] == "undone"
@@ -432,6 +434,7 @@ class TestUndo:
 
         assert resp.status_code == 200, resp.text
         assert resp.json()["kind"] == "loop.delete"
+        assert resp.json()["verb"] == "undid the creation of"
 
     async def test_a_launch_is_refused_with_its_reason(self, api):
         loop = await _loop(api)
