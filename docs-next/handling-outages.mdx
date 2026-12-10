@@ -44,7 +44,7 @@ Three of these deserve a closer look:
 
 - **A selection outage pauses live loops.** Its failures are qbrix's own, so once more than 5% of a loop's calls fail over 10 minutes, the [safety pause](/docs/alerts#the-safety-pause) pauses the loop, and it stays on its fallback after the selection service is back, until a person resumes it.
 - **The queue is bounded.** While the analytics writer or ClickHouse is down, decisions and outcomes wait in Redis, and nothing is lost until the queue fills. Bring the writer back before then, or the oldest entries are dropped before they reach the ledger. See [the ledger](/docs/self-hosting#the-ledger).
-- **A Redis that refuses writes loses what it refuses.** qbrix answers a `select`, `outcome` or `track` before its entry is written to the queue. If Redis refuses the write, the call has still answered: the decision never reaches the ledger and the outcome is not learned, and the API logs `failed to publish SelectionEvent` or `failed to publish MetricEvent`. Keep Redis below its `maxmemory`, as [your own databases](/docs/self-hosting#your-own-databases) describes.
+- **A Redis that refuses writes refuses outcomes, and loses decisions.** qbrix accepts an `outcome` or `track` only once it is queued, so when Redis refuses the write the call fails with a `503` and your app retries it with the same `id`. A `select` answers before its decision is queued, so it never waits on Redis: if Redis refuses that write, the decision never reaches the ledger, and the API logs `failed to publish SelectionEvent`. Keep Redis below its `maxmemory`, as [your own databases](/docs/self-hosting#your-own-databases) describes.
 
 ## How far learning is behind
 

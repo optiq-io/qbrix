@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from collections.abc import Sequence
+
 import redis.asyncio as redis
 from redis.asyncio.client import Pipeline
 
@@ -99,6 +101,27 @@ class RedisStreamPublisher:
             maxlen=self._spec.max_len,
             approximate=True,
         )
+
+    async def publish_many(self, events: Sequence[Event]) -> list[str]:
+        """every event in one round trip; raises if redis refuses any of them,
+        and the others may have been written."""
+        if self._client is None:
+            raise RuntimeError("publisher not connected. call connect() first.")
+        for event in events:
+            if not isinstance(event, self._spec.event):
+                raise TypeError(
+                    f"{self._spec.name} carries {self._spec.event.__name__}, "
+                    f"got {type(event).__name__}"
+                )
+        async with self._client.pipeline(transaction=False) as pipe:
+            for event in events:
+                pipe.xadd(
+                    self._spec.name,
+                    event.to_dict(),
+                    maxlen=self._spec.max_len,
+                    approximate=True,
+                )
+            return await pipe.execute()
 
 
 class RedisStreamConsumer:

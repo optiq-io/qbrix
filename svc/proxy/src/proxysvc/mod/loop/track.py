@@ -59,6 +59,14 @@ def _check_unit(unit: Any) -> str:
     return unit
 
 
+@dataclass(frozen=True)
+class _Accepted:
+    event: MetricEvent
+    cycles: set[str]
+    window_ms: int
+    answer: dict
+
+
 class LoopTrackService:
     """track(metric, value, {decisions, unit, id, at}): an event for a metric,
     credited to exactly the decisions it carries, or left for the sealer to
@@ -86,6 +94,41 @@ class LoopTrackService:
         self._settings = settings
 
     async def track(self, tenant_id: str, event: TrackEvent) -> dict:
+        accepted = await self._accept(tenant_id, event)
+        await self._events.publish_metric(accepted.event)
+        self._record(tenant_id, accepted)
+        return accepted.answer
+
+    async def track_batch(
+        self, tenant_id: str, events: list[TrackEvent]
+    ) -> list[dict | Exception]:
+        """each event's result, or the error that refused it, in order: one
+        bad event never refuses the rest. the accepted ones are queued
+        together, and a failure to queue them refuses the whole batch, which
+        a retry resends with the same ids."""
+        results: list[_Accepted | Exception] = []
+        for event in events:
+            try:
+                results.append(await self._accept(tenant_id, event))
+            except (InvalidOutcomeError, MetricNotFoundError, TokenInvalidError) as e:
+                results.append(e)
+        accepted = [r for r in results if isinstance(r, _Accepted)]
+        if accepted:
+            await self._events.publish_metric(*(a.event for a in accepted))
+        for a in accepted:
+            self._record(tenant_id, a)
+        return [r.answer if isinstance(r, _Accepted) else r for r in results]
+
+    def _record(self, tenant_id: str, accepted: _Accepted) -> None:
+        for cycle_id in accepted.cycles:
+            self._events.dispatch(
+                self._record_intake(
+                    tenant_id, cycle_id, accepted.window_ms, accepted.event.received_ms
+                )
+            )
+
+    async def _accept(self, tenant_id: str, event: TrackEvent) -> _Accepted:
+        """the metric event this track would queue, checked; queues nothing."""
         metric = await self._metrics.get(tenant_id, event.metric)
         if metric is None:
             raise MetricNotFoundError(f"no metric named {event.metric!r}")
@@ -116,8 +159,8 @@ class LoopTrackService:
                 unit = ""
                 self._events.dispatch(self._count_unattributed(tenant_id, metric.id))
 
-        self._events.emit_metric(
-            MetricEvent(
+        return _Accepted(
+            event=MetricEvent(
                 tenant_id=tenant_id,
                 metric_id=metric.id,
                 metric_version=metric.version,
@@ -128,30 +171,15 @@ class LoopTrackService:
                 at_ms=at_ms,
                 received_ms=now_ms,
                 source=SOURCE,
-            )
+            ),
+            cycles={d.cycle_id for d, _ in credited or []},
+            window_ms=metric.window_ms,
+            answer={
+                "id": event_id,
+                "at_ms": at_ms,
+                "credited": len(credited) if credited is not None else None,
+            },
         )
-        for cycle_id in {d.cycle_id for d, _ in credited or []}:
-            self._events.dispatch(
-                self._record_intake(tenant_id, cycle_id, metric.window_ms, now_ms)
-            )
-        return {
-            "id": event_id,
-            "at_ms": at_ms,
-            "credited": len(credited) if credited is not None else None,
-        }
-
-    async def track_batch(
-        self, tenant_id: str, events: list[TrackEvent]
-    ) -> list[dict | Exception]:
-        """each event's result, or the error that refused it, in order: one
-        bad event never refuses the rest."""
-        results: list[dict | Exception] = []
-        for event in events:
-            try:
-                results.append(await self.track(tenant_id, event))
-            except (InvalidOutcomeError, MetricNotFoundError, TokenInvalidError) as e:
-                results.append(e)
-        return results
 
     async def _carried(
         self, tenant_id: str, token: Any, metric: RouteMetric

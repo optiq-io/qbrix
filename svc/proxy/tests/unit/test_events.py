@@ -5,7 +5,10 @@ from __future__ import annotations
 import pytest
 
 from qbrixstore.config import RedisSettings
+from qbrixstore.event import MetricEvent
 from qbrixstore.event import SelectionEvent
+
+from proxysvc.core.error import EventPublishError
 
 from proxysvc.core.events import EventEmitter
 
@@ -28,6 +31,9 @@ class _SpyPublisher:
             raise RuntimeError("stream down")
         self.events.append(event)
         return "id-1"
+
+    async def publish_many(self, events) -> list:
+        return [await self.publish(event) for event in events]
 
 
 def _emitter(raises: bool = False) -> EventEmitter:
@@ -115,3 +121,39 @@ class TestBestEffortAndLifecycle:
 
         assert em._inflight == set()
         assert len(em._selection.events) == 1
+
+
+def _metric_event(event_id: str = "evt-1") -> MetricEvent:
+    return MetricEvent(
+        tenant_id="t-1",
+        metric_id="m-1",
+        metric_version="1.0",
+        value=1.0,
+        decisions=[],
+        unit="user-1",
+        event_id=event_id,
+        at_ms=1,
+        received_ms=1,
+        source="track",
+    )
+
+
+class TestPublishMetric:
+
+    @pytest.mark.asyncio
+    async def test_returns_once_every_event_is_queued(self):
+        em = EventEmitter(RedisSettings())
+        em._metric = _SpyPublisher()
+
+        await em.publish_metric(_metric_event("a"), _metric_event("b"))
+
+        assert [e.event_id for e in em._metric.events] == ["a", "b"]
+        assert em._inflight == set()
+
+    @pytest.mark.asyncio
+    async def test_a_refused_write_raises_for_the_caller(self):
+        em = EventEmitter(RedisSettings())
+        em._metric = _SpyPublisher(raises=True)
+
+        with pytest.raises(EventPublishError):
+            await em.publish_metric(_metric_event())

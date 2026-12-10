@@ -10,6 +10,8 @@ from qbrixstore.event import MetricEvent
 from qbrixstore.event import MilestoneEvent
 from qbrixstore.event import SelectionEvent
 
+from proxysvc.core.error import EventPublishError
+
 logger = get_logger(__name__)
 
 
@@ -20,8 +22,9 @@ class EventEmitter:
     lifecycle, best-effort publish, and uniform fire-and-forget
     dispatch with drain-on-stop.
 
-    every stream is dispatched fire-and-forget so no emit ever blocks the
-    request path; in-flight tasks are tracked and drained on stop().
+    selections are dispatched fire-and-forget so select never waits on redis;
+    metric events and milestones are awaited, so an accepted outcome is one
+    redis holds. in-flight tasks are tracked and drained on stop().
     """
 
     def __init__(self, redis: RedisSettings):
@@ -64,19 +67,26 @@ class EventEmitter:
         if exc:
             logger.error("background event publish failed: %s", exc)
 
-    # typed fire-and-forget emits
+    # typed emits
     #
     # the emitter constructs nothing — every method takes pre-built event(s) and
-    # only routes/dispatches them. event construction (incl. timestamps) belongs
-    # to the caller. emit_* batch their events into a single dispatched task.
+    # only routes them. event construction (incl. timestamps) belongs to the
+    # caller.
 
     def emit_selection(self, *events: SelectionEvent) -> None:
         self.dispatch(
             asyncio.gather(*(self._publish(self._selection, e) for e in events))
         )
 
-    def emit_metric(self, *events: MetricEvent) -> None:
-        self.dispatch(asyncio.gather(*(self._publish(self._metric, e) for e in events)))
+    async def publish_metric(self, *events: MetricEvent) -> None:
+        """publish and raise EventPublishError on failure, so the caller answers
+        with an error its client retries; a retry keeps its event id, and the
+        sealer counts an id once."""
+        try:
+            await self._metric.publish_many(events)
+        except Exception as e:  # noqa
+            logger.error("failed to publish %d metric events: %s", len(events), e)
+            raise EventPublishError("the event could not be queued; try again")
 
     async def publish_milestone(self, event: MilestoneEvent) -> None:
         """publish and raise on failure: a milestone happens once, so its caller

@@ -131,6 +131,11 @@ class InvalidOutcomeError(BaseAPIError):
     """raised when an outcome's value, id or time breaks a rule of its decision."""
 
 
+class EventPublishError(BaseAPIError):
+    """raised when an outcome or event could not be queued for the ledger, so
+    the caller retries it rather than believe it recorded."""
+
+
 class InvalidCursorError(BaseAPIError):
     """raised when a page cursor isn't one a previous page returned."""
 

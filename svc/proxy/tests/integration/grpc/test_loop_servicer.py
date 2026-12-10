@@ -17,6 +17,7 @@ from google.protobuf.json_format import MessageToDict
 from qbrixproto import loop_pb2
 
 from proxysvc.core.actor import Actor
+from proxysvc.core.error import EventPublishError
 from proxysvc.mod.loop.token import DecisionToken
 from proxysvc.transport.grpc.auth.context import GRPCAuthContext
 from proxysvc.transport.grpc.auth.context import set_grpc_auth_context
@@ -256,3 +257,19 @@ def _grpc_error(error: Exception):
     from proxysvc.transport.grpc.exception.interceptor import _DOMAIN_TO_GRPC
 
     return _DOMAIN_TO_GRPC[type(error)]
+
+
+async def test_an_outcome_that_cannot_be_queued_is_refused(
+    wired_grpc, loop, monkeypatch
+):
+    request_id = await _decision(wired_grpc, loop)
+    servicer = LoopGRPCServicer(wired_grpc.svc)
+
+    async def refuse(event):
+        raise ConnectionError("redis refused the write")
+
+    monkeypatch.setattr(wired_grpc.metric_spy, "publish", refuse)
+    with pytest.raises(EventPublishError):
+        await servicer.Outcome(
+            loop_pb2.OutcomeRequest(request_id=request_id, value=1), MagicMock()
+        )

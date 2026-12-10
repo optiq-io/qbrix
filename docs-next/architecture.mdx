@@ -74,7 +74,7 @@ A conversion seals at its first outcome; any other outcome waits for its metric'
 
 ## Guarantees
 
-**An accepted outcome is not lost.** Decisions and outcomes are queued in Redis before qbrix answers. The analytics writer acknowledges an entry only once it is in the ledger, and drains what it holds when it stops, so a restart picks up where it left off. The queue is bounded: a writer stopped for long enough loses the oldest entries. See [the ledger](/docs/self-hosting#the-ledger) on your install.
+**An accepted outcome is not lost.** qbrix accepts an outcome only once it is queued in Redis; when Redis refuses it, `outcome` and `track` fail with a `503` and your app sends it again with the same `id`, which counts once. A decision is queued just after `select` answers, so `select` never waits on Redis, and a decision Redis refuses is not learned. The analytics writer acknowledges an entry only once it is in the ledger, and drains what it holds when it stops, so a restart picks up where it left off. The queue is bounded: a writer stopped for long enough loses the oldest entries. See [the ledger](/docs/self-hosting#the-ledger) on your install.
 
 **Learning never counts twice.** A decision is sealed once, and a loop learns from it once, however many times a pass runs.
 

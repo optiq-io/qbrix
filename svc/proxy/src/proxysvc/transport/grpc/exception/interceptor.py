@@ -6,6 +6,7 @@ from qbrixlog import get_logger
 
 from proxysvc.core.error import BaseAPIError
 from proxysvc.core.error import DecisionContextError
+from proxysvc.core.error import EventPublishError
 from proxysvc.core.error import CycleNotFoundError
 from proxysvc.core.error import InvalidOutcomeError
 from proxysvc.core.error import LoopNotFoundError
@@ -20,6 +21,7 @@ from proxysvc.transport.grpc.exception.base import InternalException
 from proxysvc.transport.grpc.exception.base import InvalidDecisionContextException
 from proxysvc.transport.grpc.exception.base import InvalidOutcomeException
 from proxysvc.transport.grpc.exception.base import LoopNotFoundException
+from proxysvc.transport.grpc.exception.base import UnavailableException
 from proxysvc.transport.grpc.exception.base import TokenExpiredException
 from proxysvc.transport.grpc.exception.base import TokenInvalidException
 
@@ -36,6 +38,7 @@ _DOMAIN_TO_GRPC: dict[type[BaseAPIError], type[BaseGRPCException]] = {
     LoopNotFoundError: LoopNotFoundException,
     DecisionContextError: InvalidDecisionContextException,
     InvalidOutcomeError: InvalidOutcomeException,
+    EventPublishError: UnavailableException,
 }
 
 # why a token was rejected would tell the caller whether it verifies elsewhere
