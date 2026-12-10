@@ -203,7 +203,7 @@ export QBRIX_BASE_URL="http://localhost:8000"
 export QBRIX_TOKEN="your-sign-in-token"
 ```
 
-`QBRIX_TOKEN` is a person's sign-in token: the `access_token` that `POST /api/auth/login` returns, which lasts 30 minutes. An API key only asks for decisions and sends outcomes and events: `select`, `outcome` and `track`. Every other route refuses a key with `403 FORBIDDEN`.
+`QBRIX_TOKEN` is a person's sign-in token. An API key only reaches `select`, `outcome` and `track`. See [signing in and keys](/docs/api-reference#signing-in-and-keys).
 
 Every role can read metrics. Admins and members can create, change and delete them ([Roles and limits](/docs/roles-and-limits)). Each of those is recorded as a change in the workspace's history.
 

@@ -35,7 +35,6 @@ _STOPWORDS = frozenset(
 # policies, rewards, and the recipes built on them
 SUPERSEDED = frozenset(
     {
-        "api-reference",
         "auto-policy",
         "checkout-conversion",
         "console-event-log",

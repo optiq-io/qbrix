@@ -1,0 +1,588 @@
+---
+title: API reference
+description: Every route a qbrix install serves, who may call it, and the errors, limits and pages they share.
+order: 13
+---
+
+# API reference
+
+Everything in qbrix has an HTTP route. Your app needs only three of them: `select`, `outcome` and `track`, which the [SDKs](/docs/sdks) wrap. People and scripts can use the rest to do what the console does, and agents do it through the [MCP server](/docs/mcp-server).
+
+The base URL is your install's address, such as `https://qbrix.example.com`, and every path below starts with `/api`. This page lists every route, says who may call it, and documents what all routes share. Where another page documents a route in full, the tables link there.
+
+The examples use these variables:
+
+```bash
+export QBRIX_BASE_URL="https://qbrix.example.com"
+export QBRIX_API_KEY="your-api-key"
+export QBRIX_TOKEN="your-sign-in-token"
+```
+
+## Signing in and keys
+
+A route is called either by a person or by an app.
+
+**A person** signs in with their email and password, and sends the `access_token` they get as a bearer token:
+
+```bash
+curl -X POST $QBRIX_BASE_URL/api/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"email": "ana@example.com", "password": "..."}'
+```
+
+```json
+{
+  "user": {"id": "<user-id>", "email": "ana@example.com", "name": "Ana", "role": "admin", "...": "..."},
+  "access_token": "eyJhbGciOi...",
+  "refresh_token": "eyJhbGciOi...",
+  "token_type": "bearer"
+}
+```
+
+```bash
+curl $QBRIX_BASE_URL/api/v1/loops \
+  -H "Authorization: Bearer $QBRIX_TOKEN"
+```
+
+The access token lasts 30 minutes (`PROXY_JWT_ACCESS_TOKEN_EXPIRE_MINUTES`). Before it runs out, send the refresh token to `POST /api/auth/refresh` for a new one. The refresh token lasts 7 days.
+
+**An app** sends a workspace key, in `X-API-Key` or as a bearer token. Admins create keys in the console under Settings · Keys, or with [`POST /api/v1/keys`](#keys). A key starts with `optiq_`:
+
+```bash
+curl -X POST $QBRIX_BASE_URL/api/v1/select \
+  -H "X-API-Key: $QBRIX_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"loop": "checkout-headline", "context": {"unit": "visitor-42"}}'
+```
+
+A key only asks for decisions and sends outcomes and events: `select`, `outcome` and `track`. Every other route refuses a key with `403 FORBIDDEN`. A key belongs to the workspace, not to the person who made it, and keeps working when they leave.
+
+**A client**, such as Claude Code, signs in through its person and gets its own token. That token works only at `/mcp`. See [connecting a client](/docs/mcp-server#connecting-a-client).
+
+**Over gRPC**, the API's port 50050 serves `qbrix.loop.LoopService` with `Select` and `Outcome`, for apps that would rather not use HTTP. Send the key in the `x-api-key` metadata, or `authorization: Bearer <key>`. The SDKs use HTTP unless you choose gRPC ([Python transports](/docs/python-sdk#transports)).
+
+## Roles
+
+Every person in a workspace has one role. What each may call:
+
+| Role | May call |
+|---|---|
+| **Viewer** | Every read. Pins, their own profile and password, and their own connections. |
+| **Member** | Everything a viewer may, and every change to loops and metrics: creating, launching, editing, pausing, committing, retiring and deleting drafts. Sends outcomes and events, and undoes, approves and declines changes. |
+| **Admin** | Everything a member may, and the workspace: keys, the webhook, GitHub, members, invites, roles and the workspace's name. |
+
+Two answers belong to one person whatever their role. Only the person a client acts for answers what that client asked: an admin can't approve another person's waiting change. Only a connection's own person sets its levels: an admin can see and revoke anyone's connection, but not change its levels.
+
+A role that can't call a route gets `403 INSUFFICIENT_SCOPES`. See [roles and limits](/docs/roles-and-limits).
+
+## Errors
+
+An error carries a stable `code` to branch on, and a `detail` that says what was wrong and, where it can, what to do instead. Some carry `context` with more, such as the change that moved past the one you tried to undo:
+
+```json
+{
+  "code": "CHANGE_NOT_UNDOABLE",
+  "detail": "a later change exists on this loop: delivery.update (9f0c6e2a41b84f5c8d1e7a3b2c6d4e10). undo that one first",
+  "context": {"later_change_id": "9f0c6e2a41b84f5c8d1e7a3b2c6d4e10"}
+}
+```
+
+Codes every route can answer:
+
+| Status | Code | When |
+|---|---|---|
+| `401` | `UNAUTHORIZED` | No key or token, a key that is wrong or revoked, an expired token, or a deactivated account. The detail says which. |
+| `403` | `FORBIDDEN` | A key sent to a route other than `select`, `outcome` and `track` |
+| `403` | `INSUFFICIENT_SCOPES` | Your role can't call the route |
+| `404` | `NOT_FOUND` | Something the route needed isn't there. Most routes name what: `LOOP_NOT_FOUND`, `METRIC_NOT_FOUND`, `CHANGE_NOT_FOUND`. |
+| `429` | `RATE_LIMITED` | Too many requests; see [limits](#limits) |
+| `500` | `INTERNAL_ERROR` | qbrix failed. The request's [id](#request-ids) finds it in the logs. |
+| `503` | `SERVICE_UNAVAILABLE` | A service behind the API didn't answer; retry |
+
+A body or query that doesn't parse is answered `422` with a list of what failed, and no `code`:
+
+```json
+{
+  "detail": [
+    {"type": "missing", "loc": ["body", "app"], "msg": "Field required", "input": {}}
+  ]
+}
+```
+
+Each area's own codes are listed with its routes: [loops](/docs/loops#errors), [metrics and outcomes](/docs/metrics-and-outcomes#errors), [engines](/docs/engines#errors), and the [changes](#changes), [keys](#keys), [connections](#connections), [webhook](#the-webhook), [GitHub](#github) and [workspace](#you-the-workspace-and-members) routes below.
+
+## Request ids
+
+Every request has an id. Send your own in `X-Request-ID`, up to 64 letters, digits, `.`, `_` or `-`, and qbrix keeps it; otherwise it makes one. The response carries it back in `X-Request-ID`. It is in qbrix's logs, and on every change the request made, as the change's `request_id`, so the changes one request made read as one.
+
+## Limits
+
+`select`, `outcome` and `track` take up to 6000 requests a minute per key, and the same per person. Past that they answer `429 RATE_LIMITED`, with `Retry-After` saying how many seconds until the next minute starts. Send more through more keys, one per app and environment.
+
+The routes used before signing in are limited by address, and some by email too, so nobody can guess passwords or flood a mailbox. Each answers `429 RATE_LIMITED` with `Retry-After`:
+
+| Route | A minute, per address | A minute, per email |
+|---|---|---|
+| `POST /api/auth/login` | 10 | 10 |
+| `POST /api/auth/register` | 5 | |
+| `POST /api/auth/refresh` | 30 | |
+| `POST /api/auth/forgot-password` | 10 | 3 |
+| `POST /api/auth/reset-password` | 10 | |
+| `POST /api/auth/verify-email` | 10 | |
+| `POST /api/auth/resend-verification` | 10 | 3 |
+| `POST /oauth/register` | 5 | |
+| `/oauth/authorize`, `/oauth/token`, `/oauth/revoke` | 30 | |
+
+The address is the client's as your reverse proxy reports it; see `PROXY_TRUSTED_PROXY_HOPS` in [configuration](/docs/configuration). A workspace sends at most 25 invites a day. A client over MCP makes at most 120 calls a minute, 30 of them changes (`PROXY_MCP_CALLS_PER_MINUTE`, `PROXY_MCP_CHANGES_PER_MINUTE`).
+
+## Pages
+
+A list that can be long comes in pages, newest first. Send `limit`, 50 by default and 200 at most, and pass each page's `next_cursor` as `cursor` to read the next. The last page has no `next_cursor`. A `cursor` no earlier page returned is refused with `400 INVALID_CURSOR`.
+
+The lists of people, under `/api/auth`, take `limit` (100 by default) and `offset` instead.
+
+## Routes
+
+**Who** is the least a caller needs: a key, or a person's role. A viewer is any signed-in person.
+
+### The request path
+
+| Method | Path | Who | What |
+|---|---|---|---|
+| `POST` | `/api/v1/select` | key, viewer | Ask a loop for a decision. [Asking for a decision](/docs/loops#asking-for-a-decision) |
+| `POST` | `/api/v1/outcome` | key, member | Report the outcome of one decision. [Report an outcome](/docs/metrics-and-outcomes#report-an-outcome) |
+| `POST` | `/api/v1/track` | key, member | Record an event for a metric, or up to 500. [Track an event](/docs/metrics-and-outcomes#track-an-event) |
+
+`select` also answers `429 USAGE_LIMIT_EXCEEDED` when a qbrix cloud workspace has used its plan's decisions for the period, and `500 SELECTION_FAILED` when no decision could be made; an SDK then serves your offline option ([when qbrix can't be reached](/docs/sdks#when-qbrix-cant-be-reached)).
+
+### Loops
+
+`{loop}` is a loop's key or its id.
+
+| Method | Path | Who | What |
+|---|---|---|---|
+| `GET` | `/api/v1/loops` | viewer | [List loops](/docs/loops#list-loops) |
+| `POST` | `/api/v1/loops` | member | [Create a loop](/docs/loops#create-a-loop) |
+| `GET` | `/api/v1/loops/{loop}` | viewer | [Get a loop](/docs/loops#get-a-loop) |
+| `PATCH` | `/api/v1/loops/{loop}` | member | [Rename a loop](/docs/loops#rename-a-loop) |
+| `DELETE` | `/api/v1/loops/{loop}` | member | [Delete a draft](/docs/loops#delete-a-draft) |
+| `POST` | `/api/v1/loops/{loop}/launch` | member | [Launch a loop](/docs/loops#launch-a-loop) |
+| `POST` | `/api/v1/loops/{loop}/commit` | member | [Commit and reopen](/docs/loops#commit-and-reopen) |
+| `POST` | `/api/v1/loops/{loop}/reopen` | member | [Commit and reopen](/docs/loops#commit-and-reopen) |
+| `POST` | `/api/v1/loops/{loop}/pause` | member | [Pause and resume](/docs/loops#pause-and-resume) |
+| `POST` | `/api/v1/loops/{loop}/resume` | member | [Pause and resume](/docs/loops#pause-and-resume) |
+| `POST` | `/api/v1/loops/{loop}/retire` | member | [Retire a loop](/docs/loops#retire-a-loop) |
+| `GET` | `/api/v1/loops/{loop}/cycles` | viewer | [Read a loop's cycles](/docs/loops#read-a-loops-cycles) |
+| `POST` | `/api/v1/loops/{loop}/cycles` | member | [Start or reset a cycle](/docs/loops#start-or-reset-a-cycle) |
+| `POST` | `/api/v1/loops/{loop}/cycles/reset` | member | [Start or reset a cycle](/docs/loops#start-or-reset-a-cycle) |
+| `PUT` | `/api/v1/loops/{loop}/delivery` | member | [Changing a delivery](/docs/loops#changing-a-delivery) |
+| `POST` | `/api/v1/loops/{loop}/preview` | viewer | [Previewing a request](/docs/loops#previewing-a-request). Records nothing. |
+| `GET` | `/api/v1/loops/{loop}/context` | viewer | [Wire it first, then declare it](/docs/loops#wire-it-first-then-declare-it) |
+| `PUT` | `/api/v1/loops/{loop}/context` | member | [Changing the context](/docs/loops#changing-the-context) |
+| `POST` | `/api/v1/loops/{loop}/edits` | member | [Several edits at once](/docs/loops#several-edits-at-once) |
+| `POST` | `/api/v1/loops/{loop}/edits/check` | member | [Several edits at once](/docs/loops#several-edits-at-once). Applies nothing. |
+| `GET` | `/api/v1/loops/{loop}/history` | viewer | [Read a loop's history](/docs/loops#read-a-loops-history) |
+| `GET` | `/api/v1/loops/{loop}/history/counts` | viewer | [Read a loop's history](/docs/loops#read-a-loops-history) |
+| `POST` | `/api/v1/loops/{loop}/notes` | member | [Add a note](/docs/loops#add-a-note) |
+| `GET` | `/api/v1/loops/{loop}/results` | viewer | [Read a loop's results](/docs/loops#read-a-loops-results) |
+
+### Metrics and engines
+
+`{metric}` is a metric's name or its id.
+
+| Method | Path | Who | What |
+|---|---|---|---|
+| `GET` | `/api/v1/metrics` | viewer | [List metrics](/docs/metrics-and-outcomes#list-metrics) |
+| `POST` | `/api/v1/metrics` | member | [Create a metric](/docs/metrics-and-outcomes#create-a-metric) |
+| `GET` | `/api/v1/metrics/{metric}` | viewer | [Get a metric](/docs/metrics-and-outcomes#get-a-metric) |
+| `PATCH` | `/api/v1/metrics/{metric}` | member | [Change a metric](/docs/metrics-and-outcomes#change-a-metric) |
+| `DELETE` | `/api/v1/metrics/{metric}` | member | [Delete a metric](/docs/metrics-and-outcomes#delete-a-metric) |
+| `GET` | `/api/v1/engines` | viewer | [Listing engines](/docs/engines#listing-engines) |
+
+### Changes and what needs you
+
+| Method | Path | Who | What |
+|---|---|---|---|
+| `GET` | `/api/v1/changes` | viewer | [Every change in the workspace](#list-changes) |
+| `GET` | `/api/v1/changes/counts` | viewer | [The last 7 days' changes, counted](#count-changes) |
+| `GET` | `/api/v1/changes/{change_id}` | viewer | [One change](#get-a-change) |
+| `POST` | `/api/v1/changes/{change_id}/undo` | member | [Undo a change](#undo-a-change) |
+| `POST` | `/api/v1/changes/{change_id}/approve` | the person asked | [Approve a waiting change](#approve-or-decline-a-waiting-change) |
+| `POST` | `/api/v1/changes/{change_id}/decline` | the person asked | [Decline a waiting change](#approve-or-decline-a-waiting-change) |
+| `GET` | `/api/v1/inbox` | viewer | Your inbox. [Changes that ask first](/docs/connections-and-autonomy#changes-that-ask-first) |
+| `GET` | `/api/v1/inbox/count` | viewer | How many changes wait on you, as `{"waiting": 2}` |
+| `GET` | `/api/v1/summary` | viewer | [The workspace since a date](#read-the-summary) |
+| `GET` | `/api/v1/alerts` | viewer | The workspace's alerts. [Where alerts appear](/docs/alerts#where-alerts-appear) |
+| `GET` | `/api/v1/milestones` | viewer | [What the loops reached](#list-milestones) |
+
+### The workspace's setup
+
+| Method | Path | Who | What |
+|---|---|---|---|
+| `GET` | `/api/v1/keys` | viewer | [List keys](#keys) |
+| `POST` | `/api/v1/keys` | admin | [Create a key](#keys) |
+| `PATCH` | `/api/v1/keys/{key_id}` | admin | [Rename a key](#keys) |
+| `POST` | `/api/v1/keys/{key_id}/rotate` | admin | [Rotate a key](#keys) |
+| `DELETE` | `/api/v1/keys/{key_id}` | admin | [Revoke a key](#keys) |
+| `GET` | `/api/v1/connections` | viewer | [List connections](#connections) |
+| `DELETE` | `/api/v1/connections/{connection_id}` | viewer | [Revoke a connection](#connections) |
+| `GET` | `/api/v1/connections/{connection_id}/levels` | viewer | [Read a connection's levels](#connections) |
+| `PUT` | `/api/v1/connections/{connection_id}/levels` | its person | [Set a connection's levels](#connections) |
+| `GET` | `/api/v1/webhook` | viewer | [Read the webhook](#the-webhook) |
+| `PUT` | `/api/v1/webhook` | admin | [Add or replace the webhook](#the-webhook) |
+| `POST` | `/api/v1/webhook/secret` | admin | [Regenerate its signing secret](#the-webhook) |
+| `POST` | `/api/v1/webhook/test` | admin | [Send a test](#the-webhook) |
+| `DELETE` | `/api/v1/webhook` | admin | [Remove the webhook](#the-webhook) |
+| `GET` | `/api/v1/github` | viewer | [Read the GitHub connection](#github) |
+| `POST` | `/api/v1/github/connect` | admin | [Start connecting GitHub](#github) |
+| `DELETE` | `/api/v1/github` | admin | [Disconnect GitHub](#github) |
+
+### You, the workspace and members
+
+| Method | Path | Who | What |
+|---|---|---|---|
+| `POST` | `/api/auth/login` | anyone | [Sign in](#signing-in-and-keys) |
+| `POST` | `/api/auth/refresh` | anyone | [A new access token](#signing-in-and-keys) |
+| `GET` | `/api/auth/profile` | viewer | [Your profile](#you) |
+| `PATCH` | `/api/auth/profile` | viewer | [Change your name](#you) |
+| `POST` | `/api/auth/change-password` | viewer | [Change your password](#you) |
+| `DELETE` | `/api/auth/account` | viewer | [Delete your account](#you) |
+| `GET` | `/api/auth/roles` | viewer | [The roles and what each may do](#you) |
+| `GET` | `/api/auth/workspace` | viewer | [The workspace](#the-workspace) |
+| `PATCH` | `/api/auth/workspace` | admin | [Rename the workspace](#the-workspace) |
+| `GET` | `/api/auth/workspace/members` | viewer | [The members](#members) |
+| `GET` | `/api/auth/users` | admin | [The members, with filters](#members) |
+| `GET` | `/api/auth/users/stats` | admin | [Members per role](#members) |
+| `PUT` | `/api/auth/users/{user_id}/role` | admin | [Change a member's role](#members) |
+| `PATCH` | `/api/auth/users/{user_id}/status` | admin | [Deactivate or reactivate a member](#members) |
+| `GET` | `/api/auth/workspace/invites` | admin | [List invites](#invites) |
+| `POST` | `/api/auth/workspace/invites` | admin | [Invite someone](#invites) |
+| `POST` | `/api/auth/workspace/invites/{invite_id}/resend` | admin | [Send an invite again](#invites) |
+| `DELETE` | `/api/auth/workspace/invites/{invite_id}` | admin | [Revoke an invite](#invites) |
+
+### Pins and the install
+
+| Method | Path | Who | What |
+|---|---|---|---|
+| `GET` | `/api/v1/pins` | viewer | [Your pins](#pins) |
+| `PUT` | `/api/v1/pins/{kind}/{ref}` | viewer | [Pin a loop or a metric](#pins) |
+| `DELETE` | `/api/v1/pins/{kind}/{ref}` | viewer | [Unpin it](#pins) |
+| `GET` | `/api/v1/runtime/status` | viewer | [The install's version, services and learning lag](#the-install) |
+| `GET` | `/api/v1/runtime/redis/health` | viewer | [Whether Redis answers](#the-install) |
+| `GET` | `/api/v1/runtime/motor/health` | viewer | [Whether deciding answers](#the-install) |
+| `GET` | `/api/v1/runtime/cortex/health` | viewer | [Whether learning answers](#the-install) |
+| `GET` | `/health`, `/api/health` | anyone | [Whether the API is up](#the-install) |
+| `GET` | `/info` | anyone | [The install's version](#the-install) |
+
+## Changes
+
+Every change to a loop, a metric or a connection's levels is recorded, with who made it, through which client, why, and what it changed. A loop's own changes are in [its history](/docs/loops#read-a-loops-history); these routes read and answer them across the workspace.
+
+A change has the fields of a history entry (`id`, `kind`, `verb`, `at`, `status`, `who`, `via`, `reason`, `request_id`, `level`, `asked_at`, `decision`), and:
+
+- `target`: what it changed: its `type`, `id`, and its `key` and `name` where it has them.
+- `before` and `after`: the changed fields as they were and became.
+- `undoable`, and `not_undoable_reason` when it isn't. `undone_by` names the change that undid it.
+- `count`, `first_at` and `ids`: changes of one kind by one person to one thing in a row are folded into one entry, with how many and their ids.
+
+### List changes
+
+<Endpoint method="GET" path="/api/v1/changes" description="List every change in the workspace, newest first" />
+
+```bash
+curl "$QBRIX_BASE_URL/api/v1/changes?loop=checkout-headline&who=connection&limit=20" \
+  -H "Authorization: Bearer $QBRIX_TOKEN"
+```
+
+| Query | Description |
+|---|---|
+| `who` | `member`, `connection` or `qbrix`, repeatable |
+| `kind` | A kind of change, such as `loop.pause`, repeatable |
+| `loop` | One loop's changes, by key or id |
+| `metric` | One metric's changes, by name or id |
+| `undoable` | `true` for the changes that can still be undone |
+| `status` | `applied`, `undone`, `waiting` or `declined`, repeatable. The changes that happened, applied and undone, when left out. |
+| `fold` | `false` to list each change on its own. `true` by default. |
+| `limit`, `cursor` | [Pages](#pages) |
+
+Response, `200 OK`: `{"changes": [...], "next_cursor": "..."}`.
+
+### Count changes
+
+<Endpoint method="GET" path="/api/v1/changes/counts" description="Count the last 7 days' changes" />
+
+Takes the same `who`, `kind`, `loop`, `metric` and `undoable` as the list. Response, `200 OK`:
+
+```json
+{
+  "since": "2026-12-03T10:00:00+00:00",
+  "total": 41,
+  "undone": 2,
+  "who": {"member": 12, "connection": 27, "qbrix": 2},
+  "clients": [{"name": "Claude Code", "count": 27}]
+}
+```
+
+### Get a change
+
+<Endpoint method="GET" path="/api/v1/changes/{change_id}" description="Get one change, unfolded" />
+
+### Undo a change
+
+<Endpoint method="POST" path="/api/v1/changes/{change_id}/undo" description="Undo a change by making its inverse" />
+
+An undo is a change of its own, recorded with who undid what, and the response is that new change. The body is optional: `{"reason": "..."}`. A member can undo a loop's or a metric's change; a connection's levels change is undone only by its person.
+
+### Approve or decline a waiting change
+
+<Endpoint method="POST" path="/api/v1/changes/{change_id}/approve" description="Apply a change a client asked you for" />
+
+<Endpoint method="POST" path="/api/v1/changes/{change_id}/decline" description="Turn down a change a client asked you for" />
+
+Only the person the asking client acts for answers. Approving applies the change as it was asked; send `{"raise_level": true}` to also let that client make this kind of change from now on and tell you after. Declining takes an optional `{"reason": "..."}`, which the client reads. Both answer with the change. See [changes that ask first](/docs/connections-and-autonomy#changes-that-ask-first).
+
+| Status | Code | When |
+|---|---|---|
+| `404` | `CHANGE_NOT_FOUND` | No change in the workspace has that id |
+| `403` | `CHANGE_ANSWER_FORBIDDEN` | The change waits on someone else |
+| `403` | `CONNECTION_LEVELS_FORBIDDEN` | Undoing a change to someone else's connection levels |
+| `409` | `CHANGE_NOT_UNDOABLE` | The change can't be undone, was undone already, or something changed since. `context.later_change_id` names a later change to undo first. |
+| `409` | `CHANGE_ANSWERED` | The change was approved or declined already |
+| `409` | `CHANGE_NO_LONGER_APPLIES` | The loop moved on since the change was asked, so it can't apply as asked. It keeps waiting, to be declined. |
+| `404` | `CONNECTION_NOT_FOUND` | `raise_level` for a connection that was revoked since |
+
+### Read the summary
+
+<Endpoint method="GET" path="/api/v1/summary" description="Read the workspace since a date" />
+
+The same as `workspace_summary` over [MCP](/docs/mcp-server#tools): each loop's share of decisions then and now, its lift, alerts, milestones and changes by who made them, the drafts, and the workspace's change counts. Send `since`, an ISO 8601 time, for 7 days back by default and 30 at most. A `since` in the future or further back is refused with `400 INVALID_SUMMARY_RANGE`.
+
+### List milestones
+
+<Endpoint method="GET" path="/api/v1/milestones" description="List what the loops reached, newest first" />
+
+A milestone is a moment worth a line: a cycle's first window sealing, or a new leader holding for an hour. Each has its `kind`, when it happened (`at`, and `first_at` with a `count` when it repeated), its `loop`, its `cycle_id`, and its sentence in `pieces`.
+
+| Query | Description |
+|---|---|
+| `loop` | One loop's milestones, by key or id |
+| `metric` | The milestones of loops on one metric |
+| `kind` | A kind, repeatable |
+| `since` | Only those after this time |
+| `limit` | 50 by default, 200 at most |
+
+## Keys
+
+A key belongs to the workspace and is named by the app and environment it runs in, such as `checkout` and `production`. Every role can list keys; only admins make and change them. A key's secret is shown once, in the response that made it or rotated it, and never again.
+
+<Endpoint method="POST" path="/api/v1/keys" description="Create a key" />
+
+```bash
+curl -X POST $QBRIX_BASE_URL/api/v1/keys \
+  -H "Authorization: Bearer $QBRIX_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"app": "checkout", "environment": "production"}'
+```
+
+Response, `201 Created`:
+
+```json
+{
+  "id": "5b0e6f3c9a2d4e1f8b7c6a5d4e3f2a1b",
+  "app": "checkout",
+  "environment": "production",
+  "created_by": {"id": "<user-id>", "name": "Ana"},
+  "created_at": "2026-12-10T09:12:44+00:00",
+  "secret": "optiq_..."
+}
+```
+
+<Endpoint method="GET" path="/api/v1/keys" description="List the workspace's keys, without their secrets" />
+
+<Endpoint method="PATCH" path="/api/v1/keys/{key_id}" description="Rename a key's app or environment; its secret stays" />
+
+<Endpoint method="POST" path="/api/v1/keys/{key_id}/rotate" description="Give a key a new secret, shown once; the old one stops working at once" />
+
+<Endpoint method="DELETE" path="/api/v1/keys/{key_id}" description="Revoke a key; apps that use it are refused at once" />
+
+| Status | Code | When |
+|---|---|---|
+| `422` | `INVALID_KEY_LABEL` | An app or environment that is empty or longer than 40 characters |
+| `404` | `KEY_NOT_FOUND` | No key in the workspace has that id |
+| `409` | `API_KEY_LIMIT_REACHED` | A qbrix cloud plan's key limit is reached |
+
+## Connections
+
+A connection is a client a person signed in, such as Claude Code. See [connections and autonomy](/docs/connections-and-autonomy).
+
+<Endpoint method="GET" path="/api/v1/connections" description="List connections: an admin's lists everyone's, anyone else's their own" />
+
+<Endpoint method="DELETE" path="/api/v1/connections/{connection_id}" description="Revoke a connection; its client is signed out at once" />
+
+<Endpoint method="GET" path="/api/v1/connections/{connection_id}/levels" description="Read each kind of change with this connection's level and the default" />
+
+<Endpoint method="PUT" path="/api/v1/connections/{connection_id}/levels" description="Set some of your connection's levels, or return them all to the defaults" />
+
+Send either `{"levels": {"cycle.start": "notify"}}`, with each kind's level `own`, `notify` or `ask`, or `{"defaults": true}`, with an optional `reason`. It is one change, which can be undone. The response is the levels and the change's `change_id`, or `null` when nothing moved.
+
+| Status | Code | When |
+|---|---|---|
+| `404` | `CONNECTION_NOT_FOUND` | No connection with that id that you can see |
+| `403` | `CONNECTION_LEVELS_FORBIDDEN` | Setting the levels of someone else's connection |
+
+## The webhook
+
+The workspace's one webhook sends every alert and its recovery. What it sends, how it signs and how it retries is under [the workspace webhook](/docs/alerts#the-workspace-webhook).
+
+<Endpoint method="GET" path="/api/v1/webhook" description="Whether a webhook is set, its address up to its host, and its last 5 deliveries" />
+
+An admin can send `?reveal=true` for the whole address. Anyone else asking gets `403 FORBIDDEN`.
+
+<Endpoint method="PUT" path="/api/v1/webhook" description="Add the webhook, or replace its address" />
+
+Send `{"url": "https://hooks.slack.com/services/..."}`. Adding it answers `201 Created` with the signing `secret`, shown once. Replacing the address answers `200 OK` and keeps the secret.
+
+<Endpoint method="POST" path="/api/v1/webhook/secret" description="Regenerate the signing secret, shown once" />
+
+<Endpoint method="POST" path="/api/v1/webhook/test" description="Send a test message now, and answer with the delivery" />
+
+<Endpoint method="DELETE" path="/api/v1/webhook" description="Remove the webhook and its deliveries" />
+
+| Status | Code | When |
+|---|---|---|
+| `422` | `INVALID_WEBHOOK_URL` | An address that isn't `http` or `https`, is longer than 2048 characters, or carries a user and password. In qbrix cloud, one that isn't `https` on the public internet. |
+| `404` | `WEBHOOK_NOT_FOUND` | No webhook is set |
+
+## GitHub
+
+See [GitHub](/docs/github) for what connecting does. Connecting goes through GitHub in the browser, so the console starts it:
+
+<Endpoint method="GET" path="/api/v1/github" description="Whether GitHub is connected, by whom, its repositories, and whether GitHub can reach the install" />
+
+<Endpoint method="POST" path="/api/v1/github/connect" description="Start connecting: the form the console posts to GitHub to create the workspace's own app" />
+
+<Endpoint method="DELETE" path="/api/v1/github" description="Disconnect: uninstall the app and forget its credentials" />
+
+Disconnecting answers with `app_settings_url`, where the GitHub owner deletes the app itself.
+
+| Status | Code | When |
+|---|---|---|
+| `409` | `GITHUB_ALREADY_CONNECTED` | Connecting a workspace that is connected |
+| `404` | `GITHUB_NOT_CONNECTED` | Disconnecting a workspace that isn't |
+| `503` | `GITHUB_UNAVAILABLE` | GitHub didn't answer; retry |
+
+## You, the workspace and members
+
+### You
+
+<Endpoint method="GET" path="/api/auth/profile" description="Your profile: id, email, name, role, and the workspace's limits and usage" />
+
+<Endpoint method="PATCH" path="/api/auth/profile" description="Change your name" />
+
+Send `{"name": "Ana Lima"}`. Your email can't be changed here; sending one is refused with `400 EMAIL_CHANGE_UNAVAILABLE`.
+
+<Endpoint method="POST" path="/api/auth/change-password" description="Change your password" />
+
+Send `{"current_password": "...", "new_password": "..."}`. A wrong current password is refused with `400 INCORRECT_PASSWORD`.
+
+<Endpoint method="DELETE" path="/api/auth/account" description="Delete your account" />
+
+Send `{"password": "..."}`. The workspace's only admin can't delete their account: `409 LAST_ADMIN`. Make someone else an admin first.
+
+<Endpoint method="GET" path="/api/auth/roles" description="The roles, each with what it may do" />
+
+### The workspace
+
+<Endpoint method="GET" path="/api/auth/workspace" description="The workspace's id, name and member count" />
+
+<Endpoint method="PATCH" path="/api/auth/workspace" description="Rename the workspace" />
+
+Send `{"name": "Acme"}`. A name that is refused answers `422 INVALID_IDENTITY`.
+
+### Members
+
+<Endpoint method="GET" path="/api/auth/workspace/members" description="The workspace's members" />
+
+<Endpoint method="GET" path="/api/auth/users" description="The workspace's members, filtered by search, role or status" />
+
+Takes `search`, `role`, `status_filter`, `limit` and `offset`.
+
+<Endpoint method="GET" path="/api/auth/users/stats" description="How many members have each role" />
+
+<Endpoint method="PUT" path="/api/auth/users/{user_id}/role" description="Change a member's role" />
+
+Send `{"role": "member"}`: `admin`, `member` or `viewer`. A new role applies at once.
+
+<Endpoint method="PATCH" path="/api/auth/users/{user_id}/status" description="Deactivate or reactivate a member" />
+
+Send `{"is_active": false}`. A deactivated member can't sign in, and their connections stop working.
+
+| Status | Code | When |
+|---|---|---|
+| `400` | `OWN_MEMBERSHIP_UNCHANGEABLE` | Changing your own role or status. A workspace always keeps an admin. |
+| `404` | `USER_NOT_FOUND` | No member of the workspace has that id |
+
+### Invites
+
+<Endpoint method="POST" path="/api/auth/workspace/invites" description="Invite someone by email, with a role; the invite lasts 72 hours" />
+
+Send `{"email": "joe@example.com", "role": "member"}`. The response, `201 Created`, carries the invite's `invite_url`, which is also emailed when the install sends email.
+
+<Endpoint method="GET" path="/api/auth/workspace/invites" description="The workspace's invites" />
+
+<Endpoint method="POST" path="/api/auth/workspace/invites/{invite_id}/resend" description="Revoke a pending invite and send a new one" />
+
+<Endpoint method="DELETE" path="/api/auth/workspace/invites/{invite_id}" description="Revoke a pending invite" />
+
+| Status | Code | When |
+|---|---|---|
+| `409` | `ALREADY_MEMBER` | The email belongs to a member already |
+| `409` | `INVITE_PENDING` | An invite to that email is waiting |
+| `409` | `SEAT_LIMIT_REACHED` | A qbrix cloud plan's seats are taken |
+| `429` | `INVITE_LIMIT_EXCEEDED` | The workspace sent 25 invites today. `Retry-After` says when it can send again. |
+| `404` | `NOT_FOUND` | No pending invite has that id |
+
+## Pins
+
+Pins are your own: the loops and metrics at the top of your navigation. `{kind}` is `loop` or `metric`, and `{ref}` is its id.
+
+<Endpoint method="GET" path="/api/v1/pins" description="Your pins, each with its kind, ref, name, key and a loop's state" />
+
+<Endpoint method="PUT" path="/api/v1/pins/{kind}/{ref}" description="Pin a loop or a metric; pinning twice is fine" />
+
+<Endpoint method="DELETE" path="/api/v1/pins/{kind}/{ref}" description="Unpin it" />
+
+Pinning something that isn't in the workspace is refused with `404 PIN_TARGET_NOT_FOUND`. A retired loop drops out of the list.
+
+## The install
+
+<Endpoint method="GET" path="/api/v1/runtime/status" description="The install's version, whether storage, deciding and learning answer, and how far learning is behind" />
+
+```json
+{
+  "version": "0.2.0",
+  "services": {"storage": true, "deciding": true, "learning": true},
+  "learning": {"lag_ms": 1800, "checked_at": "2026-12-10T09:30:02+00:00", "behind": false}
+}
+```
+
+See [how far learning is behind](/docs/handling-outages#how-far-learning-is-behind). The three health routes, `/api/v1/runtime/redis/health`, `/motor/health` and `/cortex/health`, answer `200 OK` with `{"service": "...", "status": "healthy"}` or `"unhealthy"`.
+
+`GET /health` and `GET /api/health` answer `{"status": "healthy"}` without signing in, and check nothing behind the API. `GET /info` answers the install's version without signing in. Point a load balancer at them; see [what to point a monitor at](/docs/handling-outages#what-to-point-a-monitor-at).
+
+## Called by GitHub, clients and the console
+
+These routes exist for other software, not for your code:
+
+| Path | Called by |
+|---|---|
+| `/api/v1/github/created`, `/api/v1/github/installed` | GitHub, redirecting the browser back while the workspace's app is created and installed |
+| `/api/v1/github/events/{events_token}` | GitHub, sending events, signed with the app's webhook secret |
+| `/mcp` | Clients, for the [MCP server](/docs/mcp-server) |
+| `/.well-known/oauth-protected-resource/mcp`, `/.well-known/oauth-authorization-server` | Clients, finding how to sign in |
+| `/oauth/register`, `/oauth/authorize`, `/oauth/token`, `/oauth/revoke` | Clients, signing in through their person ([signing a client in](/docs/connections-and-autonomy#signing-a-client-in)) |
+| `/api/v1/connections/requests/{request_id}` | The console's page for approving a client's sign-in |
+| `/api/auth/config` | The console, before anyone signs in: whether signing up is open |
+| `/api/auth/register`, `/api/auth/verify-email`, `/api/auth/resend-verification` | The console's sign-up |
+| `/api/auth/forgot-password`, `/api/auth/reset-password` | The console's password reset |
+| `/api/auth/invites/{token}`, `/api/auth/invites/{token}/accept` | The console's page for accepting an invite |
