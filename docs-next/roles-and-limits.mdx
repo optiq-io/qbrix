@@ -1,0 +1,60 @@
+---
+title: Roles and limits
+description: What admins, members and viewers may do, what a connection and a key may do, and the limits that protect an install.
+order: 14
+---
+
+Everyone in a workspace has one role: admin, member or viewer. Your role decides what you may change, in the console, through the API, and through every client that acts for you. Apps don't have a role: they use keys, which only ask for decisions and report what happened.
+
+## Roles
+
+| | Admin | Member | Viewer |
+|---|:---:|:---:|:---:|
+| See every loop, metric, change, alert and result | Yes | Yes | Yes |
+| Preview what a loop would answer | Yes | Yes | Yes |
+| Pin loops and metrics; change your own profile; revoke your own connections | Yes | Yes | Yes |
+| Create, edit, launch, commit, pause, resume and retire loops; delete drafts; start and reset cycles; add notes | Yes | Yes | |
+| Create, change and delete metrics | Yes | Yes | |
+| Undo changes | Yes | Yes | |
+| Approve or decline what your own connections asked first | Yes | Yes | |
+| See the workspace's keys, webhook, GitHub and members | Yes | Yes | Yes |
+| Create, rename, rotate and revoke keys | Yes | | |
+| Set up the webhook; connect GitHub; rename the workspace | Yes | | |
+| Invite people, change roles, deactivate and reactivate members | Yes | | |
+| See and revoke every connection in the workspace | Yes | | |
+
+**Viewer** reads everything and changes nothing that others share. **Member** covers all the work on loops and metrics. **Admin** adds the workspace itself: who is in it, its keys and what it connects to. The [API reference](/docs/api-reference#roles) says what each role may call, route by route; a route your role can't call answers `403 INSUFFICIENT_SCOPES`.
+
+In the console, every role sees every page. Where your role can't make a change, its controls are absent and the page says who to ask. See [the console](/docs/console#what-each-role-sees).
+
+A new role applies as soon as an admin picks it. A workspace always keeps an admin: nobody changes their own role or deactivates themselves, and a workspace's only admin can't delete their account.
+
+### Answers that are one person's
+
+Two things belong to one person, whatever anyone's role:
+
+- **What a client asked first.** Only the person a connection acts for approves or declines its waiting changes, and only if their role could make the change themselves. An admin can't answer for anyone else, and doesn't see anyone else's waiting changes.
+- **A connection's levels.** Only a connection's own person sets them. An admin can see every connection in the workspace and revoke any of them, but not change their levels.
+
+## Connections
+
+A connection is a client, such as Claude Code or Cursor, acting for one person. It can never do more than that person's role, checked on every call: a viewer's connection only reads, and changing someone's role changes what their connections may do from their next call. Within the role, each kind of change has a level: the connection makes it on its own, makes it and tells you, or asks first. See [connections and autonomy](/docs/connections-and-autonomy).
+
+## Keys
+
+A key is what an app uses. It reaches three routes, `select`, `outcome` and `track`, and every other route refuses it with `403 FORBIDDEN`, so a key can never change a loop, a metric or the workspace. A key belongs to the workspace, not to the person who made it, and keeps working when they leave.
+
+Make one key per app and environment, such as `checkout` in `production`. Admins create, rename, rotate and revoke keys, in the console under the workspace's Keys or through the [API](/docs/api-reference#keys), and a key's secret is shown once. Everyone else sees the list without secrets.
+
+## Limits
+
+A self-hosted qbrix has no usage limits: no cap on decisions, loops, metrics, members or keys. What it does limit protects the install from a client that runs away:
+
+| What | Limit |
+|---|---|
+| `select`, `outcome` and `track` | 6000 requests a minute per key, and the same per person |
+| A connection over [MCP](/docs/mcp-server) | 120 calls a minute, at most 30 of them changes (`PROXY_MCP_CALLS_PER_MINUTE`, `PROXY_MCP_CHANGES_PER_MINUTE`) |
+| Invites | 25 a day per workspace, counted when sent, so revoking one doesn't give it back |
+| Signing in, registering and resetting a password | Limited per address, and some per email too |
+
+Past a limit, a request is refused with `429` and when to try again. A busy app sends more through more keys. A connection whose changes run out can still read ([when qbrix refuses](/docs/mcp-server#when-qbrix-refuses)), and a workspace out of invites can send again the next day, in UTC. The [API reference](/docs/api-reference#limits) lists each sign-in route's limits, and how qbrix finds a request's address behind your reverse proxy.
