@@ -46,6 +46,16 @@ export const loops = {
     return apiFetch<LoopListPage>(`/v1/loops?${params}`);
   },
 
+  async any(): Promise<boolean> {
+    const page = await apiFetch<LoopListPage>("/v1/loops?limit=1");
+    return page.loops.length > 0;
+  },
+
+  async workspaceMilestones(): Promise<LoopMilestone[]> {
+    const { milestones } = await apiFetch<{ milestones: LoopMilestone[] }>(`/v1/milestones?limit=${RECENT_CHANGES}`);
+    return milestones;
+  },
+
   async workspaceChanges(): Promise<ChangeEntry[]> {
     return readChanges(new URLSearchParams({ limit: String(RECENT_CHANGES) }));
   },

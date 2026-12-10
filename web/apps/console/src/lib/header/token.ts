@@ -25,4 +25,5 @@ export type HeaderEvent = {
   context?: string;
   /** an unresolved alert: something qbrix noticed that still stands */
   alert?: boolean;
+  ask?: boolean;
 };

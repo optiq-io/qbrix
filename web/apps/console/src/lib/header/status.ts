@@ -137,6 +137,9 @@ const PERSON_PAUSE_PROMPTS = [
   "Write a note for the team about the pause",
 ];
 
+export const QUIET_NOTE =
+  "Nothing needs you. If something's off, qbrix tells you here, in your inbox and through the webhook.";
+
 const WORKSPACE_EYEBROW: EyebrowPart[][] = [
   [{ counter: "loops", unit: { one: " loop", many: " loops" } }],
   [{ counter: "rate", unit: DECISIONS_A_SECOND }],
@@ -146,8 +149,7 @@ const WORKSPACE_ACTIVE = {
   name: "Your workspace",
   eyebrow: WORKSPACE_EYEBROW,
   facts: [
-    { key: "learning", label: "Learning", caption: LOOPS },
-    { key: "warmingUp", label: "Warming up", caption: LOOPS },
+    { key: "learning", label: "Learning", caption: "choosing on their own" },
     { key: "paused", label: "Paused", caption: LOOPS },
     { key: "drafts", label: "Drafts", caption: LOOPS },
   ],

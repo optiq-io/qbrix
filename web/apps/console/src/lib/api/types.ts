@@ -577,6 +577,19 @@ export interface LoopListPage {
   next_cursor: string | null;
 }
 
+/** GET /v1/summary: what the workspace's loops did since a moment, seven days back by default */
+export interface SummaryShareAt {
+  at: string;
+  cycle: number;
+  options: { key: string; name: string; share: number | null }[];
+}
+
+export interface WeekSummary {
+  since: string;
+  until: string;
+  loops: { id: string; key: string; share: { then: SummaryShareAt | null; now: SummaryShareAt | null } }[];
+}
+
 export type ResultsRange = "24h" | "7d" | "cycle";
 
 export interface ResultsOption {

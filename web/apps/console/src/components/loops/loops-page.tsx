@@ -15,10 +15,14 @@ import { loops as loopsApi } from "@/lib/api/loops";
 import { usePageReady } from "@/lib/api/page-ready";
 import { queryKeys } from "@/lib/api/query-keys";
 import { alerts as alertsApi } from "@/lib/api/alerts";
-import { ApiError, type Alert, type ChangeEntry, type LoopListItem } from "@/lib/api/types";
+import { inbox as inboxApi } from "@/lib/api/inbox";
+import { summary as summaryApi } from "@/lib/api/summary";
+import { ApiError, type Alert, type ChangeEntry, type LoopListItem, type LoopMilestone, type WeekSummary } from "@/lib/api/types";
 import { useAuth } from "@/lib/auth/context";
 import { facts } from "@/lib/header/fact";
-import { eyebrow, prompts, statusRow } from "@/lib/header/status";
+import { QUIET_NOTE, eyebrow, prompts, statusRow } from "@/lib/header/status";
+import { waitingChanges } from "@/lib/inbox/item";
+import { happened } from "@/lib/loop/happened";
 import {
   alertCount,
   alertLines,
@@ -30,6 +34,7 @@ import {
   workspaceEvents,
   workspaceFacts,
 } from "@/lib/loop/list";
+import { Happened } from "./happened";
 import { LoopsLoading } from "./loading";
 import { loopColumns } from "./loop-row";
 import { NewLoopLink, NoLoops } from "./no-loops";
@@ -37,6 +42,7 @@ import { NewLoopLink, NoLoops } from "./no-loops";
 const LIST_POLL_MS = 10_000;
 const CHANGES_POLL_MS = 30_000;
 const CLOCK_MS = 10_000;
+const SUMMARY_POLL_MS = 60_000;
 // open alerts and the week's recoveries across the workspace
 const ALERT_PARAMS = { limit: 200 };
 
@@ -68,7 +74,26 @@ export function LoopsPage() {
     staleTime: LIST_POLL_MS / 2,
   });
 
-  const ready = usePageReady([list, changes, pauseEntries, recentAlerts]);
+  const asking = useQuery({
+    queryKey: queryKeys.inbox.all,
+    queryFn: () => inboxApi.get(),
+    refetchInterval: CHANGES_POLL_MS,
+    staleTime: 0,
+  });
+  const milestones = useQuery({
+    queryKey: queryKeys.loops.workspaceMilestones,
+    queryFn: loopsApi.workspaceMilestones,
+    refetchInterval: CHANGES_POLL_MS,
+    staleTime: CHANGES_POLL_MS / 2,
+  });
+  const week = useQuery({
+    queryKey: queryKeys.summary,
+    queryFn: summaryApi.week,
+    refetchInterval: SUMMARY_POLL_MS,
+    staleTime: SUMMARY_POLL_MS / 2,
+  });
+
+  const ready = usePageReady([list, changes, pauseEntries, recentAlerts, asking, milestones, week]);
   const loaded = useMemo(() => list.data?.pages.flatMap((page) => page.loops) ?? [], [list.data]);
 
   const failed = [list, changes, pauseEntries].find((query) => query.isError && !query.data);
@@ -97,6 +122,9 @@ export function LoopsPage() {
       recent={changes.data ?? []}
       pauseEntries={pauseEntries.data ?? []}
       alerts={recentAlerts.data ?? []}
+      asks={asking.data ? waitingChanges(asking.data) : []}
+      milestones={milestones.data ?? []}
+      summary={week.data}
     />
   );
 }
@@ -109,6 +137,9 @@ function LoopsFrame({
   recent,
   pauseEntries,
   alerts,
+  asks,
+  milestones,
+  summary,
 }: {
   loaded: LoopListItem[];
   more: boolean;
@@ -117,6 +148,9 @@ function LoopsFrame({
   recent: ChangeEntry[];
   pauseEntries: ChangeEntry[];
   alerts: Alert[];
+  asks: ChangeEntry[];
+  milestones: LoopMilestone[];
+  summary: WeekSummary | undefined;
 }) {
   const { user } = useAuth();
   const frozen = useFrozen();
@@ -132,17 +166,31 @@ function LoopsFrame({
 
   const pauses = useMemo(() => pausesByLoop(loaded, pauseEntries), [loaded, pauseEntries]);
   const counts = useMemo(() => workspaceCounts(loaded), [loaded]);
-  const events = useMemo(() => workspaceEvents(recent, alerts, now), [recent, alerts, now]);
-  const shown = useMemo(() => searchLoops(orderLoops(loaded), query), [loaded, query]);
+  const waiting = useMemo(() => new Set(asks.map((entry) => entry.target.id)), [asks]);
+  const asksByLoop = useMemo(() => new Map(asks.map((entry) => [entry.target.id, entry])), [asks]);
+  const events = useMemo(
+    () => workspaceEvents({ recent, alerts, asks, milestones }, now),
+    [recent, alerts, asks, milestones, now],
+  );
+  const feed = useMemo(
+    () => happened({ recent, alerts, asks, milestones }, user ?? null, now),
+    [recent, alerts, asks, milestones, user, now],
+  );
+  const shown = useMemo(() => searchLoops(orderLoops(loaded, waiting), query), [loaded, waiting, query]);
   const lines = useMemo(() => alertLines(alerts), [alerts]);
-  const columns = useMemo(() => loopColumns(pauses, lines, now), [pauses, lines, now]);
+  const columns = useMemo(
+    () => loopColumns({ alertLines: lines, asks: asksByLoop, summary, now }),
+    [lines, asksByLoop, summary, now],
+  );
+  const pausedByQbrix = [...pauses.values()].filter((pause) => pause.byQbrix).length;
 
+  const openAlerts = alertCount(loaded);
   const row = statusRow({
     kind: "workspace",
     loops: loaded.length,
     live: counts.learning + counts.warmingUp,
-    alerts: alertCount(loaded),
-    asks: 0,
+    alerts: openAlerts,
+    asks: asks.length,
   });
   const none = loaded.length === 0;
 
@@ -153,11 +201,11 @@ function LoopsFrame({
       canEdit={canEdit}
       viewOnly={viewer ? "Ask an admin or a member to change loops" : undefined}
       rail={
-        <AskYourAgent
-          label={none ? "Ask your agent · to get started" : "Ask your agent · about what's happening"}
-          prompts={prompts(row, "")}
-          className="mt-auto"
-        />
+        none ? (
+          <AskYourAgent label="Ask your agent · to get started" prompts={prompts(row, "")} className="mt-auto" />
+        ) : (
+          <Happened items={feed} canEdit={canEdit} now={now} />
+        )
       }
     >
       <div className="flex flex-col gap-10">
@@ -165,7 +213,9 @@ function LoopsFrame({
           row={row}
           eyebrow={eyebrow(row, workspaceCounters(loaded, more))}
           events={events}
-          facts={facts(row, workspaceFacts(counts))}
+          facts={facts(row, workspaceFacts(counts, pausedByQbrix))}
+          needsOnly
+          note={!none && openAlerts === 0 && asks.length === 0 ? QUIET_NOTE : undefined}
         />
         {none ? (
           <NoLoops canEdit={canEdit} />

@@ -48,6 +48,8 @@ export const queryKeys = {
     list: ["loops", "list"] as const,
     workspaceChanges: ["loops", "workspace-changes"] as const,
     pauses: ["loops", "pauses"] as const,
+    any: ["loops", "any"] as const,
+    workspaceMilestones: ["loops", "workspace-milestones"] as const,
     detail: (key: string) => ["loops", "detail", key] as const,
     results: (key: string, range: string, cycle?: number) =>
       cycle === undefined ? (["loops", "results", key, range] as const) : (["loops", "results", key, range, cycle] as const),
@@ -68,6 +70,8 @@ export const queryKeys = {
     all: ["alerts"] as const,
     list: (params: { loop?: string; open?: boolean; limit?: number }) => ["alerts", "list", params] as const,
   },
+
+  summary: ["summary"] as const,
 
   webhook: ["webhook"] as const,
 

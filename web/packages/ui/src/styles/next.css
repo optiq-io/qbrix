@@ -39,6 +39,14 @@
   --n-no-bg: light-dark(#FBE9E6, #3A1A15);
   --n-new-fg: light-dark(#9C2F86, #E98FD2);
   --n-new-bg: light-dark(#F9E8F5, #37182F);
+
+  /* the set up card: a dawn ground with two glows and the mark's ring. decoration, never state */
+  --n-dawn-from: light-dark(#F6D9C4, #3B2A22);
+  --n-dawn-via: light-dark(#FBF3E6, #25211D);
+  --n-dawn-to: light-dark(#E7DCF2, #2B2538);
+  --n-dawn-glow-1: light-dark(#F2B99A, #8A5A44);
+  --n-dawn-glow-2: light-dark(#C9B8EA, #5B4A8A);
+  --n-dawn-mark: light-dark(#FFFFFF, #FFFFFF26);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -75,6 +83,12 @@
   --color-n-no-bg: var(--n-no-bg);
   --color-n-new-fg: var(--n-new-fg);
   --color-n-new-bg: var(--n-new-bg);
+  --color-n-dawn-from: var(--n-dawn-from);
+  --color-n-dawn-via: var(--n-dawn-via);
+  --color-n-dawn-to: var(--n-dawn-to);
+  --color-n-dawn-glow-1: var(--n-dawn-glow-1);
+  --color-n-dawn-glow-2: var(--n-dawn-glow-2);
+  --color-n-dawn-mark: var(--n-dawn-mark);
 
   --font-n-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
   --font-n-mono: var(--font-geist-mono), ui-monospace, monospace;

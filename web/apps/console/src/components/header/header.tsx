@@ -22,6 +22,8 @@ export function Header({
   pulse,
   events = [],
   facts = [],
+  needsOnly = false,
+  note,
   shortcuts = true,
   className,
 }: {
@@ -33,6 +35,9 @@ export function Header({
   pulse?: Pulse;
   events?: HeaderEvent[];
   facts?: Fact[];
+  /** the item steps through what waits on the reader, and nothing else, while anything does */
+  needsOnly?: boolean;
+  note?: string;
   /** j and k step this header's item. only one header on a page may have them */
   shortcuts?: boolean;
   className?: string;
@@ -50,7 +55,8 @@ export function Header({
         </h1>
       )}
       {hint && <p className="max-w-[640px] text-[15px] leading-[1.4] text-n-text-2">{hint}</p>}
-      {!hint && events.length > 0 && <Item events={events} shortcuts={shortcuts} />}
+      {!hint && events.length > 0 && <Item events={events} needsOnly={needsOnly} shortcuts={shortcuts} />}
+      {!hint && note && <p className="max-w-[640px] text-[15px] leading-[1.4] text-n-text-2">{note}</p>}
       {!hint && facts.length > 0 && <Facts facts={facts} />}
     </header>
   );
@@ -98,9 +104,9 @@ function isTyping(target: EventTarget | null) {
   return target instanceof HTMLElement && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName));
 }
 
-function Item({ events, shortcuts }: { events: HeaderEvent[]; shortcuts: boolean }) {
+function Item({ events, needsOnly, shortcuts }: { events: HeaderEvent[]; needsOnly: boolean; shortcuts: boolean }) {
   const now = useClock();
-  const picked = useMemo(() => pickItem(events, now), [events, now]);
+  const picked = useMemo(() => pickItem(events, now, needsOnly), [events, now, needsOnly]);
   const [state, setState] = useState<ItemState>(() => initialItem(picked));
   const [leaving, setLeaving] = useState<HeaderEvent | null>(null);
   const [animate, setAnimate] = useState(false);
@@ -238,6 +244,12 @@ function ItemBody({ event, now }: { event: HeaderEvent; now: number }) {
           {event.alert && (
             <>
               <span className="font-medium text-n-part-fg">Needs a look</span>
+              <span aria-hidden>·</span>
+            </>
+          )}
+          {event.ask && (
+            <>
+              <span className="font-medium text-n-new-fg">Waiting on you</span>
               <span aria-hidden>·</span>
             </>
           )}

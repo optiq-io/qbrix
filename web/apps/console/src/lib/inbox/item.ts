@@ -114,6 +114,10 @@ function launchRow(item: InboxItem & { loop: NonNullable<InboxItem["loop"]>; pul
   };
 }
 
+export function waitingChanges(inbox: Inbox): ChangeEntry[] {
+  return inbox.waiting.filter(isChange).map((item) => item.change);
+}
+
 export function inboxSections(inbox: Inbox, now: number): InboxSections {
   return {
     waiting: inbox.waiting.filter(isChange).map((item) => changeRow("waiting", item, now)),

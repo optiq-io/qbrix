@@ -219,3 +219,29 @@ describe("itemMeta", () => {
     expect(itemMeta(fold, NOW)[1]).toBe("14:02 to 14:09");
   });
 });
+
+describe("pickItem for what waits on the reader", () => {
+  const ask = (id: string, at: number): HeaderEvent => ({ ...leaderChanged(id, at), ask: true });
+
+  it("steps through alerts then asks, oldest first, and says how many need you", () => {
+    const picked = pickItem(
+      [leaderChanged("change", NOW - MINUTE), ask("late-ask", NOW - HOUR), paused("alert", NOW - 2 * HOUR), ask("early-ask", NOW - DAY)],
+      NOW,
+      true,
+    );
+    expect(ids(picked.set)).toEqual(["alert", "early-ask", "late-ask"]);
+    expect(counter(picked, "early-ask")).toBe("2 of 3 need you");
+  });
+
+  it("falls back to the week's events when nothing waits", () => {
+    const picked = pickItem([leaderChanged("change", NOW - HOUR)], NOW, true);
+    expect(ids(picked.set)).toEqual(["change"]);
+    expect(counter(picked, "change")).toBe("1 of 1 this week");
+  });
+
+  it("keeps a page that doesn't ask for needs only showing the week after them", () => {
+    const picked = pickItem([ask("ask", NOW - HOUR), leaderChanged("change", NOW - MINUTE)], NOW);
+    expect(ids(picked.set)).toEqual(["ask", "change"]);
+    expect(counter(picked, "ask")).toBe("1 of 2 this week");
+  });
+});

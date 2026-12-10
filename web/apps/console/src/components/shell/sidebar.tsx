@@ -7,9 +7,11 @@ import { Search } from "lucide-react";
 import { cn } from "@qbrix/ui/lib/utils";
 import { inbox } from "@/lib/api/inbox";
 import { queryKeys } from "@/lib/api/query-keys";
+import { routes } from "@/config/routes";
 import { openPalette } from "./command";
 import { isNavActive, navItems } from "./nav";
 import { PinnedSection } from "./pinned";
+import { SetUpCard } from "./set-up-card";
 import { WorkspaceMenu } from "./workspace-menu";
 import { YourMenu } from "./your-menu";
 
@@ -62,6 +64,7 @@ export function Sidebar() {
       <PinnedSection />
 
       <span className="flex-1" />
+      {pathname === routes.home && <SetUpCard />}
       <YourMenu />
     </aside>
   );
