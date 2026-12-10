@@ -7,7 +7,7 @@ describe("setUp", () => {
   it("starts with your connection", () => {
     const card = setUp(NONE);
     expect(card?.done).toBe(0);
-    expect(card?.next).toMatchObject({ key: "connection", href: "/settings/you/connections" });
+    expect(card?.next).toMatchObject({ key: "connection", href: "/settings/you/connections/connect" });
   });
 
   it("moves to the webhook, then the first loop, in order", () => {
