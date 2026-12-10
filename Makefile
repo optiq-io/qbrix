@@ -58,7 +58,7 @@ help:
 	@echo "  make fmt                  Format code"
 	@echo ""
 	@echo "Load Testing:"
-	@echo "  make loadtest             Run load test (headless, 60s, 1 auto experiment)"
+	@echo "  make loadtest             Run load test (headless, 3m, 1 loop) against make dev"
 	@echo "  make loadtest-web         Run load test with web UI"
 	@echo ""
 	@echo "Database:"
@@ -232,7 +232,7 @@ clean:
 # ============================================================================
 
 loadtest:
-	cd bin/ && uv run python -m loadtest.cli -u 10 -r 2 -t 60s
+	cd bin/ && uv run python -m loadtest.cli -u 10 -r 2 -t 3m
 
 loadtest-web:
 	cd bin/ && uv run python -m loadtest.cli --web
