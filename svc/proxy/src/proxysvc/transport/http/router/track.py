@@ -14,6 +14,7 @@ from pydantic import BaseModel
 from pydantic import ConfigDict
 from pydantic import Field
 
+from proxysvc.core.error import EventPublishError
 from proxysvc.core.error import InvalidOutcomeError
 from proxysvc.core.error import MetricNotFoundError
 from proxysvc.core.error import TokenInvalidError
@@ -27,6 +28,7 @@ from proxysvc.transport.http.exception import InternalServerException
 from proxysvc.transport.http.exception import InvalidDecisionsException
 from proxysvc.transport.http.exception import InvalidOutcomeException
 from proxysvc.transport.http.exception import MetricNotFoundException
+from proxysvc.transport.http.exception import ServiceUnavailableException
 
 logger = logging.getLogger(__name__)
 
@@ -155,6 +157,8 @@ async def track(
         return TrackResponse(**_answer(await service.track(tenant_id, body.event())))
     except (TokenInvalidError, InvalidOutcomeError, MetricNotFoundError) as e:
         raise _http_error(e)
+    except EventPublishError as e:
+        raise ServiceUnavailableException(str(e))
     except Exception as e:
         logger.error(f"track: {e}")
         raise InternalServerException()

@@ -6,6 +6,7 @@ import grpc
 
 from proxysvc.core.error import (
     CycleNotFoundError,
+    EventPublishError,
     TokenError,
     TokenExpiredError,
     TokenInvalidError,
@@ -131,6 +132,17 @@ class TestUnaryUnaryExceptionMapping:
         code, detail = context.abort.call_args[0]
         assert code == grpc.StatusCode.INVALID_ARGUMENT
         assert detail
+
+    async def test_event_publish_error_maps_to_unavailable(self):
+        async def behavior(request, context):
+            raise EventPublishError("the event could not be queued; try again")
+
+        wrapper = _wrap_unary_unary(behavior)
+        context = _make_context()
+
+        await wrapper(MagicMock(), context)
+        code, _ = context.abort.call_args[0]
+        assert code == grpc.StatusCode.UNAVAILABLE
 
     async def test_every_invalid_token_reads_the_same_to_the_client(self):
         async def aborted_with(error):

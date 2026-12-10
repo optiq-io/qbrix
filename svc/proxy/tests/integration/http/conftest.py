@@ -59,6 +59,9 @@ class SpyPublisher:
     async def publish(self, event: Any) -> None:
         self.events.append(event)
 
+    async def publish_many(self, events) -> list:
+        return [await self.publish(event) for event in events]
+
 
 def _emitter_with_spies(selection, metric, milestone) -> EventEmitter:
     """build an EventEmitter whose streams are spy publishers."""

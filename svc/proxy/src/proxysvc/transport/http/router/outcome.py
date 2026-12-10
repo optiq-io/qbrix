@@ -12,6 +12,7 @@ from fastapi import status
 from pydantic import BaseModel
 from pydantic import Field
 
+from proxysvc.core.error import EventPublishError
 from proxysvc.core.error import InvalidOutcomeError
 from proxysvc.core.error import LoopNotFoundError
 from proxysvc.core.error import TokenInvalidError
@@ -22,6 +23,7 @@ from proxysvc.transport.http.exception import InternalServerException
 from proxysvc.transport.http.exception import InvalidOutcomeException
 from proxysvc.transport.http.exception import InvalidRequestIdException
 from proxysvc.transport.http.exception import LoopNotFoundException
+from proxysvc.transport.http.exception import ServiceUnavailableException
 
 logger = logging.getLogger(__name__)
 
@@ -82,6 +84,8 @@ async def outcome(
         raise InvalidOutcomeException(str(e))
     except LoopNotFoundError as e:
         raise LoopNotFoundException(str(e))
+    except EventPublishError as e:
+        raise ServiceUnavailableException(str(e))
     except Exception as e:
         logger.error(f"outcome: {e}")
         raise InternalServerException()

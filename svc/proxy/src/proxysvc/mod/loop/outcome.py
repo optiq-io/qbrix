@@ -155,7 +155,7 @@ class LoopOutcomeService:
         event_id = check_event_id(event_id)
         at_ms = _at_ms(at, decision, now_ms)
 
-        self._events.emit_metric(
+        await self._events.publish_metric(
             MetricEvent(
                 tenant_id=tenant_id,
                 metric_id=metric.id,

@@ -393,3 +393,27 @@ class TestFeedbackUntouched:
         await _outcome(wired_app, api, request_id, 1)
 
         assert wired_app.selection_spy.events == []
+
+
+class TestNotQueued:
+    async def test_a_refused_write_is_unavailable_and_retried_with_its_id(
+        self, wired_app, api, monkeypatch
+    ):
+        _, request_id = await _decision(wired_app, api)
+        publish = wired_app.metric_spy.publish
+
+        async def refuse(event):
+            raise ConnectionError("redis refused the write")
+
+        monkeypatch.setattr(wired_app.metric_spy, "publish", refuse)
+        refused = await _outcome(wired_app, api, request_id, 1, id="order-7")
+
+        assert refused.status_code == 503, refused.text
+        assert refused.json()["code"] == "SERVICE_UNAVAILABLE"
+
+        monkeypatch.setattr(wired_app.metric_spy, "publish", publish)
+        retried = await _outcome(wired_app, api, request_id, 1, id="order-7")
+
+        assert retried.status_code == 202, retried.text
+        (event,) = wired_app.metric_spy.events
+        assert event.event_id == "order-7"

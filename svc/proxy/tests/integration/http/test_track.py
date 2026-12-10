@@ -435,3 +435,46 @@ class TestMetricCache:
         await wired_app.svc.undo_change(TENANT, created.change["id"], actor=ACTOR)
 
         assert (await _track(wired_app, api, body)).status_code == 404
+
+
+class TestNotQueued:
+    async def test_a_refused_write_is_unavailable(self, wired_app, api, monkeypatch):
+        async def refuse(event):
+            raise ConnectionError("redis refused the write")
+
+        monkeypatch.setattr(wired_app.metric_spy, "publish", refuse)
+        resp = await _track(
+            wired_app, api, {"metric": "revenue", "value": 1, "unit": "user-1"}
+        )
+
+        assert resp.status_code == 503, resp.text
+        assert resp.json()["code"] == "SERVICE_UNAVAILABLE"
+
+    async def test_a_batch_is_refused_whole_and_resent_with_its_ids(
+        self, wired_app, api, monkeypatch
+    ):
+        publish = wired_app.metric_spy.publish
+        calls = 0
+
+        async def refuse_the_second(event):
+            nonlocal calls
+            calls += 1
+            if calls == 2:
+                raise ConnectionError("redis refused the write")
+            await publish(event)
+
+        events = [
+            {"metric": "revenue", "value": 1, "unit": f"user-{i}", "id": f"e-{i}"}
+            for i in range(3)
+        ]
+        monkeypatch.setattr(wired_app.metric_spy, "publish", refuse_the_second)
+        refused = await _track(wired_app, api, {"events": events})
+
+        assert refused.status_code == 503, refused.text
+
+        monkeypatch.setattr(wired_app.metric_spy, "publish", publish)
+        resent = await _track(wired_app, api, {"events": events})
+
+        assert resent.status_code == 202, resent.text
+        ids = [e.event_id for e in wired_app.metric_spy.events]
+        assert sorted(set(ids)) == ["e-0", "e-1", "e-2"]
