@@ -1,0 +1,82 @@
+---
+title: When qbrix is down
+description: What your app sees when qbrix can't answer, what keeps deciding and learning while one part is down, and how to watch an install with the monitoring you already run.
+order: 12
+---
+
+`select` sits on your request path, so qbrix is built for an outage to cost you learning, never a page. Your app serves its own offline option while qbrix can't answer, and qbrix catches up on what it missed once it can.
+
+qbrix's [alerts](/docs/alerts) are about loops. Watching qbrix itself, its services, its stores and how fast it answers, is the job of whoever runs the install, with the monitoring they already use. If the whole install is down, nothing inside it can pause a loop or send an alert.
+
+## What your app sees
+
+When qbrix can't be reached, answers too slowly, or answers with a `429` or a `5xx`, `select` returns the `offline` option you pass it, with the reason `offline` and no `request_id`, and never throws. `track` and `outcome` throw instead, because a lost result is yours to retry: send it again with the same `id` and it counts once. See [when qbrix can't be reached](/docs/sdks#when-qbrix-cant-be-reached).
+
+Give `select` a timeout that fits your page. The SDKs wait 5 seconds by default and don't retry, which is a ceiling for the whole client, not a budget for a render:
+
+```python
+decision = client.select(
+    "checkout-headline",
+    context={"unit": user_id},
+    settings={"offline": {"key": "control"}, "timeout": 0.3},
+)
+```
+
+The [Python](/docs/python-sdk) and [JavaScript](/docs/javascript-sdk) references list every setting.
+
+Pick an offline option that is safe for everyone without context: the experience you had before the loop, not the option that leads today.
+
+## When one part is down
+
+qbrix is several services and three stores (see [how qbrix works](/docs/architecture#the-services)). When one of them stops, the rest keep going where they can:
+
+| Down | `select` | `track` and `outcome` | Learning |
+|---|---|---|---|
+| **API** (`proxy`) | Fails: apps serve their offline option | Fail: apps retry | Catches up on what was already queued, then has nothing new |
+| **Selection** (`motor`) | Live loops fail, within the API's 1-second wait for it. Drafts, paused, retired and committed loops, and requests outside a loop's delivery, are still answered | Accepted | Continues |
+| **Learning** (`cortex`) | Answered, from what each loop learned last | Accepted and queued | Stops, and resumes where it stopped |
+| **Analytics writer** (`trace`) | Answered | Accepted and queued | Waits for the ledger, then resumes |
+| **ClickHouse** | Answered | Accepted and queued | Waits for the ledger, then resumes. A loop's results can't be read |
+| **Redis** | Fails: apps serve their offline option | Fail: apps retry | Stops |
+| **Postgres** | Answered for up to a minute, until the API checks each key again | The same | Continues. The console, sign-in and every change to a loop fail |
+
+Three of these deserve a closer look:
+
+- **A selection outage pauses live loops.** Its failures are qbrix's own, so once more than 5% of a loop's calls fail over 10 minutes, the [safety pause](/docs/alerts#the-safety-pause) pauses the loop, and it stays on its fallback after the selection service is back, until a person resumes it.
+- **The queue is bounded.** While the analytics writer or ClickHouse is down, decisions and outcomes wait in Redis, and nothing is lost until the queue fills. Bring the writer back before then, or the oldest entries are dropped before they reach the ledger. See [the ledger](/docs/self-hosting#the-ledger).
+- **A Redis that refuses writes loses what it refuses.** qbrix answers a `select`, `outcome` or `track` before its entry is written to the queue. If Redis refuses the write, the call has still answered: the decision never reaches the ledger and the outcome is not learned, and the API logs `failed to publish SelectionEvent` or `failed to publish MetricEvent`. Keep Redis below its `maxmemory`, as [your own databases](/docs/self-hosting#your-own-databases) describes.
+
+## How far learning is behind
+
+The learning service checks every few seconds how far the ledger is complete, and writes it to the Redis key `qbrix:ledger:progress`:
+
+```json
+{"complete_up_to_ms": 1765370000000, "lag_ms": 4200, "checked_ms": 1765370004200}
+```
+
+- `lag_ms` is how far learning trails now. It grows when the analytics writer or ClickHouse is down, and returns to a few seconds once the ledger is written again.
+- The key expires 5 minutes after the learning service last wrote it, so a missing key means learning has stopped.
+- The console's workspace menu reads the same key and says "Learning is 4 minutes behind" once it trails by more than 2 minutes, or when the key is missing. A signed-in person can read it as `GET /api/v1/runtime/status`, with whether storage, deciding and learning answer.
+- Past `CORTEX_LEDGER_STALL_SEC` (60 seconds by default), the learning service logs an error, and logs again when sealing resumes.
+
+## What to point a monitor at
+
+| Check | Where | Tells you |
+|---|---|---|
+| HTTP `GET /api/health` | Your install's address | The API is up and reachable. It checks nothing behind the API |
+| gRPC health (`grpc.health.v1.Health`) | Selection `50051`, learning `50052`, analytics writer `50053`, inside your network | The service is running. It reports `NOT_SERVING` while it shuts down. The Helm chart's probes use it |
+| `PING` | Redis | Decisions, outcomes and learning have their store |
+| `GET /ping` on port `8123` | ClickHouse | The ledger can be written and read |
+| `pg_isready` | Postgres | The console, keys and changes have their store |
+| `lag_ms` in `qbrix:ledger:progress` | Redis | How far learning trails. Alert when it grows past a few minutes, or when the key is missing |
+| Error logs | Every service | `failed to publish`, the ledger falling behind, or the analytics writer's queue over half its cap |
+
+Set `LOG_FORMAT=json` for logs your tools can parse, or `SENTRY_DSN` to send errors to Sentry (see [configuration](/docs/configuration#every-service)).
+
+The calls themselves are the best end-to-end check. Watch for your app's `select` returning the reason `offline`: the SDKs don't report it to qbrix, so only your own logs or metrics can count it.
+
+## Next steps
+
+- [Alerts](/docs/alerts): what qbrix tells you about a loop, and the workspace webhook
+- [Self-hosting](/docs/self-hosting): scaling, the ledger and backups
+- [SDKs](/docs/sdks): the offline option and retrying results
