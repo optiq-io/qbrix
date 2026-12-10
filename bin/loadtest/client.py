@@ -1,166 +1,157 @@
 from __future__ import annotations
 
-import uuid
 from dataclasses import dataclass
-from typing import Optional
+from typing import Any
 
 import requests
 
 from .config import settings
 
 
+class ProxyError(Exception):
+    def __init__(self, response: requests.Response):
+        self.status = response.status_code
+        try:
+            body = response.json()
+        except ValueError:
+            body = {}
+        self.code = body.get("code") if isinstance(body, dict) else None
+        detail = body.get("detail") if isinstance(body, dict) else None
+        request = response.request
+        super().__init__(
+            f"{request.method} {request.path_url}: {self.status} "
+            f"{self.code or ''} {detail or response.text[:200]}".strip()
+        )
+
+
 @dataclass
-class SelectResult:
-    request_id: str
-    arm_id: str
-    arm_index: int
-    is_default: bool
+class Decision:
+    loop: str
+    unit: str
+    option: str
+    request_id: str | None
+    reason: str
 
 
 class ProxyClient:
-    """HTTP client wrapper for load testing."""
+    """the proxy's HTTP API, as a member's token or a workspace key."""
 
-    def __init__(self, base_url: str | None = None, api_key: str | None = None):
+    def __init__(
+        self,
+        *,
+        token: str | None = None,
+        api_key: str | None = None,
+        base_url: str | None = None,
+    ):
         self.base_url = (base_url or settings.proxy_address).rstrip("/")
-        self.api_key = api_key or settings.api_key
-        self._session: Optional[requests.Session] = None
-
-    # ------------------------------------------------------------------ #
-    # lifecycle
-    # ------------------------------------------------------------------ #
-
-    def connect(self) -> None:
-        self._session = requests.Session()
-        if self.api_key:
-            self._session.headers.update({"X-API-Key": self.api_key})
+        self.session = requests.Session()
+        if token:
+            self.session.headers["Authorization"] = f"Bearer {token}"
+        if api_key:
+            self.session.headers["X-API-Key"] = api_key
 
     def close(self) -> None:
-        if self._session:
-            self._session.close()
-            self._session = None
+        self.session.close()
 
-    @property
-    def is_connected(self) -> bool:
-        return self._session is not None
-
-    @property
-    def session(self) -> requests.Session:
-        if not self._session:
-            raise RuntimeError("client not connected, call connect() first")
-        return self._session
-
-    # ------------------------------------------------------------------ #
-    # endpoints
-    # ------------------------------------------------------------------ #
-
-    def health_check(self) -> bool:
-        r = self.session.get(f"{self.base_url}/api/health", timeout=5)
-        r.raise_for_status()
-        return True
-
-    def create_pool(self, name: str, num_arms: int) -> str:
-        payload = {
-            "name": name,
-            "arms": [{"name": f"arm-{i}"} for i in range(num_arms)],
-        }
-        r = self.session.post(
-            f"{self.base_url}/api/v1/pools",
-            json=payload,
-            timeout=10,
+    def _call(self, method: str, path: str, timeout: float = 10, **kwargs) -> Any:
+        r = self.session.request(
+            method, f"{self.base_url}{path}", timeout=timeout, **kwargs
         )
-        r.raise_for_status()
-        return r.json()["id"]
+        if r.status_code >= 400:
+            raise ProxyError(r)
+        return r.json() if r.content else None
 
-    def delete_pool(self, pool_id: str) -> bool:
-        r = self.session.delete(
-            f"{self.base_url}/api/v1/pools/{pool_id}",
-            timeout=10,
-        )
-        r.raise_for_status()
-        return True
+    def health(self) -> None:
+        self._call("GET", "/api/health", timeout=5)
 
-    def create_experiment(
-        self,
-        name: str,
-        pool_id: str,
-        policy: str = "BetaTSPolicy",
-        policy_params: dict | None = None,
-        enabled: bool = True,
-    ) -> str:
-        payload = {
-            "name": name,
-            "pool_id": pool_id,
-            "policy": policy,
-            "policy_params": policy_params or {},
-            "enabled": enabled,
-        }
-        r = self.session.post(
-            f"{self.base_url}/api/v1/experiments",
-            json=payload,
-            timeout=10,
-        )
-        r.raise_for_status()
-        return r.json()["id"]
+    def engines(self) -> list[dict]:
+        return self._call("GET", "/api/v1/engines")["engines"]
 
-    def delete_experiment(self, experiment_id: str) -> bool:
-        r = self.session.delete(
-            f"{self.base_url}/api/v1/experiments/{experiment_id}",
-            timeout=10,
-        )
-        r.raise_for_status()
-        return True
+    def status(self) -> dict:
+        return self._call("GET", "/api/v1/runtime/status")
 
-    # ------------------------------------------------------------------ #
-    # bandit inference (ASSUMED endpoints)
-    # ------------------------------------------------------------------ #
-
-    def select(
-        self,
-        experiment_id: str,
-        context_id: str | None = None,
-        context_vector: list[float] | None = None,
-        context_metadata: dict[str, str] | None = None,
-    ) -> SelectResult:
-        """
-        ⚠️ Endpoint not present in provided OpenAPI.
-        Adjust path/payload to match your actual server.
-        """
-
-        payload = {
-            "experiment_id": experiment_id,
-            "context": {
-                "id": context_id or str(uuid.uuid4()),
-                "vector": context_vector or [],
-                "metadata": context_metadata or {},
+    def create_metric(self, name: str, semantic: str, window_seconds: int) -> dict:
+        return self._call(
+            "POST",
+            "/api/v1/metrics",
+            json={
+                "name": name,
+                "semantic": semantic,
+                "type": "conversion",
+                "window_seconds": window_seconds,
             },
-        }
-
-        r = self.session.post(
-            f"{self.base_url}/api/v1/agent/select",
-            json=payload,
-            timeout=5,
         )
-        r.raise_for_status()
-        data = r.json()
 
-        return SelectResult(
+    def metric(self, name: str) -> dict:
+        return self._call("GET", f"/api/v1/metrics/{name}")
+
+    def create_loop(
+        self,
+        *,
+        name: str,
+        key: str,
+        metric: str,
+        options: list[dict],
+        engine: str,
+        context: list[dict] | None = None,
+    ) -> dict:
+        body: dict[str, Any] = {
+            "name": name,
+            "key": key,
+            "purpose": "load test",
+            "metric": metric,
+            "options": options,
+            "engine": engine,
+        }
+        if context:
+            body["context"] = context
+        return self._call("POST", "/api/v1/loops", json=body)
+
+    def launch(self, loop: str) -> dict:
+        return self._call("POST", f"/api/v1/loops/{loop}/launch")
+
+    def retire(self, loop: str, reason: str) -> dict:
+        return self._call(
+            "POST", f"/api/v1/loops/{loop}/retire", json={"reason": reason}
+        )
+
+    def results(self, loop: str) -> dict:
+        return self._call("GET", f"/api/v1/loops/{loop}/results", timeout=30)
+
+    def select(self, loop: str, unit: str, properties: dict) -> Decision:
+        data = self._call(
+            "POST",
+            "/api/v1/select",
+            timeout=5,
+            json={"loop": loop, "context": {"unit": unit, "properties": properties}},
+        )
+        return Decision(
+            loop=loop,
+            unit=unit,
+            option=data["option"]["key"],
             request_id=data["request_id"],
-            arm_id=data["arm"]["id"],
-            arm_index=data["arm"]["index"],
-            is_default=data.get("is_default", False),
+            reason=data["reason"],
         )
 
-    def feedback(self, request_id: str, reward: float) -> bool:
-
-        payload = {
-            "request_id": request_id,
-            "reward": reward,
-        }
-
-        r = self.session.post(
-            f"{self.base_url}/api/v1/agent/feedback",
-            json=payload,
+    def outcome(self, request_id: str, value: float) -> dict:
+        return self._call(
+            "POST",
+            "/api/v1/outcome",
             timeout=5,
+            json={"request_id": request_id, "value": value},
         )
-        r.raise_for_status()
-        return r.json().get("accepted", True)
+
+    def track(
+        self,
+        metric: str,
+        value: float,
+        *,
+        decisions: str | None = None,
+        unit: str | None = None,
+    ) -> dict:
+        body: dict[str, Any] = {"metric": metric, "value": value}
+        if decisions:
+            body["decisions"] = decisions
+        if unit:
+            body["unit"] = unit
+        return self._call("POST", "/api/v1/track", timeout=5, json=body)
