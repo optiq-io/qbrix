@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { notFound, useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { Check, Info } from "lucide-react";
@@ -31,6 +31,7 @@ import {
   type CycleShift,
   type ShiftRow,
 } from "@/lib/change/answer";
+import { appliedAddress } from "@/lib/change/address";
 import { asSentence, type AnswerRefusal } from "@/lib/change/refusal";
 import { toHistoryRow } from "@/lib/change/row";
 import { percent } from "@/lib/loop/fact";
@@ -360,7 +361,10 @@ export function ChangeBody({ entry, now, phone = false }: { entry: ChangeEntry; 
 export function ChangePageView({ id }: { id: string }) {
   const { user } = useAuth();
   const phone = usePhone();
+  const router = useRouter();
   const [now] = useState(() => Date.now());
+  // decided once, on the change as it was opened: one answered here stays to show its result
+  const [away, setAway] = useState<string | null | undefined>(undefined);
 
   const detail = useQuery({
     queryKey: queryKeys.changes.detail(id),
@@ -369,6 +373,13 @@ export function ChangePageView({ id }: { id: string }) {
     retry: (count, error) => !isMissing(error) && count < 1,
   });
   const entry = detail.data;
+
+  useEffect(() => {
+    if (entry && away === undefined) setAway(phone ? null : appliedAddress(entry));
+  }, [entry, away, phone]);
+  useEffect(() => {
+    if (away) router.replace(away);
+  }, [away, router]);
 
   if (isMissing(detail.error)) notFound();
   if (detail.isError && !entry) {
@@ -380,7 +391,7 @@ export function ChangePageView({ id }: { id: string }) {
       />
     );
   }
-  if (!entry) return <Loading />;
+  if (!entry || away !== null) return <Loading />;
 
   if (phone) {
     return (

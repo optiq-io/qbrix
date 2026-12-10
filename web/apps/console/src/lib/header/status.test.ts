@@ -41,7 +41,7 @@ describe("the headers drawn in the band", () => {
       phrase: "is warming up.",
       eyebrow: "16 decisions a second · learned 12 seconds ago",
       facts: [
-        ["Ahead", "—", "option"],
+        ["Ahead", "—", "named after an hour in the lead"],
         ["Decisions", "1,920", "since launch"],
         ["Outcomes", "312", "since launch"],
         ["First seal", "tomorrow 14:00", "when the first window closes"],
@@ -180,6 +180,16 @@ describe("eyebrow, facts and prompts", () => {
     const row = statusRow({ kind: "loop", status: "live" });
     expect(read(eyebrow(row, {}))).toBe("— decisions a second · learned —");
     expect(facts(row, {}).map((fact) => fact.value)).toEqual(["—", "—", "—", "—"]);
+  });
+
+  it("says why Ahead and Share are a dash before a leader is named", () => {
+    const row = statusRow({ kind: "loop", status: "live" });
+    expect(facts(row, { lift: "+1.0%", waiting: "40" }).map((fact) => [fact.label, fact.value, fact.caption])).toEqual([
+      ["Ahead", "—", "named after an hour in the lead"],
+      ["Share", "—", "once an option is ahead"],
+      ["Lift", "+1.0%", "vs an even split"],
+      ["Waiting", "40", "decisions to seal"],
+    ]);
   });
 
   it("agrees a unit with a count of one", () => {

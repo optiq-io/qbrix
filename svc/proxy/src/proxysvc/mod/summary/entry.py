@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections.abc import Mapping
 from collections.abc import Sequence
 
 from qbrixstore.postgres.models import Change
@@ -15,7 +16,11 @@ def _via(change: Change) -> str | None:
     return (change.client_name or "a client") if change.connection_id else None
 
 
-def by_who(changes: Sequence[Change], people: People) -> list[dict]:
+def by_who(
+    changes: Sequence[Change],
+    people: People,
+    undone_kinds: Mapping[str, str] | None = None,
+) -> list[dict]:
     """changes grouped by who made them and through which client, each group
     newest first and showing its latest few. changes run newest first."""
     groups: dict[tuple, dict] = {}
@@ -31,5 +36,9 @@ def by_who(changes: Sequence[Change], people: People) -> list[dict]:
             }
         group["count"] += 1
         if len(group["changes"]) < CHANGES_SHOWN:
-            group["changes"].append(history_entry(change, people))
+            group["changes"].append(
+                history_entry(
+                    change, people, (undone_kinds or {}).get(change.undoes_id or "")
+                )
+            )
     return list(groups.values())

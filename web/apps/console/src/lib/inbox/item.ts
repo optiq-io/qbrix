@@ -132,6 +132,21 @@ export function nextInboxRow(sections: InboxSections, answered: string): InboxRo
   return INBOX_ORDER.flatMap((section) => sections[section]).find((row) => row.key !== answered) ?? null;
 }
 
+/** what opens beside the list when nothing was picked: a waiting change, then a warning, then a suggestion */
+export function firstOpened(sections: InboxSections): string | null {
+  const row = [...sections.waiting, ...sections.alerts, ...sections.suggestions].find(isSelectable);
+  return row?.key ?? null;
+}
+
+/** the pane's status when nothing opens beside the list: a safety pause resumes from its row */
+export function paneStatus(sections: InboxSections): { phrase: string; hint: string } {
+  if (sections.alerts.length > 0) return { phrase: "needs a look.", hint: "A paused loop resumes from its row." };
+  return {
+    phrase: "is clear.",
+    hint: "When a connection asks first, its change opens here with what it will do, and you approve or decline it in place.",
+  };
+}
+
 export function clearEyebrow(sections: InboxSections): EyebrowToken[][] {
   return [
     [

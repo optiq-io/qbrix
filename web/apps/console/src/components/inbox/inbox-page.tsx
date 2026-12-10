@@ -19,9 +19,11 @@ import { canUndo } from "@/lib/change/row";
 import { isWarning } from "@/lib/alert/alert";
 import {
   clearEyebrow,
+  firstOpened,
   inboxSections,
   isSelectable,
   launchKey,
+  paneStatus,
   type InboxRow,
   type InboxSections,
 } from "@/lib/inbox/item";
@@ -38,9 +40,6 @@ import { INBOX_BODY, INBOX_LIST, INBOX_PANE, InboxLoading } from "./loading";
 
 const POLL_MS = 30_000;
 const CLOCK_MS = 60_000;
-
-const CLEAR_HINT =
-  "When a connection asks first, its change opens here with what it will do, and you approve or decline it in place.";
 
 export function InboxPage() {
   const read = useQuery({
@@ -119,7 +118,7 @@ function InboxFrame({ read }: { read: Inbox }) {
   const suggestion = params.get("suggestion");
   const addressedSuggestion = suggestion ? launchKey(suggestion) : null;
   const chosen = picked ?? params.get("change") ?? addressedAlert ?? addressedSuggestion;
-  const selected = chosen ?? sections.waiting[0]?.key ?? null;
+  const selected = chosen ?? firstOpened(sections);
   const listed = selectable.find((row) => row.key === selected);
   const warning = listed?.kind === "alert" ? listed.alert : undefined;
   const launch = listed?.kind === "launch" ? listed : undefined;
@@ -228,7 +227,7 @@ function InboxFrame({ read }: { read: Inbox }) {
           <Header
             eyebrow={clearEyebrow(sections)}
             pulse="idle"
-            row={{ name: "Your inbox", phrase: "is clear.", hint: CLEAR_HINT, pulse: "idle" }}
+            row={{ name: "Your inbox", ...paneStatus(sections), pulse: "idle" }}
           />
         )}
       </div>

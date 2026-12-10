@@ -45,6 +45,9 @@ class LoopReadService:
                 "loop", [loop.id]
             )
             change = latest.get(loop.id)
+            undone = await ChangeRepository(session, tenant_id).kinds_of(
+                [change.undoes_id] if change and change.undoes_id else []
+            )
             people = await People.load(
                 session,
                 tenant_id,
@@ -52,7 +55,11 @@ class LoopReadService:
             )
             return {
                 **loop_to_dict(loop, people),
-                "latest_change": history_entry(change, people) if change else None,
+                "latest_change": (
+                    history_entry(change, people, undone.get(change.undoes_id or ""))
+                    if change
+                    else None
+                ),
             }
 
     @staticmethod
@@ -75,8 +82,10 @@ class LoopReadService:
                 states, before, limit + 1
             )
             loops, next_cursor = pages.page(rows, limit)
-            latest = await ChangeRepository(session, tenant_id).latest_for_each(
-                "loop", [loop.id for loop in loops]
+            changes = ChangeRepository(session, tenant_id)
+            latest = await changes.latest_for_each("loop", [loop.id for loop in loops])
+            undone = await changes.kinds_of(
+                [c.undoes_id for c in latest.values() if c.undoes_id]
             )
             alerts: dict[str, list[dict]] = {loop.id: [] for loop in loops}
             for alert in await AlertRepository(session, tenant_id).open_on(
@@ -95,7 +104,11 @@ class LoopReadService:
                 {
                     **loop_to_dict(loop, people),
                     "latest_change": (
-                        history_entry(latest[loop.id], people)
+                        history_entry(
+                            latest[loop.id],
+                            people,
+                            undone.get(latest[loop.id].undoes_id or ""),
+                        )
                         if loop.id in latest
                         else None
                     ),

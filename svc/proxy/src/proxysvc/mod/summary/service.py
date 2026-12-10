@@ -104,6 +104,9 @@ class SummaryService:
             ids = [loop.id for loop in loops]
             repo = ChangeRepository(session, tenant_id)
             changes = await repo.in_range("loop", ids, since)
+            undone = await repo.kinds_of(
+                [change.undoes_id for change in changes if change.undoes_id]
+            )
             found_alerts = await read_alerts(
                 session,
                 tenant_id,
@@ -160,7 +163,7 @@ class SummaryService:
                     "early": (summaries.get(loop.id) or {}).get("early", False),
                     "alerts": alerts[loop.id],
                     "milestones": milestones[loop.id],
-                    "changes": by_who(per_loop[loop.id][::-1], people),
+                    "changes": by_who(per_loop[loop.id][::-1], people, undone),
                 }
                 for loop in loops
             ],
