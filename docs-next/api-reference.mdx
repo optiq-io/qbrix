@@ -331,7 +331,7 @@ Takes the same `who`, `kind`, `loop`, `metric` and `undoable` as the list. Respo
 
 <Endpoint method="POST" path="/api/v1/changes/{change_id}/undo" description="Undo a change by making its inverse" />
 
-An undo is a change of its own, recorded with who undid what, and the response is that new change. The body is optional: `{"reason": "..."}`. A member can undo a loop's or a metric's change; a connection's levels change is undone only by its person.
+An undo is a change of its own, recorded with who undid what, and the response is that new change. Its `kind` is the inverse (undoing a commit records `loop.reopen`), its `undoes_id` is the change it undid, and its `verb` names that change: `undid the commit of`. The body is optional: `{"reason": "..."}`. A member can undo a loop's or a metric's change; a connection's levels change is undone only by its person.
 
 ### Approve or decline a waiting change
 
