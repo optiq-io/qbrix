@@ -10,8 +10,6 @@ from proxysvc.transport.grpc.exception.base import DeadlineExceededException
 from proxysvc.transport.grpc.exception.base import InternalException
 from proxysvc.transport.grpc.exception.base import UnavailableException
 from proxysvc.transport.grpc.exception.base import CycleNotFoundException
-from proxysvc.transport.grpc.exception.base import SignupClosedException
-from proxysvc.transport.grpc.exception.base import InvalidIdentityException
 from proxysvc.transport.grpc.exception.base import TokenExpiredException
 from proxysvc.transport.grpc.exception.base import TokenInvalidException
 
@@ -28,8 +26,6 @@ __all__ = [
     "InternalException",
     "UnavailableException",
     "CycleNotFoundException",
-    "SignupClosedException",
-    "InvalidIdentityException",
     "TokenExpiredException",
     "TokenInvalidException",
 ]

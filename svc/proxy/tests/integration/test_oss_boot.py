@@ -27,10 +27,6 @@ ROUTES = frozenset(
         "/.well-known/oauth-authorization-server",
         "/.well-known/oauth-protected-resource/mcp",
         "/api/auth/account",
-        "/api/auth/api-keys",
-        "/api/auth/api-keys/{api_key_id}",
-        "/api/auth/api-keys/{api_key_id}/rotate",
-        "/api/auth/api-keys/{api_key_id}/usage",
         "/api/auth/change-password",
         "/api/auth/config",
         "/api/auth/forgot-password",
@@ -124,7 +120,6 @@ ROUTES = frozenset(
 GRPC_SERVICES = frozenset(
     {
         "grpc.reflection.v1alpha.ServerReflection",
-        "qbrix.auth.AuthService",
         "qbrix.loop.LoopService",
     }
 )

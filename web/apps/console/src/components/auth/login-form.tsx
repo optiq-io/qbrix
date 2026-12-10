@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
-import { Mail, Lock, EyeOff, Eye, KeyRound, Loader2 } from "lucide-react";
+import { Mail, Lock, EyeOff, Eye, Loader2 } from "lucide-react";
 import { Button } from "@qbrix/ui/components/button";
 import { InlineBanner } from "@qbrix/ui/components/inline-banner";
 import { useAuth } from "@/lib/auth/context";
@@ -12,18 +12,16 @@ import { auth } from "@/lib/api/auth";
 import { ApiError } from "@/lib/api/types";
 import { resolveApiError } from "@/lib/api/handle-error";
 import { takeCheckoutRedirect } from "@/lib/edition";
-import { Field, fieldInput, authLabel } from "./field";
+import { Field, fieldInput } from "./field";
 import { useRetryAfter } from "./use-retry-after";
 
 export function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { login, loginWithApiKey } = useAuth();
+  const { login } = useAuth();
 
-  const [mode, setMode] = useState<"credentials" | "apikey">("credentials");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [apiKey, setApiKey] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -50,11 +48,7 @@ export function LoginForm() {
     setLoading(true);
 
     try {
-      if (mode === "apikey") {
-        await loginWithApiKey(apiKey);
-      } else {
-        await login(email, password);
-      }
+      await login(email, password);
       const checkout = takeCheckoutRedirect();
       router.replace(checkout ?? redirect);
     } catch (err: unknown) {
@@ -143,118 +137,63 @@ export function LoginForm() {
         )}
       </div>
 
-      {mode === "credentials" ? (
-        <>
-          <div className="mt-6 flex flex-col gap-[18px]">
-            <Field label="Email" icon={Mail}>
-              <input
-                type="email"
-                required
-                autoComplete="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="you@company.com"
-                className={fieldInput}
-              />
-            </Field>
+      <div className="mt-6 flex flex-col gap-[18px]">
+        <Field label="Email" icon={Mail}>
+          <input
+            type="email"
+            required
+            autoComplete="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            placeholder="you@company.com"
+            className={fieldInput}
+          />
+        </Field>
 
-            <Field
-              label="Password"
-              icon={Lock}
-              trailing={
-                <Link
-                  href="/forgot-password"
-                  className="text-[12px] text-text-dim transition-colors hover:text-text-secondary"
-                >
-                  Forgot?
-                </Link>
-              }
+        <Field
+          label="Password"
+          icon={Lock}
+          trailing={
+            <Link
+              href="/forgot-password"
+              className="text-[12px] text-text-dim transition-colors hover:text-text-secondary"
             >
-              <input
-                type={showPassword ? "text" : "password"}
-                required
-                autoComplete="current-password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="your password"
-                className={fieldInput}
-              />
-              <button
-                type="button"
-                onClick={() => setShowPassword(!showPassword)}
-                aria-label={showPassword ? "Hide password" : "Show password"}
-                className="text-text-faint transition-colors hover:text-text-secondary"
-              >
-                {showPassword ? <Eye size={15} /> : <EyeOff size={15} />}
-              </button>
-            </Field>
-          </div>
-
-          <Button
-            type="submit"
-            disabled={busy}
-            className="mt-5 h-[50px] w-full text-[15.5px]"
+              Forgot?
+            </Link>
+          }
+        >
+          <input
+            type={showPassword ? "text" : "password"}
+            required
+            autoComplete="current-password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            placeholder="your password"
+            className={fieldInput}
+          />
+          <button
+            type="button"
+            onClick={() => setShowPassword(!showPassword)}
+            aria-label={showPassword ? "Hide password" : "Show password"}
+            className="text-text-faint transition-colors hover:text-text-secondary"
           >
-            {loading && <Loader2 size={15} className="animate-spin" />}
-            {limit.blocked
-              ? `Sign in (${limit.remaining})`
-              : toChange
-                ? "Sign in and open the change"
-                : "Sign in"}
-          </Button>
+            {showPassword ? <Eye size={15} /> : <EyeOff size={15} />}
+          </button>
+        </Field>
+      </div>
 
-          <div className="mt-5 flex items-center gap-3.5">
-            <span className="h-px flex-1 bg-border-subtle" />
-            <span className={authLabel}>or</span>
-            <span className="h-px flex-1 bg-border-subtle" />
-          </div>
-
-          {/* the board draws an SSO button here; sso is a plan-tier flag with
-              no implementation, so the slot goes to the sign-in method that
-              does exist and that the board never drew */}
-          <Button
-            variant="secondary"
-            onClick={() => setMode("apikey")}
-            className="mt-5 h-12 w-full text-[15.5px]"
-          >
-            <KeyRound size={15} />
-            Sign in with API key
-          </Button>
-        </>
-      ) : (
-        <>
-          <div className="mt-6">
-            <Field label="API key" icon={KeyRound}>
-              <input
-                type="password"
-                required
-                value={apiKey}
-                onChange={(e) => setApiKey(e.target.value)}
-                placeholder="optiq_..."
-                className={fieldInput}
-              />
-            </Field>
-          </div>
-
-          <Button
-            type="submit"
-            disabled={busy}
-            className="mt-5 h-[50px] w-full text-[15.5px]"
-          >
-            {loading && <Loader2 size={15} className="animate-spin" />}
-            Authenticate
-          </Button>
-
-          <Button
-            variant="secondary"
-            onClick={() => setMode("credentials")}
-            className="mt-3 h-12 w-full text-[15.5px]"
-          >
-            <Mail size={15} />
-            Use email instead
-          </Button>
-        </>
-      )}
+      <Button
+        type="submit"
+        disabled={busy}
+        className="mt-5 h-[50px] w-full text-[15.5px]"
+      >
+        {loading && <Loader2 size={15} className="animate-spin" />}
+        {limit.blocked
+          ? `Sign in (${limit.remaining})`
+          : toChange
+            ? "Sign in and open the change"
+            : "Sign in"}
+      </Button>
 
       <div className="mt-7 flex items-center gap-1.5">
         <span className="text-[13.5px] text-text-dim">No account yet?</span>

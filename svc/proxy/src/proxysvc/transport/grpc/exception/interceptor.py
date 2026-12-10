@@ -7,10 +7,8 @@ from qbrixlog import get_logger
 from proxysvc.core.error import BaseAPIError
 from proxysvc.core.error import DecisionContextError
 from proxysvc.core.error import CycleNotFoundError
-from proxysvc.core.error import InvalidIdentityError
 from proxysvc.core.error import InvalidOutcomeError
 from proxysvc.core.error import LoopNotFoundError
-from proxysvc.core.error import SignupClosedError
 from proxysvc.core.error import TokenError
 from proxysvc.core.error import TokenExpiredError
 from proxysvc.core.error import TokenInvalidError
@@ -20,10 +18,8 @@ from proxysvc.transport.grpc.exception.base import CycleNotFoundException
 from proxysvc.transport.grpc.exception.base import UsageLimitException
 from proxysvc.transport.grpc.exception.base import InternalException
 from proxysvc.transport.grpc.exception.base import InvalidDecisionContextException
-from proxysvc.transport.grpc.exception.base import InvalidIdentityException
 from proxysvc.transport.grpc.exception.base import InvalidOutcomeException
 from proxysvc.transport.grpc.exception.base import LoopNotFoundException
-from proxysvc.transport.grpc.exception.base import SignupClosedException
 from proxysvc.transport.grpc.exception.base import TokenExpiredException
 from proxysvc.transport.grpc.exception.base import TokenInvalidException
 
@@ -34,8 +30,6 @@ logger = get_logger(__name__)
 _DOMAIN_TO_GRPC: dict[type[BaseAPIError], type[BaseGRPCException]] = {
     CycleNotFoundError: CycleNotFoundException,
     UsageLimitError: UsageLimitException,
-    SignupClosedError: SignupClosedException,
-    InvalidIdentityError: InvalidIdentityException,
     TokenExpiredError: TokenExpiredException,
     TokenInvalidError: TokenInvalidException,
     TokenError: TokenInvalidException,

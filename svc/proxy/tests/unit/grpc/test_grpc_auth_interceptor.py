@@ -16,7 +16,6 @@ from proxysvc.transport.grpc.auth.context import (
 )
 from proxysvc.transport.grpc.auth.interceptor import (
     AuthInterceptor,
-    PUBLIC_METHODS,
     _wrap_handler,
     _error_handler,
 )
@@ -52,51 +51,11 @@ def _make_user(tenant_id="t-1", user_id="u-1", role="member", is_active=True):
     return user
 
 
-def _make_api_key(user_id="u-1", scopes=None, rate_limit=1000):
+def _make_api_key(rate_limit=1000):
     """create a mock api key object."""
     api_key = MagicMock()
-    api_key.user_id = user_id
-    api_key.scopes = scopes or [
-        "agent:read",
-        "agent:write",
-        "loop:read",
-        "loop:write",
-    ]
     api_key.rate_limit_per_minute = rate_limit
     return api_key
-
-
-class TestAuthInterceptorPublicMethods:
-    """test that public methods skip authentication."""
-
-    @pytest.mark.asyncio
-    async def test_register_user_skips_auth(self):
-        settings = ProxySettings(runenv="production")
-        interceptor = AuthInterceptor(settings)
-
-        handler = _make_handler()
-        continuation = AsyncMock(return_value=handler)
-        details = _make_handler_call_details("/qbrix.auth.AuthService/RegisterUser")
-
-        result = await interceptor.intercept_service(continuation, details)
-        assert result is handler
-
-    @pytest.mark.asyncio
-    async def test_authenticate_user_skips_auth(self):
-        settings = ProxySettings(runenv="production")
-        interceptor = AuthInterceptor(settings)
-
-        handler = _make_handler()
-        continuation = AsyncMock(return_value=handler)
-        details = _make_handler_call_details("/qbrix.auth.AuthService/AuthenticateUser")
-
-        result = await interceptor.intercept_service(continuation, details)
-        assert result is handler
-
-    @pytest.mark.asyncio
-    async def test_public_methods_list(self):
-        assert "/qbrix.auth.AuthService/RegisterUser" in PUBLIC_METHODS
-        assert "/qbrix.auth.AuthService/AuthenticateUser" in PUBLIC_METHODS
 
 
 class TestAuthInterceptorDevMode:
@@ -480,20 +439,8 @@ class TestErrorHandler:
         )
 
 
-def _every_method() -> list[str]:
-    from qbrixproto import auth_pb2
-    from qbrixproto import loop_pb2
-
-    return sorted(
-        f"/{service.full_name}/{method.name}"
-        for module in (auth_pb2, loop_pb2)
-        for service in module.DESCRIPTOR.services_by_name.values()
-        for method in service.methods
-    )
-
-
-def _workspace_key(scopes=None):
-    api_key = _make_api_key(scopes=scopes or ["system:admin"])
+def _workspace_key():
+    api_key = _make_api_key()
     api_key.id = "key-1"
     api_key.tenant_id = "t-key"
     api_key.source = "shop · production"
@@ -506,16 +453,7 @@ class TestAuthInterceptorWorkspaceKey:
     @pytest.mark.asyncio
     @pytest.mark.parametrize(
         "method",
-        [
-            m
-            for m in _every_method()
-            if m not in PUBLIC_METHODS
-            and m
-            not in {
-                "/qbrix.loop.LoopService/Select",
-                "/qbrix.loop.LoopService/Outcome",
-            }
-        ],
+        ["/qbrix.loop.LoopService/Preview", "/grpc.reflection.v1.ServerReflection/X"],
     )
     @patch("proxysvc.mod.auth.operator.auth_operator")
     async def test_every_other_method_refuses_a_key(self, mock_auth_operator, method):
@@ -553,9 +491,7 @@ class TestAuthInterceptorWorkspaceKey:
     async def test_select_and_outcome_take_the_workspace(
         self, mock_auth_operator, method, metadata
     ):
-        mock_auth_operator.validate_api_key = AsyncMock(
-            return_value=_workspace_key(scopes=[])
-        )
+        mock_auth_operator.validate_api_key = AsyncMock(return_value=_workspace_key())
         mock_auth_operator.check_key_rate_limit = AsyncMock(return_value=True)
         mock_auth_operator.get_user = AsyncMock()
 

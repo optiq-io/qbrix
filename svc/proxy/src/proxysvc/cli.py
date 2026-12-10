@@ -6,8 +6,6 @@ import uvicorn
 
 from qbrixlog import configure_logging
 from qbrixlog import get_logger
-from qbrixproto import auth_pb2
-from qbrixproto import auth_pb2_grpc
 from qbrixproto import loop_pb2
 from qbrixproto import loop_pb2_grpc
 from qbrixruntime.grpc import bind
@@ -19,7 +17,6 @@ from qbrixruntime.task import drain
 
 from proxysvc.config import ProxySettings
 from proxysvc.runtime import ProxyRuntime
-from proxysvc.transport.grpc.auth.server import AuthGRPCServicer
 from proxysvc.transport.grpc.auth.interceptor import AuthInterceptor
 from proxysvc.transport.grpc.loop import LoopGRPCServicer
 from proxysvc.transport.grpc.exception.interceptor import ExceptionInterceptor
@@ -35,16 +32,12 @@ def build_grpc_server(
         settings, interceptors=[ExceptionInterceptor(), AuthInterceptor(settings)]
     )
 
-    auth_pb2_grpc.add_AuthServiceServicer_to_server(
-        AuthGRPCServicer(runtime.auth_service), server
-    )
     loop_pb2_grpc.add_LoopServiceServicer_to_server(
         LoopGRPCServicer(runtime.proxy_service), server
     )
 
     enable_reflection(
         server,
-        auth_pb2.DESCRIPTOR.services_by_name["AuthService"].full_name,
         loop_pb2.DESCRIPTOR.services_by_name["LoopService"].full_name,
     )
 

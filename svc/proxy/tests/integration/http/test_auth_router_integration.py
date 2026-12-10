@@ -236,11 +236,8 @@ class TestRegisterLoginProfile:
         self, auth_client: AsyncClient, app_with_db
     ):
         """
-        invariant: usage.api_keys is tenant-wide while GET /auth/api-keys stays
-        caller-only.
-
-        two members of one tenant, one key each: the per-user list returns 1 and
-        usage.api_keys returns 2.
+        invariant: usage.api_keys counts the workspace's keys, so every member
+        sees the same number.
         """
         admin_login = await _register_and_login(
             auth_client,
@@ -272,17 +269,15 @@ class TestRegisterLoginProfile:
             "Authorization": f"Bearer {member_login.json()['access_token']}"
         }
 
-        for header in (admin_header, member_header):
+        for environment in ("production", "staging"):
             created = await auth_client.post(
-                "/api/auth/api-keys", json={"name": "key"}, headers=header
+                "/api/v1/keys",
+                json={"app": "shop", "environment": environment},
+                headers=admin_header,
             )
             assert created.status_code == 201, created.text
 
         for header in (admin_header, member_header):
-            listed = await auth_client.get("/api/auth/api-keys", headers=header)
-            assert listed.status_code == 200
-            assert len(listed.json()) == 1
-
             profile = await auth_client.get("/api/auth/profile", headers=header)
             assert profile.status_code == 200
             usage = profile.json()["usage"]
@@ -378,236 +373,6 @@ class TestRefreshToken:
 
 
 # ── scenario 3: api key lifecycle ────────────────────────────────────────────
-
-
-class TestAPIKeyLifecycle:
-    async def test_create_api_key_returns_201_with_optiq_prefix(
-        self, auth_client: AsyncClient, app_with_db
-    ):
-        """
-        invariant: POST /api/auth/api-keys returns 201 and the raw key value
-        starts with the "optiq_" prefix defined in API_KEY_PREFIX in mod/auth/service.py.
-        """
-        login_data = await _register_and_login(
-            auth_client,
-            email="frank@example.com",
-            password="frank-pw-333",
-        )
-        access_token = login_data["access_token"]
-
-        response = await auth_client.post(
-            "/api/auth/api-keys",
-            json={"name": "test-key"},
-            headers={"Authorization": f"Bearer {access_token}"},
-        )
-
-        assert response.status_code == 201
-        data = response.json()
-        assert "id" in data
-        assert data["key"].startswith("optiq_")
-        assert data["name"] == "test-key"
-        assert data["is_active"] is True
-
-    async def test_active_api_key_authenticates_protected_endpoint(
-        self, auth_client: AsyncClient, app_with_db
-    ):
-        """
-        invariant: a freshly created api key (via X-API-Key header) is accepted
-        by the middleware, and refused with 403 off the request path.
-        """
-        login_data = await _register_and_login(
-            auth_client,
-            email="grace@example.com",
-            password="grace-pw-444",
-        )
-        access_token = login_data["access_token"]
-
-        key_response = await auth_client.post(
-            "/api/auth/api-keys",
-            json={"name": "runtime-key"},
-            headers={"Authorization": f"Bearer {access_token}"},
-        )
-        assert key_response.status_code == 201
-        raw_key = key_response.json()["key"]
-
-        protected_response = await auth_client.get(
-            "/api/v1/runtime/redis/health",
-            headers={"X-API-Key": raw_key},
-        )
-
-        assert protected_response.status_code == 403
-
-    async def test_deleted_api_key_returns_401_on_subsequent_use(
-        self, auth_client: AsyncClient, app_with_db
-    ):
-        """
-        invariant: after DELETE /api/auth/api-keys/{id}, the deactivated key is
-        rejected by the middleware with 401 on subsequent protected endpoint calls.
-
-        lifecycle: create → use (403, known) → delete → use again (401).
-        """
-        login_data = await _register_and_login(
-            auth_client,
-            email="hank@example.com",
-            password="hank-pw-555",
-        )
-        access_token = login_data["access_token"]
-        auth_header = {"Authorization": f"Bearer {access_token}"}
-
-        key_response = await auth_client.post(
-            "/api/auth/api-keys",
-            json={"name": "lifecycle-key"},
-            headers=auth_header,
-        )
-        assert key_response.status_code == 201
-        key_data = key_response.json()
-        raw_key = key_data["key"]
-        key_id = key_data["id"]
-
-        # confirm the key works before deletion
-        pre_delete = await auth_client.get(
-            "/api/v1/runtime/redis/health",
-            headers={"X-API-Key": raw_key},
-        )
-        assert pre_delete.status_code == 403
-
-        # delete the key
-        delete_response = await auth_client.delete(
-            f"/api/auth/api-keys/{key_id}",
-            headers=auth_header,
-        )
-        assert delete_response.status_code == 200
-
-        # use deactivated key → must be rejected
-        post_delete = await auth_client.get(
-            "/api/v1/runtime/redis/health",
-            headers={"X-API-Key": raw_key},
-        )
-        assert post_delete.status_code == 401
-
-
-# ── scenario 4: api key rotation ─────────────────────────────────────────────
-
-
-class TestAPIKeyRotation:
-    async def test_rotation_returns_new_key_with_optiq_prefix(
-        self, auth_client: AsyncClient, app_with_db
-    ):
-        """
-        invariant: POST /api/auth/api-keys/{id}/rotate returns 200 with a new
-        raw key (starts with "optiq_") and the same key id.
-        """
-        login_data = await _register_and_login(
-            auth_client,
-            email="iris@example.com",
-            password="iris-pw-666",
-        )
-        access_token = login_data["access_token"]
-        auth_header = {"Authorization": f"Bearer {access_token}"}
-
-        key_response = await auth_client.post(
-            "/api/auth/api-keys",
-            json={"name": "rotate-me"},
-            headers=auth_header,
-        )
-        assert key_response.status_code == 201
-        key_id = key_response.json()["id"]
-
-        rotate_response = await auth_client.post(
-            f"/api/auth/api-keys/{key_id}/rotate",
-            headers=auth_header,
-        )
-
-        assert rotate_response.status_code == 200
-        rotated = rotate_response.json()
-        assert rotated["id"] == key_id
-        assert rotated["key"].startswith("optiq_")
-        assert rotated["key"] != key_response.json()["key"]
-
-    async def test_old_key_rejected_after_rotation(
-        self, auth_client: AsyncClient, app_with_db
-    ):
-        """
-        invariant: after rotation, the original key is no longer valid.
-        GET /api/v1/runtime/redis/health with old key → 401.
-        """
-        login_data = await _register_and_login(
-            auth_client,
-            email="jake@example.com",
-            password="jake-pw-777",
-        )
-        access_token = login_data["access_token"]
-        auth_header = {"Authorization": f"Bearer {access_token}"}
-
-        key_response = await auth_client.post(
-            "/api/auth/api-keys",
-            json={"name": "rotate-old"},
-            headers=auth_header,
-        )
-        assert key_response.status_code == 201
-        old_key = key_response.json()["key"]
-        key_id = key_response.json()["id"]
-
-        # confirm old key works before rotation
-        pre_rotate = await auth_client.get(
-            "/api/v1/runtime/redis/health",
-            headers={"X-API-Key": old_key},
-        )
-        assert pre_rotate.status_code == 403
-
-        # rotate the key
-        rotate_response = await auth_client.post(
-            f"/api/auth/api-keys/{key_id}/rotate",
-            headers=auth_header,
-        )
-        assert rotate_response.status_code == 200
-
-        # old key must now be rejected
-        post_rotate_old = await auth_client.get(
-            "/api/v1/runtime/redis/health",
-            headers={"X-API-Key": old_key},
-        )
-        assert post_rotate_old.status_code == 401
-
-    async def test_new_key_works_after_rotation(
-        self, auth_client: AsyncClient, app_with_db
-    ):
-        """
-        invariant: the new key issued by rotation is accepted by the middleware.
-        GET /api/v1/runtime/redis/health with new key → 403, off its path.
-        """
-        login_data = await _register_and_login(
-            auth_client,
-            email="kate@example.com",
-            password="kate-pw-888",
-        )
-        access_token = login_data["access_token"]
-        auth_header = {"Authorization": f"Bearer {access_token}"}
-
-        key_response = await auth_client.post(
-            "/api/auth/api-keys",
-            json={"name": "rotate-new"},
-            headers=auth_header,
-        )
-        assert key_response.status_code == 201
-        key_id = key_response.json()["id"]
-
-        rotate_response = await auth_client.post(
-            f"/api/auth/api-keys/{key_id}/rotate",
-            headers=auth_header,
-        )
-        assert rotate_response.status_code == 200
-        new_key = rotate_response.json()["key"]
-
-        post_rotate_new = await auth_client.get(
-            "/api/v1/runtime/redis/health",
-            headers={"X-API-Key": new_key},
-        )
-
-        assert post_rotate_new.status_code == 403
-
-
-# ── scenario 5: member role → 403 on PATCH /api/auth/workspace ───────────────
 
 
 class TestAdminOnlyEndpoint:

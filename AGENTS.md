@@ -294,7 +294,7 @@ writes the ledger and cortex reads it.
 
 ### qbrixproto (`lib/proto`)
 
-Generated gRPC stubs (`common`, `motor`, `proxy`, `cortex`, `auth`). Sources are in
+Generated gRPC stubs (`common`, `loop`, `motor`, `cortex`). Sources are in
 `proto/`; regenerate with `make proto`. Never edit or format the stubs.
 
 ### qbrixlog (`lib/log`)

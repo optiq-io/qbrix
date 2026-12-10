@@ -14,7 +14,6 @@ from __future__ import annotations
 import re
 from unittest.mock import MagicMock
 
-import pytest
 import pytest_asyncio
 from fastapi.routing import iter_route_contexts
 
@@ -25,9 +24,11 @@ from qbrixstore.postgres.models import User
 
 from proxysvc.core.actor import Actor
 from proxysvc.mod.auth import operator
+from proxysvc.mod.auth.repository import APIKeyRepository
 from proxysvc.mod.auth.repository import UserRepository
 from proxysvc.mod.auth.scope import KEY_REFUSED
 from proxysvc.mod.auth.scope import KEY_ROUTES
+from proxysvc.mod.auth.service import mint_api_key
 from proxysvc.transport.http.auth.middleware import AuthMiddleware
 
 TENANT = "tenant-a"
@@ -49,10 +50,17 @@ async def _member(tenant_id: str, user_id: str) -> None:
         )
 
 
-async def _key(user_id: str, scopes: list[str] | None = None) -> str:
-    _, plain = await operator.auth_operator.create_api_key(
-        user_id, name="shop", scopes=scopes
-    )
+async def _key(user_id: str) -> str:
+    plain, key_hash = mint_api_key()
+    async with _session_module.get_session() as session:
+        tenant_id = (await session.get(User, user_id)).tenant_id
+        await APIKeyRepository(session).create(
+            tenant_id=tenant_id,
+            key_hash=key_hash,
+            app="shop",
+            environment="production",
+            created_by_id=user_id,
+        )
     return plain
 
 
@@ -96,13 +104,12 @@ def _filled(path: str) -> str:
 
 
 class TestOffTheRequestPath:
-    @pytest.mark.parametrize("scopes", [None, ["system:admin"]])
-    async def test_every_other_route_refuses_a_key(self, wired_app, api, scopes):
-        key = await _key("user-ada", scopes)
+    async def test_every_other_route_refuses_a_key(self, wired_app, api):
+        key = await _key("user-ada")
         routes = _every_route(wired_app.app)
 
         assert set(KEY_ROUTES) <= set(routes)
-        assert ("POST", "/api/auth/api-keys") in routes
+        assert ("POST", "/api/v1/keys") in routes
         assert ("GET", "/api/v1/loops") in routes
 
         reached = []

@@ -97,18 +97,11 @@ class User(Base):
     )
 
     tenant: Mapped["Tenant"] = relationship("Tenant", back_populates="users")
-    api_keys: Mapped[list["APIKey"]] = relationship(
-        "APIKey",
-        back_populates="user",
-        foreign_keys="APIKey.user_id",
-        passive_deletes=True,
-    )
 
 
 class APIKey(Base):
     __tablename__ = "api_keys"
     __table_args__ = (
-        Index("ix_api_keys_user_id_is_active", "user_id", "is_active"),
         Index("ix_api_keys_tenant_id_is_active", "tenant_id", "is_active"),
     )
 
@@ -117,10 +110,6 @@ class APIKey(Base):
     )
     tenant_id: Mapped[str] = mapped_column(
         String(32), ForeignKey("tenants.id"), nullable=False
-    )
-    # today's product reads the key through its creator; dropped after the release
-    user_id: Mapped[str | None] = mapped_column(
-        String(32), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
     )
     created_by_id: Mapped[str | None] = mapped_column(
         String(32), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
@@ -134,7 +123,6 @@ class APIKey(Base):
     rate_limit_per_minute: Mapped[int] = mapped_column(
         Integer, nullable=False, default=1000
     )
-    scopes: Mapped[list] = mapped_column(JSON, default=list)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
     last_used_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
@@ -151,9 +139,6 @@ class APIKey(Base):
         onupdate=lambda: datetime.now(timezone.utc),
     )
 
-    user: Mapped["User | None"] = relationship(
-        "User", back_populates="api_keys", foreign_keys=[user_id]
-    )
     tenant: Mapped["Tenant"] = relationship("Tenant", back_populates="api_keys")
 
 
