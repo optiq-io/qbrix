@@ -1,9 +1,13 @@
 "use client";
 
+import Link from "next/link";
+import { buttonClass } from "@qbrix/ui/next/button";
 import { Header } from "@/components/header/header";
 import { useMinute, useYourConnections } from "@/components/shell/data";
 import { connectionHealth } from "@/lib/connection/health";
 import { ConnectionRows, plural, usedToday } from "./connection-rows";
+import { connectClientHref } from "./section";
+import { SettingsSlot } from "./settings-slot";
 
 export function YourConnections() {
   const { data: connections } = useYourConnections();
@@ -14,6 +18,11 @@ export function YourConnections() {
 
   return (
     <>
+      <SettingsSlot name="actions">
+        <Link href={connectClientHref} className={buttonClass("secondary", "sm")}>
+          Connect a client
+        </Link>
+      </SettingsSlot>
       <Header
         name="Your connections"
         pulse="idle"
@@ -39,7 +48,15 @@ export function YourConnections() {
         shortcuts={false}
       />
 
-      {list.length === 0 && <p className="n-body text-n-text-3">No client acts for you yet.</p>}
+      {list.length === 0 && (
+        <p className="n-body text-n-text-3">
+          No client acts for you yet.{" "}
+          <Link href={connectClientHref} className="text-n-text-2 underline hover:text-n-text-1">
+            Connect one
+          </Link>
+          .
+        </p>
+      )}
 
       {list.length > 0 && (
         <>

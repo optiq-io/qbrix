@@ -15,7 +15,7 @@ The sidebar holds everything:
 - **Inbox**, with a count of what waits on you.
 - **Loops**, **Metrics** and **Changes**.
 - **Pinned**: the loops and metrics you pinned from their menus, with their state. Pins are yours alone.
-- **You**, at the foot: your name, and how many connections act for you, marked when one is about to end. Its menu switches the theme between light, dark and your system's, lists your connections, and leads to your settings, the keyboard shortcuts, these docs and what's new.
+- **You**, at the foot: your name, and how many connections act for you, marked when one is about to end. Its menu switches the theme between light, dark and your system's, lists your connections, opens Connect your client from "Connect a client", and leads to your settings, the keyboard shortcuts, these docs and what's new.
 
 | Keys | Does |
 |---|---|
@@ -86,6 +86,8 @@ Settings has two groups, the same split as the sidebar's two ends.
 - **Profile:** your name and password, the email you signed up with, and deleting your account. A workspace's only admin can't delete their account.
 - **Appearance:** light, dark, or follow your system.
 - **Your connections:** the clients acting for you, when each was last used and when it ends, with their levels, which you set, and revoke. See [connections and autonomy](/docs/connections-and-autonomy).
+
+**Connect your client** is a page under Your connections, opened from the You menu's "Connect a client", from Your connections and from the home page of a workspace with no loops. Choose Claude Code, Cursor, Codex, VS Code or another client to see the one line that adds qbrix to it, with this install's address filled in, and what the client does next: it opens the console, and you sign in and approve. While you do, the page waits, and when your client's connection appears it opens that connection's page, which says the client is connected and acts as you, and lets you set its levels. Signing in a client you connected before renews its connection and keeps its levels, so the page opens nothing new; the connection is in Your connections. Your app's code doesn't connect here: it uses a key from Keys. The same lines are in [Connecting a client](/docs/mcp-server#connecting-a-client).
 
 **The workspace**, which everyone shares and admins change:
 

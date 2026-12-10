@@ -5,7 +5,7 @@ import { cn } from "@qbrix/ui/lib/utils";
 import { routes } from "@/config/routes";
 import { useAuth } from "@/lib/auth/context";
 import { connectionHealth, connectionNote, plugHealth } from "@/lib/connection/health";
-import { settingsHref, yourSettingsHome } from "@/components/settings/section";
+import { connectClientHref, yourSettingsHome } from "@/components/settings/section";
 import { useTheme } from "@qbrix/ui/lib/theme";
 import { THEME_OPTIONS } from "@/components/settings/theme-switch";
 import { openShortcuts } from "./command";
@@ -84,7 +84,7 @@ export function YourMenu() {
               </div>
             ))}
           </div>
-          <MenuRow icon={Plus} label="Connect a client" href={settingsHref("you", "connections")} close={close} />
+          <MenuRow icon={Plus} label="Connect a client" href={connectClientHref} close={close} />
 
           <MenuDivider />
           <MenuRow icon={UserCog} label="Your settings" hint="G Y" mono href={yourSettingsHome} close={close} />

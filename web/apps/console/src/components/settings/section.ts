@@ -41,3 +41,5 @@ export function settingsHref(scope: SettingsScope, slug: string, id?: string): s
 
 export const yourSettingsHome = settingsHref("you", settingsSections.you[0].slug);
 export const workspaceSettingsHome = settingsHref("workspace", settingsSections.workspace[0].slug);
+
+export const connectClientHref = settingsHref("you", "connections", "connect");

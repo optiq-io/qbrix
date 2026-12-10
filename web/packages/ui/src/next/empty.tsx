@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { ArrowRight, Check, Copy } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { cn } from "../lib/utils";
@@ -86,7 +87,7 @@ export interface EmptyProps {
   agent: Way & {
     prompt: string;
     /** shown for a person whose client isn't connected yet */
-    connect?: { command: string; href: string };
+    connect?: { command: string; signIn: string; href: string };
   };
   /** the way by hand: the action or form that does the same thing */
   hand: Way & { children: React.ReactNode };
@@ -103,10 +104,11 @@ export function Empty({ agent, hand, className }: EmptyProps) {
           <>
             <p className="n-meta text-n-text-3">Not connected yet? Add qbrix to your client with one line:</p>
             <Code>{agent.connect.command}</Code>
-            <a href={agent.connect.href} className="n-meta flex items-center gap-1 self-start text-n-text-2 hover:text-n-text-1">
-              Cursor, VS Code and other clients
+            <p className="n-meta text-n-text-3">{agent.connect.signIn}</p>
+            <Link href={agent.connect.href} className="n-meta flex items-center gap-1 self-start text-n-text-2 hover:text-n-text-1">
+              Other clients
               <ArrowRight size={12} className="text-n-text-3" />
-            </a>
+            </Link>
           </>
         )}
       </Card>

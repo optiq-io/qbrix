@@ -4,13 +4,10 @@ import Link from "next/link";
 import { Plus } from "lucide-react";
 import { buttonClass } from "@qbrix/ui/next/button";
 import { Empty } from "@qbrix/ui/next/empty";
-import { docsUrl, routes } from "@/config/routes";
+import { connectClientHref } from "@/components/settings/section";
+import { routes } from "@/config/routes";
+import { claudeCodeLine, mcpUrl } from "@/lib/connection/mcp";
 import { START_LOOP } from "@/lib/loop/new-loop";
-
-function mcpCommand(): string {
-  const origin = new URL(process.env.NEXT_PUBLIC_API_URL || "/", window.location.origin).origin;
-  return `claude mcp add qbrix ${origin}/mcp`;
-}
 
 export function NewLoopLink() {
   return (
@@ -28,7 +25,11 @@ export function NoLoops({ canEdit }: { canEdit: boolean }) {
         title: "Let your agent draft it",
         line: "It finds the place in your code and drafts the loop. Nothing changes for your users until it launches.",
         prompt: START_LOOP,
-        connect: { command: mcpCommand(), href: docsUrl("mcp-server") },
+        connect: {
+          command: claudeCodeLine(mcpUrl()),
+          signIn: "Then run /mcp in Claude Code and choose qbrix to sign in.",
+          href: connectClientHref,
+        },
       }}
       hand={{
         title: "Make a loop yourself",
