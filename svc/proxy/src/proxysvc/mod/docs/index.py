@@ -39,6 +39,7 @@ SUPERSEDED = frozenset(
         "checkout-conversion",
         "console-event-log",
         "console-experiments",
+        "console-workspace",
         "contexts",
         "feature-gates",
         "feature-rollouts",

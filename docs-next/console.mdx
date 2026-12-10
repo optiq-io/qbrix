@@ -1,0 +1,95 @@
+---
+title: The console
+description: A tour of the console — the inbox, loops and a loop's page, metrics, changes and settings — and what each role sees there.
+order: 7
+---
+
+The console is where people see what qbrix and their agents are doing, and where they answer what waits on them. Anything an agent can do, you can do here by hand: every edit in the console is the same change an agent makes over [MCP](/docs/mcp-server), recorded the same way and undone the same way. The console serves at your install's address, and opening it with no link lands on your loops.
+
+## Getting around
+
+The sidebar holds everything:
+
+- **The workspace**, at the top. Its menu says who the workspace is: the edition, how many members it has, your role and the version qbrix runs. When part of the install isn't answering or learning is behind, a line there says so. It leads to the workspace's settings, members, keys, alerts and GitHub, and for admins to inviting people and the workspace's connections.
+- **Search or do**, which opens with `⌘K` (`Ctrl K` elsewhere): go to any page, or start a new loop.
+- **Inbox**, with a count of what waits on you.
+- **Loops**, **Metrics** and **Changes**.
+- **Pinned**: the loops and metrics you pinned from their menus, with their state. Pins are yours alone.
+- **You**, at the foot: your name, and how many connections act for you, marked when one is about to end. Its menu switches the theme between light, dark and your system's, lists your connections, and leads to your settings, the keyboard shortcuts, these docs and what's new.
+
+| Keys | Does |
+|---|---|
+| `⌘ K` | Search or do |
+| `G` then `W` | Workspace settings |
+| `G` then `Y` | Your settings |
+| `?` | Keyboard shortcuts |
+
+The console asks for a larger screen, except where you'd answer something away from your desk: the inbox, a change's page and a loop's page work on a phone.
+
+## Inbox
+
+Your inbox holds what needs you and what happened without you. Each person has their own:
+
+- **Needs your decision:** changes your connections asked first for, each with its reason and what it will do. Approve or decline in place. See [changes that ask first](/docs/connections-and-autonomy#changes-that-ask-first).
+- **Alerts:** every open [alert](/docs/alerts) in the workspace, a loop qbrix paused or a warning, which every member sees. A loop qbrix paused resumes from its row.
+- **For your information:** what your connections did and told you about in the last seven days, with undo, and the alerts that recovered in those days.
+- **Suggestions:** when a pull request that mentions a draft you created merges, "The code for Checkout headline is merged. Launch it?". qbrix never launches on a merge; the suggestion opens the draft's launch, and stays until the draft launches or is deleted. See [GitHub](/docs/github).
+
+Until an admin sets up the [workspace webhook](/docs/alerts#the-workspace-webhook), the inbox reminds you that alerts only reach you in the console. Nothing waits on a viewer, so a viewer's inbox holds alerts and their recoveries only.
+
+## Loops
+
+The home page lists every loop in the workspace, what needs a person first: loops with an open alert, then paused loops, then drafts, then the rest. Each row shows the loop's state, its share of decisions now and how it does against an even split, and its latest change and who made it. Search by name or key.
+
+**New loop** opens a form for a draft: its name and purpose, its options, the metric it learns from, its engine and, if it has one, its context. The draft's page then shows how to wire it: the `select` call, and where to send what happened. Calls to a draft already work and get its fallback, so wiring it changes nothing for your users until you launch. Beside the form, and on a workspace with no loops yet, the console gives you the prompt to have your agent do the same. See [loops](/docs/loops).
+
+## A loop's page
+
+A loop's page has five tabs, with the loop's properties and health beside every one:
+
+- **Overview:** each option's share of decisions over time, and the loop's recent history. A draft shows what's ready for its launch; a paused loop leads with what paused it and what users get now.
+- **Brief:** its purpose, options, metric, engine and context.
+- **Delivery:** who gets the loop, its rollout and schedule, and its fallback. See [who gets what](/docs/loops#who-gets-what).
+- **Cycles:** each cycle, the current one first. Starting a cycle and resetting one happen here. See [a new cycle](/docs/loops#a-new-cycle).
+- **History:** every change to the loop, its notes, and the pull requests and commits that mention it, newest first, with who made each one, through which connection, why, and undo where it can be undone. Add a note here.
+
+The overview's actions follow the loop's [state](/docs/loops#states): **Launch** a draft, **Commit** or **Pause** a live loop, **Reopen** or **Pause** a committed one, **Resume** a paused one. **Retire loop** and **Delete draft** are in the page's menu, with **Pin**.
+
+Edits on the brief and the delivery are staged first. A bar at the top says what they will do together, for example that adding an option starts a new cycle, and **Review** lists each edit to apply, keep staged or discard, with one optional reason for the lot. See [several edits at once](/docs/loops#several-edits-at-once).
+
+**Preview** shows what `select` would answer for a request you describe, without counting as a decision. See [previewing a request](/docs/loops#previewing-a-request).
+
+A retired loop still opens, with its history.
+
+## Metrics
+
+The metrics page lists the workspace's metrics, each with when its outcomes arrive across its window, the last 30 minutes of them, and the loops that use it. A metric's page shows how its outcomes arrive across its window, their health over seven days, its versions, the loops using it and how to send it. Change its description, how the code sends it or what it measures in place: the console says what each change does to the loops that use it before it applies. A metric no loop has used can be deleted. See [metrics and outcomes](/docs/metrics-and-outcomes).
+
+## Changes
+
+Changes lists every change made in the workspace, newest first and grouped by day: by people in the console, by agents through a connection, and by qbrix. Each says who, what changed from what to what, through which connection, and why. Filter by who (everyone, people, agents or qbrix), by loop, by kind, or to the changes that can be undone. The same change made many times in a row folds into one row.
+
+Open a change for its panel: who made it and for whom, the request it came in, before and after, and **Undo**, with an optional reason. An undo is a change of its own. A change can't be undone when its kind can't be, when it was undone already, or when a later change moved what it touched; the panel says which, and links that later change. Changes that wait on someone's answer are in their inbox, not here.
+
+## Settings
+
+Settings has two groups, the same split as the sidebar's two ends.
+
+**You**, which only you see:
+
+- **Profile:** your name and password, the email you signed up with, and deleting your account. A workspace's only admin can't delete their account.
+- **Appearance:** light, dark, or follow your system.
+- **Your connections:** the clients acting for you, when each was last used and when it ends, with their levels, which you set, and revoke. See [connections and autonomy](/docs/connections-and-autonomy).
+
+**The workspace**, which everyone shares and admins change:
+
+- **General:** the workspace's name.
+- **Members:** everyone in the workspace with their role, filtered by role or status and searched by name or email. Admins invite people, change a role, deactivate and reactivate members, and resend or revoke an invite. Only admins see invites.
+- **Connections:** every connection in the workspace, for admins only. An admin can read any connection's levels and revoke it.
+- **Keys:** the keys your apps use for `select`, `outcome` and `track`, one per app and environment. Admins create, rename, rotate and revoke them, and a key's secret is shown once. Everyone else sees the list.
+- **Alerts:** the [workspace webhook](/docs/alerts#the-workspace-webhook), its signing secret, its last five deliveries, and a test. Admins set it up; everyone else sees that it's set.
+- **GitHub:** connecting the workspace's own read-only GitHub App and the repositories it may see. Admins connect and disconnect it. See [GitHub](/docs/github).
+
+## What each role sees
+
+Everyone sees every page. What you can do on it is your [role](/docs/roles-and-limits): where yours can't make a change, the controls for it are absent and the page says who to ask, for example "Ask an admin or a member to change loops". A viewer can still preview a loop's answer, pin loops and metrics, change their own profile and appearance, and revoke their own connections.

@@ -14,7 +14,8 @@ Replace `https://qbrix.example.com` with your install's address.
 
 | Client | How to add qbrix |
 |---|---|
-| Claude Code | `claude mcp add --transport http qbrix https://qbrix.example.com/mcp` adds it for the current directory only; for every project, add `--scope user`: `claude mcp add --transport http --scope user qbrix https://qbrix.example.com/mcp` |
+| Claude Code | `claude mcp add --transport http qbrix https://qbrix.example.com/mcp` adds it to the project you run it in; for every project, add `--scope user`: `claude mcp add --transport http --scope user qbrix https://qbrix.example.com/mcp`. Then run `/mcp` in Claude Code, choose qbrix and sign in. |
+| Codex | `codex mcp add qbrix --url https://qbrix.example.com/mcp`, then `codex mcp login qbrix` to sign in |
 | Cursor | In `~/.cursor/mcp.json`: `{"mcpServers": {"qbrix": {"url": "https://qbrix.example.com/mcp"}}}` |
 | VS Code | `code --add-mcp '{"name": "qbrix", "type": "http", "url": "https://qbrix.example.com/mcp"}'` |
 | Claude Desktop | Settings, Connectors, Add custom connector, with the URL `https://qbrix.example.com/mcp` |

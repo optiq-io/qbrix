@@ -45,15 +45,15 @@ Open [http://localhost:8000](http://localhost:8000) and register. The first acco
 
 ## Connect your agent
 
-Add qbrix's [MCP server](/docs/mcp-server) to your client. In Claude Code:
+Add qbrix's [MCP server](/docs/mcp-server) to your client. In Claude Code, from your project:
 
 ```bash
-claude mcp add --transport http --scope user qbrix http://localhost:8000/mcp
+claude mcp add --transport http qbrix http://localhost:8000/mcp
 ```
 
-Cursor, VS Code, Claude Desktop and other clients take the same address; see [connecting a client](/docs/mcp-server#connecting-a-client).
+Add `--scope user` to have it in every project. Then run `/mcp` in Claude Code, choose qbrix, and sign in. Codex, Cursor, VS Code, Claude Desktop and other clients take the same address; see [connecting a client](/docs/mcp-server#connecting-a-client).
 
-The first time your client calls qbrix, it opens your browser. Sign in, check the levels it starts with, and approve. Your client is now a [connection](/docs/connections-and-autonomy) acting for you: it reads what you can read, and makes the changes your role allows. Out of the box it creates drafts and metrics on its own, and asks you first before it launches a loop, starts a cycle or retires one.
+When your client signs in, or the first time it calls qbrix, it opens your browser. Sign in, check the levels it starts with, and approve. Your client is now a [connection](/docs/connections-and-autonomy) acting for you: it reads what you can read, and makes the changes your role allows. Out of the box it creates drafts and metrics on its own, and asks you first before it launches a loop, starts a cycle or retires one.
 
 ## Create a key for your app
 
