@@ -437,13 +437,18 @@ def _difference_line(difference: dict) -> str:
     return f"{difference['field']} {before} -> {after}"
 
 
+_GONE = ("loop.delete", "metric.delete")
+
+
 def _change_link(origin: str, entry: dict) -> str:
     """where a person reads a change: opened at it in its loop or metric, or on
-    its own page while it waits or when it touched neither."""
+    its own page while it waits, when it touched neither, or when it deleted
+    what it touched. the console sends its own page here once it applies."""
     target = entry["target"]
-    if entry["status"] not in ("waiting", "declined") and target["type"] in (
-        "loop",
-        "metric",
+    if (
+        entry["status"] not in ("waiting", "declined")
+        and entry["kind"] not in _GONE
+        and target["type"] in ("loop", "metric")
     ):
         return change_url(
             origin,
@@ -1154,10 +1159,15 @@ def register(
         return _result(waiting_text(entry, url), result(change, entry))
 
     def changed(applied: Applied, target: Literal["loop", "metric"], ref: str) -> dict:
+        origin = settings.console_origin
+        change_id = applied.change["id"]
+        gone = applied.change["kind"] in _GONE
         return {
             **applied.change,
-            "url": change_url(
-                settings.console_origin, target, ref, applied.change["id"]
+            "url": (
+                change_page_url(origin, change_id)
+                if gone
+                else change_url(origin, target, ref, change_id)
             ),
         }
 
@@ -1549,7 +1559,7 @@ def register(
                 raise error.unknown_change(change)
         except Refusal as refusal:
             return _refused(refusal)
-        url = change_page_url(settings.console_origin, entry["id"])
+        url = _change_link(settings.console_origin, entry)
         return _result(
             f"{_change_line(entry)}\nIn the console: {url}",
             ChangeView(**entry, url=url),
@@ -2777,7 +2787,7 @@ def register(
                     reason=reason,
                 )
             entry = await service().get_change_entry(principal.tenant_id, undo["id"])
-            url = change_page_url(settings.console_origin, undo["id"])
+            url = _change_link(settings.console_origin, entry)
             if undo["status"] == "waiting":
                 return await asked(
                     principal,

@@ -839,6 +839,31 @@ class TestChangesAndUndo:
             f"{proxysvc.config.settings.console_origin}/changes/{change['id']}"
         )
 
+    async def test_an_undo_links_to_the_history_it_landed_in(self, mcp, wired_app):
+        async with _session(mcp, wired_app) as client:
+            await _draft(client)
+        renamed = await wired_app.svc.act(
+            TENANT,
+            "loop.rename",
+            "checkout-headline",
+            {"name": "Checkout title"},
+            actor=Actor.member("user-member"),
+        )
+        async with _session(mcp, wired_app) as client:
+            result = await _call(
+                client,
+                "change_undo",
+                {"change": renamed.change["id"], "reason": "keep the old name"},
+            )
+
+        assert not result.is_error, result
+        change = result.structured_content["change"]
+        assert change["url"] == (
+            f"{proxysvc.config.settings.console_origin}/loops/checkout-headline"
+            f"/history?change={change['id']}"
+        )
+        assert "undid the rename of" in result.content[0].text
+
     async def test_a_repeated_undo_applies_once(self, mcp, wired_app):
         async with _session(mcp, wired_app) as client:
             draft = await _draft(client)
@@ -2608,7 +2633,8 @@ class TestChangeGetAndRename:
         assert entry["via"] is None
         assert entry["reason"] == "support calls it the title"
         assert entry["url"] == (
-            f"{proxysvc.config.settings.console_origin}/changes/{change_id}"
+            f"{proxysvc.config.settings.console_origin}/loops/checkout-headline"
+            f"/history?change={change_id}"
         )
         text = result.content[0].text
         assert "Mustafa renamed" in text
