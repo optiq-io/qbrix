@@ -28,6 +28,7 @@ import {
   cycleShift,
   newOptions,
   raiseLine,
+  startsCycle,
   type CycleShift,
   type ShiftRow,
 } from "@/lib/change/answer";
@@ -298,12 +299,12 @@ export function ChangeBody({ entry, now, phone = false }: { entry: ChangeEntry; 
   const answerable = canAnswer(entry, user);
   const mine = answerable && !frozen;
   const loopKey = entry.target.type === "loop" ? entry.target.key : null;
-  const startsCycle = entry.status === "waiting" && entry.diff.some((difference) => difference.field === "cycle");
+  const cycleStarts = startsCycle(entry);
 
   const results = useQuery({
     queryKey: queryKeys.loops.results(loopKey ?? "", "cycle"),
     queryFn: () => loops.results(loopKey ?? "", "cycle"),
-    enabled: Boolean(loopKey && startsCycle),
+    enabled: Boolean(loopKey && cycleStarts),
   });
   const asked = useQuery({
     queryKey: queryKeys.inbox.all,
@@ -315,7 +316,7 @@ export function ChangeBody({ entry, now, phone = false }: { entry: ChangeEntry; 
 
   const data = pageData(entry, user, now);
   const refusal = refusalFor(entry.id);
-  const shift = startsCycle ? cycleShift(entry, results.data) : null;
+  const shift = cycleStarts ? cycleShift(entry, results.data) : null;
   const raised = mine && asked.data && entry.via?.client ? raiseLine(entry.via.client, asked.data.kind) : null;
 
   return (

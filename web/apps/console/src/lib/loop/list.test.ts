@@ -13,6 +13,7 @@ import {
   workspaceCounters,
   workspaceCounts,
   workspaceEvents,
+  workspaceFacts,
 } from "./list";
 
 function loop(key: string, overrides: Partial<LoopListItem> = {}): LoopListItem {
@@ -262,11 +263,30 @@ describe("alerts", () => {
     expect(orderLoops(loops).map((l) => l.key)).toEqual(["warned", "paused", "calm"]);
   });
 
+  it("puts a loop with a change waiting on you after alerts and before pauses", () => {
+    const loops = [loop("paused", { state: "paused" }), loop("calm"), loop("asked"), warned];
+    expect(orderLoops(loops, new Set(["asked"])).map((l) => l.key)).toEqual(["warned", "asked", "paused", "calm"]);
+  });
+
+  it("reads the workspace's facts, folding warming up into learning", () => {
+    const counts = { learning: 2, warmingUp: 1, paused: 1, drafts: 0 };
+    expect(workspaceFacts(counts, 1)).toEqual({
+      learning: { value: "3", caption: "choosing on their own" },
+      paused: { value: "1", caption: "by qbrix, serving its fallback" },
+      drafts: { value: "0", caption: "none waiting to launch" },
+    });
+    expect(workspaceFacts({ ...counts, paused: 3 }, 1).paused).toEqual({ value: "3", caption: "1 by qbrix, serving their fallback" });
+    expect(workspaceFacts({ ...counts, paused: 0 }, 0).paused).toEqual({ value: "0", caption: "none paused" });
+  });
+
   it("pins open alerts and leaves qbrix's own pause change out", () => {
     const now = Date.parse("2026-11-01T12:00:00Z");
     const qbrixPause = pause("p", "paused", "qbrix");
     const pool = { ...pause("x", "pool", "member"), kind: "pool.update", target: { type: "pool", id: "x", key: null, name: "x" } };
-    const events = workspaceEvents([qbrixPause, pool], [alert("a1", "warned", "2026-11-01T09:40:00Z")], now);
+    const events = workspaceEvents(
+      { recent: [qbrixPause, pool], alerts: [alert("a1", "warned", "2026-11-01T09:40:00Z")], asks: [], milestones: [] },
+      now,
+    );
     expect(events.map((event) => [event.id, event.alert])).toEqual([["a1", true]]);
   });
 

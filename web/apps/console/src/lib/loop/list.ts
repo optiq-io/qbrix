@@ -2,11 +2,11 @@ import { format, isSameDay } from "date-fns";
 import { actorName, type Actor } from "@qbrix/ui/next/entity";
 import { bandShares, rankBands, type ShareBand } from "@qbrix/ui/next/share";
 import { alertEvents, alertLine, isOpen } from "../alert/alert";
-import type { Alert, ChangeEntry, LoopLatestChange, LoopListItem } from "@/lib/api/types";
+import type { Alert, ChangeEntry, LoopLatestChange, LoopListItem, LoopMilestone } from "@/lib/api/types";
 import type { FactValue } from "@/lib/header/fact";
 import type { LoopStatus } from "@/lib/header/status";
 import type { HeaderEvent } from "@/lib/header/token";
-import { isQbrixPause, toHeaderEvent } from "./event";
+import { isQbrixPause, milestoneToHeaderEvent, toHeaderEvent } from "./event";
 import { rate } from "./fact";
 import { pauseOf, type Pause } from "./pause";
 
@@ -18,9 +18,12 @@ function updatedMs(loop: LoopListItem): number {
   return loop.updated_at ? Date.parse(loop.updated_at) : 0;
 }
 
-/** what needs a person first: an open alert or a pause, then drafts, then the rest */
-export function orderLoops(loops: LoopListItem[]): LoopListItem[] {
-  const rank = (loop: LoopListItem) => (loop.alerts.length > 0 ? -1 : STATE_ORDER[loop.state]);
+/** what needs a person first: an open alert, a change waiting on you, then a pause, drafts and the rest */
+export function orderLoops(loops: LoopListItem[], waiting: ReadonlySet<string> = new Set()): LoopListItem[] {
+  const rank = (loop: LoopListItem) => {
+    if (loop.alerts.length > 0) return -2;
+    return waiting.has(loop.id) ? -1 : STATE_ORDER[loop.state];
+  };
   return [...loops].sort((a, b) => rank(a) - rank(b) || updatedMs(b) - updatedMs(a) || a.key.localeCompare(b.key));
 }
 
@@ -50,12 +53,20 @@ export function workspaceCounts(loops: LoopListItem[]): WorkspaceCounts {
   return counts;
 }
 
-export function workspaceFacts(counts: WorkspaceCounts): Record<string, FactValue> {
+function pausedCaption(paused: number, byQbrix: number): string {
+  if (paused === 0) return "none paused";
+  const fallback = paused === 1 ? "serving its fallback" : "serving their fallback";
+  if (byQbrix === paused) return `by qbrix, ${fallback}`;
+  return byQbrix === 0 ? fallback : `${byQbrix} by qbrix, ${fallback}`;
+}
+
+/** loops warming up count as learning: the page says what is choosing on its own, not how far along */
+export function workspaceFacts(counts: WorkspaceCounts, pausedByQbrix: number): Record<string, FactValue> {
+  const learning = counts.learning + counts.warmingUp;
   return {
-    learning: String(counts.learning),
-    warmingUp: String(counts.warmingUp),
-    paused: String(counts.paused),
-    drafts: String(counts.drafts),
+    learning: { value: String(learning), caption: learning === 0 ? "nothing live yet" : "choosing on their own" },
+    paused: { value: String(counts.paused), caption: pausedCaption(counts.paused, pausedByQbrix) },
+    drafts: { value: String(counts.drafts), caption: counts.drafts === 0 ? "none waiting to launch" : "waiting to launch" },
   };
 }
 
@@ -128,12 +139,22 @@ export function alertCount(loops: LoopListItem[]): number {
   return loops.filter((loop) => loop.alerts.length > 0).length;
 }
 
-/** qbrix's own pauses are told by their alerts, so their changes aren't second items */
-export function workspaceEvents(recent: ChangeEntry[], alerts: Alert[], now: number): HeaderEvent[] {
+/** qbrix's own pauses are told by their alerts, so their changes aren't second items. asks come from the
+    inbox, so the changes' own waiting entries aren't a second item either */
+export function workspaceEvents(
+  { recent, alerts, asks, milestones }: { recent: ChangeEntry[]; alerts: Alert[]; asks: ChangeEntry[]; milestones: LoopMilestone[] },
+  now: number,
+): HeaderEvent[] {
   const named = recent.filter(
-    (entry) => (entry.target.type === "loop" || entry.target.type === "metric") && !isQbrixPause(entry),
+    (entry) =>
+      (entry.target.type === "loop" || entry.target.type === "metric") && entry.status !== "waiting" && !isQbrixPause(entry),
   );
-  return [...named.map((entry) => toHeaderEvent(entry)), ...alertEvents(alerts, now)];
+  return [
+    ...named.map((entry) => toHeaderEvent(entry)),
+    ...asks.map((entry): HeaderEvent => ({ ...toHeaderEvent(entry), ask: true })),
+    ...milestones.map(milestoneToHeaderEvent),
+    ...alertEvents(alerts, now),
+  ];
 }
 
 export function alertLines(alerts: Alert[]): Map<string, string> {

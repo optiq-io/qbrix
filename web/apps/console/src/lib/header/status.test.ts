@@ -97,8 +97,7 @@ describe("the headers drawn in the band", () => {
       phrase: "needs a look.",
       eyebrow: "4 loops · 1,240 decisions a second",
       facts: [
-        ["Learning", "3", "loops"],
-        ["Warming up", "0", "loops"],
+        ["Learning", "3", "choosing on their own"],
         ["Paused", "1", "loop"],
         ["Drafts", "0", "loops"],
       ],

@@ -1,15 +1,25 @@
+import { format } from "date-fns";
 import { ActorMark, LoopRef, actorName } from "@qbrix/ui/next/entity";
 import type { ListColumn } from "@qbrix/ui/next/list";
 import { StateBadge, StateDot } from "@qbrix/ui/next/state";
-import type { LoopListItem } from "@/lib/api/types";
-import { signedPercent } from "@/lib/loop/fact";
+import type { ChangeEntry, LoopListItem, WeekSummary } from "@/lib/api/types";
+import { actorOf } from "@/lib/loop/event";
+import { weekShare, type WeekShare } from "@/lib/loop/happened";
 import { latestEvent, listStatus, rowTime, shareSegments, toListActor } from "@/lib/loop/list";
-import { duration, type Pause } from "@/lib/loop/pause";
 import { ShareBar } from "./share-bar";
 
-function Subject({ loop, alertLine }: { loop: LoopListItem; alertLine: string | undefined }) {
+function Subject({
+  loop,
+  alertLine,
+  ask,
+}: {
+  loop: LoopListItem;
+  alertLine: string | undefined;
+  ask: ChangeEntry | undefined;
+}) {
   const status = listStatus(loop);
   const needsALook = loop.alerts.length > 0;
+  const waiting = !needsALook && ask !== undefined;
   return (
     <div className="flex items-start gap-3">
       <span className="flex h-5 w-[15px] shrink-0 items-center justify-center">
@@ -30,11 +40,18 @@ function Subject({ loop, alertLine }: { loop: LoopListItem; alertLine: string | 
               Needs a look
             </StateBadge>
           )}
+          {waiting && (
+            <StateBadge state="new" className="whitespace-nowrap">
+              Waiting on you
+            </StateBadge>
+          )}
           {status === "draft" && <StateBadge>Draft</StateBadge>}
           {status === "warming_up" && <StateBadge>Warming up</StateBadge>}
         </span>
         {alertLine ? (
           <span className="n-body truncate text-n-text-2">{alertLine}</span>
+        ) : waiting ? (
+          <span className="n-body truncate text-n-text-2">{actorName(actorOf(ask))} proposed a change.</span>
         ) : (
           loop.latest_change && <span className="n-body truncate text-n-text-2">{latestEvent(loop.latest_change)}</span>
         )}
@@ -43,21 +60,17 @@ function Subject({ loop, alertLine }: { loop: LoopListItem; alertLine: string | 
   );
 }
 
-function Lift({ loop, pause, now }: { loop: LoopListItem; pause: Pause | undefined; now: number }) {
-  if (loop.state === "paused") {
-    return (
-      <span className="n-body font-medium text-n-part-fg">
-        paused{pause ? ` · ${duration(now - pause.at)}` : ""}
-      </span>
-    );
-  }
-  const lift = loop.results?.lift;
-  if (lift === null || lift === undefined) return null;
+const percent = (share: number) => `${Math.round(share * 100)}%`;
+
+function ThisWeek({ share }: { share: WeekShare | null }) {
+  if (!share) return <span className="n-label font-normal text-n-text-3">—</span>;
   return (
-    <span className="n-body font-medium text-n-text-1">
-      {signedPercent(lift)}
-      {loop.results?.early && " · early"}
-    </span>
+    <div className="flex min-w-0 flex-col gap-0.5">
+      <span className="n-label truncate font-normal text-n-text-3">share, {format(share.since, "EEE")} → now</span>
+      <span className="n-body font-medium tabular-nums text-n-text-1">
+        {percent(share.then)} → {percent(share.now)}
+      </span>
+    </div>
   );
 }
 
@@ -76,13 +89,23 @@ function LastChange({ loop, now }: { loop: LoopListItem; now: number }) {
   );
 }
 
-export function loopColumns(
-  pauses: Map<string, Pause>,
-  alertLines: Map<string, string>,
-  now: number,
-): ListColumn<LoopListItem>[] {
+export function loopColumns({
+  alertLines,
+  asks,
+  summary,
+  now,
+}: {
+  alertLines: Map<string, string>;
+  asks: Map<string, ChangeEntry>;
+  summary: WeekSummary | undefined;
+  now: number;
+}): ListColumn<LoopListItem>[] {
   return [
-    { key: "loop", label: "Loop", render: (loop) => <Subject loop={loop} alertLine={alertLines.get(loop.id)} /> },
+    {
+      key: "loop",
+      label: "Loop",
+      render: (loop) => <Subject loop={loop} alertLine={alertLines.get(loop.id)} ask={asks.get(loop.id)} />,
+    },
     {
       key: "share",
       label: "Share now",
@@ -90,16 +113,11 @@ export function loopColumns(
       render: (loop) => <ShareBar segments={shareSegments(loop)} frozen={loop.state === "paused"} />,
     },
     {
-      key: "lift",
-      label: "vs even split",
+      key: "week",
+      label: "This week",
       width: "140px",
-      render: (loop) => (
-        <div className="flex min-w-0 flex-col gap-0.5">
-          <span className="n-label truncate font-n-mono font-normal text-n-text-2">{loop.metric.name}</span>
-          <Lift loop={loop} pause={pauses.get(loop.id)} now={now} />
-        </div>
-      ),
+      render: (loop) => <ThisWeek share={weekShare(loop, summary)} />,
     },
-    { key: "last", label: "Last change", width: "110px", render: (loop) => <LastChange loop={loop} now={now} /> },
+    { key: "last", label: "Latest change", width: "110px", render: (loop) => <LastChange loop={loop} now={now} /> },
   ];
 }

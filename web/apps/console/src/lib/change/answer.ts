@@ -69,6 +69,15 @@ export function toChangeResult(entry: ChangeEntry, page: ChangeData): ChangeData
   return entry.status === "declined" ? { ...page, reason: undefined } : page;
 }
 
+export function startsCycle(entry: ChangeEntry): boolean {
+  return entry.status === "waiting" && entry.diff.some((difference) => difference.field === "cycle");
+}
+
+/** a change whose sentence is its whole consequence; one that starts a cycle shows its before and after first */
+export function approvesInline(entry: ChangeEntry): boolean {
+  return !startsCycle(entry);
+}
+
 export function approveLabel(entry: ChangeEntry): string {
   const cycle = entry.diff.find((difference) => difference.field === "cycle")?.after;
   if (cycle) return `Approve and start cycle ${cycle}`;

@@ -4,6 +4,8 @@ import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { auth } from "@/lib/api/auth";
 import { connections } from "@/lib/api/connections";
+import { github } from "@/lib/api/github";
+import { loops } from "@/lib/api/loops";
 import { queryKeys } from "@/lib/api/query-keys";
 import { runtime } from "@/lib/api/runtime";
 import { webhook } from "@/lib/api/webhook";
@@ -64,5 +66,25 @@ export function useWebhook({ poll = false }: { poll?: boolean } = {}) {
     enabled: !!user,
     staleTime: poll ? 0 : 60_000,
     refetchInterval: poll ? 30_000 : false,
+  });
+}
+
+export function useGitHub() {
+  const { user } = useAuth();
+  return useQuery({
+    queryKey: queryKeys.github,
+    queryFn: github.get,
+    enabled: !!user,
+    staleTime: 60_000,
+  });
+}
+
+export function useAnyLoop() {
+  const { user } = useAuth();
+  return useQuery({
+    queryKey: queryKeys.loops.any,
+    queryFn: loops.any,
+    enabled: !!user,
+    staleTime: 60_000,
   });
 }

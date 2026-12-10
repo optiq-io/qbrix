@@ -13,21 +13,29 @@ export type PickedItems = {
   set: HeaderEvent[];
   pinned: boolean;
   inWeek: boolean;
+  /** the set is only what waits on the reader */
+  needsOnly: boolean;
 };
 
-/** unresolved alerts oldest first, then the week's events newest first; with neither, every event */
-export function pickItem(events: HeaderEvent[], now: number): PickedItems {
+/** unresolved alerts oldest first, then the week's events newest first; with neither, every event.
+    `needsOnly` keeps just what waits on the reader, alerts then asks, when anything does */
+export function pickItem(events: HeaderEvent[], now: number, needsOnly = false): PickedItems {
   const alerts = events.filter((event) => event.alert).sort((a, b) => a.at - b.at);
-  const rest = events.filter((event) => !event.alert).sort((a, b) => b.at - a.at);
-  const recent = rest.filter((event) => now - event.at < WEEK);
+  const asks = events.filter((event) => event.ask && !event.alert).sort((a, b) => a.at - b.at);
+  const rest = events.filter((event) => !event.alert && !event.ask).sort((a, b) => b.at - a.at);
+  const needs = [...alerts, ...asks];
 
-  if (alerts.length === 0 && recent.length === 0) return { set: rest, pinned: false, inWeek: false };
-  return { set: [...alerts, ...recent], pinned: alerts.length > 0, inWeek: true };
+  if (needsOnly && needs.length > 0) return { set: needs, pinned: true, inWeek: false, needsOnly: true };
+
+  const recent = rest.filter((event) => now - event.at < WEEK);
+  if (needs.length === 0 && recent.length === 0) return { set: rest, pinned: false, inWeek: false, needsOnly: false };
+  return { set: [...needs, ...recent], pinned: needs.length > 0, inWeek: true, needsOnly: false };
 }
 
-export function counter({ set, inWeek }: PickedItems, shownId: string | null): string | null {
+export function counter({ set, inWeek, needsOnly }: PickedItems, shownId: string | null): string | null {
   const at = set.findIndex((event) => event.id === shownId);
   if (at < 0) return null;
+  if (needsOnly) return `${at + 1} of ${set.length} need you`;
   return `${at + 1} of ${set.length}${inWeek ? " this week" : ""}`;
 }
 
