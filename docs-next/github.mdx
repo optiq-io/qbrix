@@ -90,7 +90,9 @@ A tunnel gives a local install a public `https` address. With [cloudflared](http
 make dev-tunnel
 ```
 
-It opens a quick tunnel to `localhost:8080`, needing no Cloudflare account, and starts the proxy with `PROXY_PUBLIC_URL` set to the tunnel's address. A quick tunnel's address changes every time it starts, so an app created through one stops receiving events when the tunnel closes. Disconnect it before you stop.
+It opens a quick tunnel to `localhost:8080`, needing no Cloudflare account, and starts the proxy with `PROXY_PUBLIC_URL` set to the tunnel's address.
+
+**A quick tunnel is for trying linking out.** Its address changes every time it starts, and it can drop within hours. An app created through one stops receiving events when the tunnel closes, and GitHub keeps sending them to the old address, so disconnect it before you stop. To keep linking working, give the install an address that stays: a [named tunnel](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/get-started/) or your own hostname. See [your address](/docs/self-hosting#your-address).
 
 ## Disconnecting
 
