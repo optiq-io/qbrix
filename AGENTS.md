@@ -136,7 +136,10 @@ imports nothing from it when EE is off, and fails at boot if EE is on but the
 package is absent. In the console, `src/lib/edition.ts` is the only core file that
 may import `src/ee` or `src/app/(ee)`; the gate vocabulary (`useEntitlements`,
 granted / locked / absent) is in `src/lib/entitlements.ts`. Every cloud-only path
-is listed in `bin/ee-paths.txt`, and CI deletes them all and runs the suite.
+is listed in `bin/ee-paths.txt`, and CI deletes them all (`bin/strip-ee`) and runs
+the Python suite and the console's checks, tests and build. The console reaches its
+cloud modules only through `@edition/*`, which tsconfig resolves to `src/ee/edition`
+or, with the plugin deleted, to `src/lib/edition-core`.
 
 ### HTTP API (`/api`)
 

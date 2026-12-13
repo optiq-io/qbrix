@@ -59,7 +59,7 @@ CI runs the suite twice: once as is, and once with every path in
 `bin/ee-paths.txt` deleted and `PROXY_EE_ENABLED=false`. A change that passes the
 first and fails the second has made core depend on the cloud edition.
 
-For console changes:
+For console changes (CI also runs these with the cloud paths deleted):
 
 ```bash
 cd web

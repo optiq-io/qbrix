@@ -69,17 +69,7 @@ jobs:
 
       - name: Delete the cloud plugin
         if: matrix.edition == 'oss'
-        shell: bash
-        run: |
-          set -euo pipefail
-          while read -r path; do
-            if [ ! -e "$path" ]; then
-              echo "::error::$path is listed in bin/ee-paths.txt but does not exist"
-              exit 1
-            fi
-            rm -rf -- "$path"
-            echo "deleted $path"
-          done < <(sed -e 's/#.*//' -e '/^[[:space:]]*$/d' bin/ee-paths.txt)
+        run: bin/strip-ee
 
       # not --frozen: the lock names metersvc, which the oss tree no longer has
       - name: Install dependencies

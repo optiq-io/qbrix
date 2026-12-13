@@ -1,0 +1,25 @@
+#!/bin/sh
+# deletes every path in bin/ee-paths.txt from this checkout, leaving the
+# open-source tree. ci runs it before the oss legs; a listed path that does not
+# exist fails, so the list cannot rot after a move.
+#
+#   bin/strip-ee --force    (implied when CI is set)
+
+set -eu
+
+root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+
+if [ "${1:-}" != "--force" ] && [ -z "${CI:-}" ]; then
+    echo "bin/strip-ee deletes the cloud edition from $root; pass --force to run it outside ci" >&2
+    exit 2
+fi
+
+cd "$root"
+sed -e 's/#.*//' -e '/^[[:space:]]*$/d' bin/ee-paths.txt | while read -r path; do
+    if [ ! -e "$path" ]; then
+        echo "::error::$path is listed in bin/ee-paths.txt but does not exist" >&2
+        exit 1
+    fi
+    rm -rf -- "$path"
+    echo "deleted $path"
+done
