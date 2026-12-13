@@ -61,7 +61,7 @@ Compose and Helm set `PROXY_CONSOLE_URL` for you: Compose from `CONSOLE_URL` in 
 
 | Variable | Default | Description |
 |---|---|---|
-| `PROXY_SIGNUP_MODE` | `first-user` | `first-user`, `invite-only` or `open`. See [who can sign up](/docs/self-hosting#who-can-sign-up) |
+| `PROXY_SIGNUP_MODE` | `first-user` | `first-user`, `invite-only` or `open`. See [who can sign up](/docs/self-hosting#who-can-sign-up). Until someone registers on a `first-user` install, `/api/auth/config` serves `first_user: true` and the registration page tells that person they'll be its admin |
 | `PROXY_JWT_ACCESS_TOKEN_EXPIRE_MINUTES` | `30` | Console session lifetime before a silent refresh |
 | `PROXY_JWT_REFRESH_TOKEN_EXPIRE_DAYS` | `7` | How long a console sign-in lasts |
 | `PROXY_EMAIL_VERIFICATION_TTL_SECONDS` | `86400` | How long a verification link stays valid |

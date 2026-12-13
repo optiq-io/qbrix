@@ -18,6 +18,8 @@ type Deployment = {
   isCloud: boolean;
   /** public registration is accepted right now */
   signupOpen: boolean;
+  /** whoever registers next sets the install up as its admin, and sign-up closes after them */
+  firstUser: boolean;
   /** a mail provider is configured; without one, accounts are auto-verified */
   emailEnabled: boolean;
   isLoading: boolean;
@@ -39,6 +41,7 @@ export function useDeployment(): Deployment {
     // open until told otherwise: the register form must not flash a closed
     // state on a healthy cloud while the config is in flight
     signupOpen: data?.signup_open ?? true,
+    firstUser: data?.first_user ?? false,
     emailEnabled: data?.email_enabled ?? true,
     // pending, not loading: while the persisted cache restores, the query is
     // neither fetching nor answered, and a gate must not read that as "off"

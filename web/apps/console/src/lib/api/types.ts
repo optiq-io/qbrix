@@ -37,6 +37,8 @@ export type Edition = "oss" | "cloud";
 /** GET /auth/config — the only unauthenticated view of the deployment */
 export type AuthConfig = {
   signup_open: boolean;
+  /** first-user mode and nobody has registered: the next person becomes admin and sign-up closes */
+  first_user: boolean;
   edition: Edition;
   email_enabled: boolean;
 };

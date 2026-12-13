@@ -105,7 +105,7 @@ class TestSignupMode:
 
 
 class TestAuthConfig:
-    async def test_needs_no_auth_and_answers_three_fields(
+    async def test_needs_no_auth_and_answers_four_fields(
         self, public_client, monkeypatch
     ):
         _signup_mode(monkeypatch, "open")
@@ -115,6 +115,7 @@ class TestAuthConfig:
         assert response.status_code == 200
         assert response.json() == {
             "signup_open": True,
+            "first_user": False,
             "edition": _op_module.auth_operator.entitlements.edition,
             "email_enabled": True,
         }
@@ -127,6 +128,27 @@ class TestAuthConfig:
         await _register(public_client, "founder@example.com")
 
         assert not (await public_client.get("/api/auth/config")).json()["signup_open"]
+
+    async def test_first_user_holds_until_the_install_is_claimed(
+        self, public_client, monkeypatch
+    ):
+        _signup_mode(monkeypatch, "first-user")
+
+        assert (await public_client.get("/api/auth/config")).json()["first_user"]
+
+        await _register(public_client, "founder@example.com")
+
+        assert not (await public_client.get("/api/auth/config")).json()["first_user"]
+
+    @pytest.mark.parametrize("mode", ["open", "invite-only"])
+    async def test_first_user_is_false_outside_first_user_mode(
+        self, public_client, monkeypatch, mode
+    ):
+        _signup_mode(monkeypatch, mode)
+
+        assert (await public_client.get("/api/auth/config")).json()[
+            "first_user"
+        ] is False
 
     async def test_reports_a_deployment_without_email(self, public_client, monkeypatch):
         service = _op_module.auth_operator._service
