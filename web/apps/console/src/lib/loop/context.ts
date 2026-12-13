@@ -1,4 +1,4 @@
-import type { ChangeDiff } from "@qbrix/ui/next/change";
+import type { ChangeDiff } from "@qbrix/ui/components/change";
 import type { ContextProperty, ContextSchema, LoopContextRead } from "@/lib/api/types";
 import { MAX_CONTEXT_DIM, schemaWidth } from "../api/types";
 

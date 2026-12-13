@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { useFrozen } from "@qbrix/ui/next/offline";
+import { useFrozen } from "@qbrix/ui/components/offline";
 import { routes } from "@/config/routes";
 import { isWarning } from "@/lib/alert/alert";
 import { useAuth } from "@/lib/auth/context";

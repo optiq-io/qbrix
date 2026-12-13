@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useMemo, useState } from "react";
-import { ShareChart } from "@qbrix/ui/next/share-chart";
+import { ShareChart } from "@qbrix/ui/components/share-chart";
 import { Header } from "@/components/header/header";
 import { alertEvents, alertPins, warnedSince } from "@/lib/alert/alert";
 import type { Alert, ChangeEntry, Loop, LoopMilestone, LoopResults, MentionEntry, ResultsRange } from "@/lib/api/types";

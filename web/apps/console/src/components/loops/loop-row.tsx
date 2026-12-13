@@ -1,7 +1,7 @@
 import { format } from "date-fns";
-import { ActorMark, LoopRef, actorName } from "@qbrix/ui/next/entity";
-import type { ListColumn } from "@qbrix/ui/next/list";
-import { StateBadge, StateDot } from "@qbrix/ui/next/state";
+import { ActorMark, LoopRef, actorName } from "@qbrix/ui/components/entity";
+import type { ListColumn } from "@qbrix/ui/components/list";
+import { StateBadge, StateDot } from "@qbrix/ui/components/state";
 import type { ChangeEntry, LoopListItem, WeekSummary } from "@/lib/api/types";
 import { actorOf } from "@/lib/loop/event";
 import { weekShare, type WeekShare } from "@/lib/loop/happened";

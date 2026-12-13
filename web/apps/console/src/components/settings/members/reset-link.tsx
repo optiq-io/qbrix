@@ -1,7 +1,7 @@
 "use client";
 
 import { format } from "date-fns";
-import { Button } from "@qbrix/ui/next/button";
+import { Button } from "@qbrix/ui/components/button";
 import type { ResetLink } from "@/lib/api/types";
 import { SecretLine, SecretPanel } from "../secret";
 

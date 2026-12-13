@@ -1,5 +1,5 @@
 import { addDays, format, isSameDay, subDays } from "date-fns";
-import type { State } from "@qbrix/ui/next/state";
+import type { State } from "@qbrix/ui/components/state";
 import type { Webhook, WebhookDelivery } from "@/lib/api/types";
 
 const DAY_MS = 24 * 60 * 60 * 1000;

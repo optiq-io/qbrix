@@ -1,4 +1,4 @@
-import type { State } from "@qbrix/ui/next/state";
+import type { State } from "@qbrix/ui/components/state";
 import type { Loop, LoopResults } from "@/lib/api/types";
 import type { LoopStatus } from "@/lib/header/status";
 

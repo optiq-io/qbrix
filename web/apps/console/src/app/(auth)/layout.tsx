@@ -1,5 +1,5 @@
-import { NextRoot } from "@qbrix/ui/next/root";
+import { ConsoleRoot } from "@qbrix/ui/components/root";
 
 export default function AuthLayout({ children }: { children: React.ReactNode }) {
-  return <NextRoot>{children}</NextRoot>;
+  return <ConsoleRoot>{children}</ConsoleRoot>;
 }

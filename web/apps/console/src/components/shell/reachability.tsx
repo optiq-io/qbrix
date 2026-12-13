@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { FrozenProvider, Offline } from "@qbrix/ui/next/offline";
+import { FrozenProvider, Offline } from "@qbrix/ui/components/offline";
 import { auth } from "@/lib/api/auth";
 import { useUnreachableSince } from "@/lib/api/reachability";
 

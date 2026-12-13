@@ -78,7 +78,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   return (
     <ToastContext.Provider value={value}>
       {children}
-      <div data-console="next" className="contents">
+      <div data-console="" className="contents">
         <div className="fixed inset-x-4 bottom-4 z-[100] flex flex-col-reverse gap-2 sm:left-auto sm:w-[360px]">
           {toasts.map((t) => (
             <ToastItem key={t.id} toast={t} dismiss={dismiss} />

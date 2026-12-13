@@ -2,9 +2,9 @@
 
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
-import { buttonClass } from "@qbrix/ui/next/button";
-import { Change } from "@qbrix/ui/next/change";
-import { PHONE_BAR } from "@qbrix/ui/next/sheet";
+import { buttonClass } from "@qbrix/ui/components/button";
+import { Change } from "@qbrix/ui/components/change";
+import { PHONE_BAR } from "@qbrix/ui/components/sheet";
 import { routes } from "@/config/routes";
 import { inbox } from "@/lib/api/inbox";
 import { queryKeys } from "@/lib/api/query-keys";

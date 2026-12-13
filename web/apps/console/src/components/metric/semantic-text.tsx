@@ -1,4 +1,4 @@
-import { GitHubReference } from "@qbrix/ui/next/github";
+import { GitHubReference } from "@qbrix/ui/components/github";
 
 const PULL_REQUEST = /https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/pull\/(\d+)\S*/g;
 

@@ -1,4 +1,4 @@
-import { Button } from "@qbrix/ui/next/button";
+import { Button } from "@qbrix/ui/components/button";
 
 export function AuthorizeFrame({
   workspace,

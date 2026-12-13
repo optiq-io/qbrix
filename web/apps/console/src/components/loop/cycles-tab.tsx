@@ -3,8 +3,8 @@
 import { useMemo } from "react";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { Info, RefreshCw, RotateCcw } from "lucide-react";
-import { Button } from "@qbrix/ui/next/button";
-import { RailLine, TimeRail, type RailEntry } from "@qbrix/ui/next/time-rail";
+import { Button } from "@qbrix/ui/components/button";
+import { RailLine, TimeRail, type RailEntry } from "@qbrix/ui/components/time-rail";
 import { LOOP_CHANGES, loops } from "@/lib/api/loops";
 import { queryKeys } from "@/lib/api/query-keys";
 import type { ChangeEntry, Loop, LoopCycleDetail, LoopResults } from "@/lib/api/types";

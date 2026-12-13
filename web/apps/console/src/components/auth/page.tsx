@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { QbrixMark } from "@qbrix/ui/next/mark";
+import { QbrixMark } from "@qbrix/ui/components/mark";
 import { cn } from "@qbrix/ui/lib/utils";
 import { useDeployment } from "@/lib/deployment";
 

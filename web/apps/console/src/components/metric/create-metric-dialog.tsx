@@ -1,8 +1,8 @@
 "use client";
 
-import { Button } from "@qbrix/ui/next/button";
-import { Dialog } from "@qbrix/ui/next/dialog";
-import { AgentPrompt } from "@qbrix/ui/next/empty";
+import { Button } from "@qbrix/ui/components/button";
+import { Dialog } from "@qbrix/ui/components/dialog";
+import { AgentPrompt } from "@qbrix/ui/components/empty";
 import type { Metric } from "@/lib/api/types";
 import { CREATE_METRIC } from "@/lib/metric/new-metric";
 import { MetricFields, useMetricForm } from "./metric-form";

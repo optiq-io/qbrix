@@ -3,10 +3,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
-import { ObjectPage } from "@qbrix/ui/next/object-page";
-import { useFrozen } from "@qbrix/ui/next/offline";
-import { usePhone } from "@qbrix/ui/next/phone";
-import { CouldntLoad } from "@qbrix/ui/next/page-error";
+import { ObjectPage } from "@qbrix/ui/components/object-page";
+import { useFrozen } from "@qbrix/ui/components/offline";
+import { usePhone } from "@qbrix/ui/components/phone";
+import { CouldntLoad } from "@qbrix/ui/components/page-error";
 import { Header } from "@/components/header/header";
 import { routes } from "@/config/routes";
 import { changes } from "@/lib/api/changes";

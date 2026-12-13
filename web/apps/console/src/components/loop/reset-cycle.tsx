@@ -2,8 +2,8 @@
 
 import { useState } from "react";
 import { RotateCcw } from "lucide-react";
-import { Button } from "@qbrix/ui/next/button";
-import { TextArea } from "@qbrix/ui/next/field";
+import { Button } from "@qbrix/ui/components/button";
+import { TextArea } from "@qbrix/ui/components/field";
 import { loops } from "@/lib/api/loops";
 import type { Loop } from "@/lib/api/types";
 import { resetConsequence } from "@/lib/loop/cycle";

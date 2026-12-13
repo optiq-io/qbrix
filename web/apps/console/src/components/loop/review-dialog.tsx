@@ -1,12 +1,12 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Button } from "@qbrix/ui/next/button";
-import { Dialog } from "@qbrix/ui/next/dialog";
-import { TextArea } from "@qbrix/ui/next/field";
-import { ReviewAnchor, ReviewLine, ReviewRail, ReviewRefusal, type ReviewChoice } from "@qbrix/ui/next/review";
-import { StagedTag } from "@qbrix/ui/next/staged";
-import { applyLabel } from "@qbrix/ui/next/staged-bar";
+import { Button } from "@qbrix/ui/components/button";
+import { Dialog } from "@qbrix/ui/components/dialog";
+import { TextArea } from "@qbrix/ui/components/field";
+import { ReviewAnchor, ReviewLine, ReviewRail, ReviewRefusal, type ReviewChoice } from "@qbrix/ui/components/review";
+import { StagedTag } from "@qbrix/ui/components/staged";
+import { applyLabel } from "@qbrix/ui/components/staged-bar";
 import { routes } from "@/config/routes";
 import type { Loop } from "@/lib/api/types";
 import {

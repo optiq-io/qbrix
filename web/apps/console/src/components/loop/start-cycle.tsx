@@ -3,10 +3,10 @@
 import { useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Plus, RefreshCw, Undo2, X } from "lucide-react";
-import { Button, IconButton } from "@qbrix/ui/next/button";
-import { MonoField, TextArea, TextField } from "@qbrix/ui/next/field";
-import { Picker, type PickerOption } from "@qbrix/ui/next/picker";
-import { StateBadge } from "@qbrix/ui/next/state";
+import { Button, IconButton } from "@qbrix/ui/components/button";
+import { MonoField, TextArea, TextField } from "@qbrix/ui/components/field";
+import { Picker, type PickerOption } from "@qbrix/ui/components/picker";
+import { StateBadge } from "@qbrix/ui/components/state";
 import { cn } from "@qbrix/ui/lib/utils";
 import { engines } from "@/lib/api/engines";
 import { loops } from "@/lib/api/loops";

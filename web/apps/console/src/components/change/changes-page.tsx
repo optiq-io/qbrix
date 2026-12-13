@@ -3,9 +3,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import { ObjectPage } from "@qbrix/ui/next/object-page";
-import { useFrozen } from "@qbrix/ui/next/offline";
-import { CouldntLoad } from "@qbrix/ui/next/page-error";
+import { ObjectPage } from "@qbrix/ui/components/object-page";
+import { useFrozen } from "@qbrix/ui/components/offline";
+import { CouldntLoad } from "@qbrix/ui/components/page-error";
 import { Header } from "@/components/header/header";
 import { routes } from "@/config/routes";
 import { changes } from "@/lib/api/changes";

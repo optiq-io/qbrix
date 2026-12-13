@@ -3,9 +3,9 @@
 import { useEffect, useState } from "react";
 import { notFound, useRouter } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useToast } from "@qbrix/ui/next/toast";
-import { Button } from "@qbrix/ui/next/button";
-import { StagedBar } from "@qbrix/ui/next/staged-bar";
+import { useToast } from "@qbrix/ui/components/toast";
+import { Button } from "@qbrix/ui/components/button";
+import { StagedBar } from "@qbrix/ui/components/staged-bar";
 import { Header } from "@/components/header/header";
 import { useConnections, useMinute } from "@/components/shell/data";
 import { auth } from "@/lib/api/auth";

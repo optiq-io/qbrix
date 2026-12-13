@@ -2,16 +2,16 @@
 
 import { useState } from "react";
 import { Box, Eye, Pause, Tag, Undo2 } from "lucide-react";
-import { Button } from "@qbrix/ui/next/button";
-import { Change, DiffChip, type ChangeActions, type ChangeData } from "@qbrix/ui/next/change";
-import { Note } from "@qbrix/ui/next/empty";
-import { ActorRef, LoopRef, MetricRef, OptionPill, type Actor } from "@qbrix/ui/next/entity";
-import { Health } from "@qbrix/ui/next/health";
-import { FilterChoice, FilterToggle, List, type ListColumn, type ListGroup } from "@qbrix/ui/next/list";
-import { Menu } from "@qbrix/ui/next/menu";
-import { ObjectPage, Property, RailSection, type ObjectTab } from "@qbrix/ui/next/object-page";
-import { Segmented } from "@qbrix/ui/next/segmented";
-import { StateBadge, StateDot } from "@qbrix/ui/next/state";
+import { Button } from "@qbrix/ui/components/button";
+import { Change, DiffChip, type ChangeActions, type ChangeData } from "@qbrix/ui/components/change";
+import { Note } from "@qbrix/ui/components/empty";
+import { ActorRef, LoopRef, MetricRef, OptionPill, type Actor } from "@qbrix/ui/components/entity";
+import { Health } from "@qbrix/ui/components/health";
+import { FilterChoice, FilterToggle, List, type ListColumn, type ListGroup } from "@qbrix/ui/components/list";
+import { Menu } from "@qbrix/ui/components/menu";
+import { ObjectPage, Property, RailSection, type ObjectTab } from "@qbrix/ui/components/object-page";
+import { Segmented } from "@qbrix/ui/components/segmented";
+import { StateBadge, StateDot } from "@qbrix/ui/components/state";
 
 const CLAUDE: Actor = { kind: "connection", name: "Claude Code", onBehalfOf: "Mustafa" };
 const CURSOR: Actor = { kind: "connection", name: "Cursor", onBehalfOf: "Sam" };

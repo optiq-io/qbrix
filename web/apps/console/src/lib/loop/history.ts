@@ -1,4 +1,4 @@
-import type { RailEntry } from "@qbrix/ui/next/time-rail";
+import type { RailEntry } from "@qbrix/ui/components/time-rail";
 import type { HistoryEntry, LoopCycleDetail } from "@/lib/api/types";
 import { WHO_WORDS, type ChangeWho } from "../change/filter";
 import { cycleOf } from "./cycle";

@@ -3,7 +3,7 @@
 import { useId, useMemo } from "react";
 import { format } from "date-fns";
 import { Plus, X } from "lucide-react";
-import { Button, IconButton } from "@qbrix/ui/next/button";
+import { Button, IconButton } from "@qbrix/ui/components/button";
 import { ALWAYS, browserTimezone, isAlways, startsOnLine, type Schedule } from "@/lib/loop/delivery";
 import { RuleLine } from "./rule";
 import { Token, TokenInput, type TokenTone } from "./token";

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { buttonClass } from "@qbrix/ui/next/button";
+import { buttonClass } from "@qbrix/ui/components/button";
 import { Header } from "@/components/header/header";
 import { useMinute, useYourConnections } from "@/components/shell/data";
 import { connectionHealth } from "@/lib/connection/health";

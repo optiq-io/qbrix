@@ -1,6 +1,6 @@
-import { ActorMark } from "@qbrix/ui/next/entity";
-import { StateBadge } from "@qbrix/ui/next/state";
-import { RailLine } from "@qbrix/ui/next/time-rail";
+import { ActorMark } from "@qbrix/ui/components/entity";
+import { StateBadge } from "@qbrix/ui/components/state";
+import { RailLine } from "@qbrix/ui/components/time-rail";
 import { cn } from "@qbrix/ui/lib/utils";
 import type { ChangeEntry, Loop, LoopCycleDetail, LoopResults } from "@/lib/api/types";
 import { cycleDates, cycleFacts, cycleOptions, type CycleOptionRow } from "@/lib/loop/cycle";

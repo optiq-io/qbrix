@@ -1,5 +1,5 @@
 import { addDays, format, isSameDay } from "date-fns";
-import type { Signal } from "@qbrix/ui/next/health";
+import type { Signal } from "@qbrix/ui/components/health";
 import { signalDetail } from "../alert/alert";
 import type {
   AlertSignal,

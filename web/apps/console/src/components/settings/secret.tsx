@@ -1,8 +1,8 @@
 "use client";
 
 import { Copy } from "lucide-react";
-import { Button } from "@qbrix/ui/next/button";
-import { useCopy } from "@qbrix/ui/next/copy";
+import { Button } from "@qbrix/ui/components/button";
+import { useCopy } from "@qbrix/ui/components/copy";
 
 /** holds a secret the API gives only once. what it shows stays out of the query cache */
 export function SecretPanel({ title, children }: { title: string; children: React.ReactNode }) {

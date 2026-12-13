@@ -3,9 +3,9 @@
 import { useState } from "react";
 import Link from "next/link";
 import { TriangleAlert } from "lucide-react";
-import { Button, buttonClass } from "@qbrix/ui/next/button";
-import { TextField } from "@qbrix/ui/next/field";
-import { Notice } from "@qbrix/ui/next/notice";
+import { Button, buttonClass } from "@qbrix/ui/components/button";
+import { TextField } from "@qbrix/ui/components/field";
+import { Notice } from "@qbrix/ui/components/notice";
 import { useDeployment } from "@/lib/deployment";
 import { auth } from "@/lib/api/auth";
 import { resolveApiError } from "@/lib/api/handle-error";

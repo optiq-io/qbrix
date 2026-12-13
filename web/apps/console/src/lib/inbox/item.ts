@@ -1,5 +1,5 @@
 import { differenceInCalendarDays, format, isSameDay } from "date-fns";
-import type { Actor } from "@qbrix/ui/next/entity";
+import type { Actor } from "@qbrix/ui/components/entity";
 import type { Alert, ChangeEntry, Inbox, InboxItem, MentionEntry } from "@/lib/api/types";
 import { alertLine, isOpen, isWarning, recoveredLine } from "../alert/alert";
 import type { EyebrowToken } from "@/lib/header/status";

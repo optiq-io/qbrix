@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useToast } from "@qbrix/ui/next/toast";
+import { useToast } from "@qbrix/ui/components/toast";
 import { queryKeys } from "@/lib/api/query-keys";
 import { ApiError, type LoopServing } from "@/lib/api/types";
 import { useApiErrorToast } from "@/lib/api/use-api-error-toast";

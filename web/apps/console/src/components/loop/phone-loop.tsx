@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
-import { LargerScreen } from "@qbrix/ui/next/larger-screen";
+import { LargerScreen } from "@qbrix/ui/components/larger-screen";
 import { Header } from "@/components/header/header";
 import { isOpen } from "@/lib/alert/alert";
 import type { Alert, ChangeEntry, Loop, LoopMilestone, LoopResults } from "@/lib/api/types";

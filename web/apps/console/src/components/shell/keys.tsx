@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Dialog } from "@qbrix/ui/next/dialog";
+import { Dialog } from "@qbrix/ui/components/dialog";
 import { workspaceSettingsHome, yourSettingsHome } from "@/components/settings/section";
 import { openShortcuts, useOpenRequest } from "./command";
 

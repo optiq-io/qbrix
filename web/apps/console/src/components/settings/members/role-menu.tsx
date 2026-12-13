@@ -2,8 +2,8 @@
 
 import { Check, ChevronDown } from "lucide-react";
 import { cn } from "@qbrix/ui/lib/utils";
-import { PANEL } from "@qbrix/ui/next/overlay";
-import { usePopover } from "@qbrix/ui/next/popover";
+import { PANEL } from "@qbrix/ui/components/overlay";
+import { usePopover } from "@qbrix/ui/components/popover";
 import { ROLES, roleLabel, type Role } from "@/lib/member/member";
 
 export function RoleMenu({

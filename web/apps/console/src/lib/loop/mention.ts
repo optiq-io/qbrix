@@ -1,6 +1,6 @@
 import { format, isSameDay } from "date-fns";
-import type { GitHubState, MentionData } from "@qbrix/ui/next/github";
-import type { RailEntry } from "@qbrix/ui/next/time-rail";
+import type { GitHubState, MentionData } from "@qbrix/ui/components/github";
+import type { RailEntry } from "@qbrix/ui/components/time-rail";
 import type { HistoryEntry, MentionEntry } from "@/lib/api/types";
 
 const SHA_SHOWN = 7;

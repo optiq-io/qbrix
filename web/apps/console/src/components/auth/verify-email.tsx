@@ -3,9 +3,9 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Button, buttonClass } from "@qbrix/ui/next/button";
-import { TextField } from "@qbrix/ui/next/field";
-import { SkeletonText } from "@qbrix/ui/next/skeleton";
+import { Button, buttonClass } from "@qbrix/ui/components/button";
+import { TextField } from "@qbrix/ui/components/field";
+import { SkeletonText } from "@qbrix/ui/components/skeleton";
 import { safeRedirect, withRedirect } from "@/lib/auth/redirect";
 import { useDeployment } from "@/lib/deployment";
 import { auth } from "@/lib/api/auth";

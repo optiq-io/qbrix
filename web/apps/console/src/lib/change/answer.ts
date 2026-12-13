@@ -1,5 +1,5 @@
 import { format, isSameDay } from "date-fns";
-import type { ChangeData } from "@qbrix/ui/next/change";
+import type { ChangeData } from "@qbrix/ui/components/change";
 import type { ChangeEntry, InboxAsked, LoopResults } from "@/lib/api/types";
 import { kindDoing } from "../connection/level";
 import { toChangeData } from "../loop/event";

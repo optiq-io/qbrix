@@ -1,5 +1,5 @@
 import { Timer } from "lucide-react";
-import { Notice } from "@qbrix/ui/next/notice";
+import { Notice } from "@qbrix/ui/components/notice";
 
 /** the pre-auth limiter's 429; the countdown is on the page's button */
 export function TooManyTries() {

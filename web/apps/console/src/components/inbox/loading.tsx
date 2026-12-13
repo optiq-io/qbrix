@@ -1,5 +1,5 @@
-import { ObjectPage } from "@qbrix/ui/next/object-page";
-import { SkeletonBlock, SkeletonText } from "@qbrix/ui/next/skeleton";
+import { ObjectPage } from "@qbrix/ui/components/object-page";
+import { SkeletonBlock, SkeletonText } from "@qbrix/ui/components/skeleton";
 
 export const INBOX_BODY = "flex p-0";
 export const INBOX_LIST = "flex w-[364px] shrink-0 flex-col gap-4 border-r border-n-line-2 p-2 pt-4";

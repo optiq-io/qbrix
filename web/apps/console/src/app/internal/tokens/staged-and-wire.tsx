@@ -2,11 +2,11 @@
 
 import { useState } from "react";
 import { Rocket } from "lucide-react";
-import { Button } from "@qbrix/ui/next/button";
-import { ObjectPage, Property, RailSection, type ObjectTab } from "@qbrix/ui/next/object-page";
-import { Consequence, Staged, StagedPreview, StagedTag } from "@qbrix/ui/next/staged";
-import { StagedBar } from "@qbrix/ui/next/staged-bar";
-import { Wire } from "@qbrix/ui/next/wire";
+import { Button } from "@qbrix/ui/components/button";
+import { ObjectPage, Property, RailSection, type ObjectTab } from "@qbrix/ui/components/object-page";
+import { Consequence, Staged, StagedPreview, StagedTag } from "@qbrix/ui/components/staged";
+import { StagedBar } from "@qbrix/ui/components/staged-bar";
+import { Wire } from "@qbrix/ui/components/wire";
 
 type Staging = { count: number; line: string; refused?: string };
 

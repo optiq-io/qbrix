@@ -2,7 +2,7 @@
 
 import { useId, useState } from "react";
 import { Plus, X } from "lucide-react";
-import { Button, IconButton } from "@qbrix/ui/next/button";
+import { Button, IconButton } from "@qbrix/ui/components/button";
 import type { ContextSchema, DeliveryOperator } from "@/lib/api/types";
 import {
   MAX_CONDITIONS,

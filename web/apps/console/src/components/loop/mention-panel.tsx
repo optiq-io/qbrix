@@ -2,8 +2,8 @@
 
 import { format } from "date-fns";
 import { ArrowUpRight } from "lucide-react";
-import { buttonClass } from "@qbrix/ui/next/button";
-import { GITHUB_GLYPH } from "@qbrix/ui/next/github";
+import { buttonClass } from "@qbrix/ui/components/button";
+import { GITHUB_GLYPH } from "@qbrix/ui/components/github";
 import type { MentionEntry } from "@/lib/api/types";
 import { mentionRef, mentionState } from "@/lib/loop/mention";
 

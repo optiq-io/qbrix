@@ -1,8 +1,8 @@
 "use client";
 
 import { Check, ChevronDown } from "lucide-react";
-import { usePopover } from "@qbrix/ui/next/popover";
-import { PANEL } from "@qbrix/ui/next/overlay";
+import { usePopover } from "@qbrix/ui/components/popover";
+import { PANEL } from "@qbrix/ui/components/overlay";
 import { cn } from "@qbrix/ui/lib/utils";
 import type { Engine } from "@/lib/api/types";
 import { engineLabel, parseSpec } from "@/lib/loop/engine";

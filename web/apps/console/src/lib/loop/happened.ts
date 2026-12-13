@@ -1,4 +1,4 @@
-import { actorName, type Actor } from "@qbrix/ui/next/entity";
+import { actorName, type Actor } from "@qbrix/ui/components/entity";
 import type { Alert, ChangeEntry, LoopListItem, LoopMilestone, WeekSummary } from "@/lib/api/types";
 import { isOpen, recentlyRecovered, recoveryEvent, alertLine } from "../alert/alert";
 import { approvesInline, canAnswer } from "../change/answer";

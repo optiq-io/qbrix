@@ -1,12 +1,11 @@
-/* the next console's tokens. source of truth: next.pen variables, board
-   `14 · Visual system`; each role is named as the design names it, so
-   `$text-2` there is `text-n-text-2` here.
+/* the console's tokens. source of truth: console.pen variables; each role is
+   named as the design names it, so `$text-2` there is `text-n-text-2` here.
 
-   everything lives under `[data-console="next"]`, so today's pages cannot
-   pick up a next value. light and dark are one declaration per role through
+   everything lives under `[data-console]`, so a page outside it cannot pick
+   up a console value. light and dark are one declaration per role through
    light-dark(): the theme is the scope's color-scheme, nothing else. */
 
-[data-console="next"] {
+[data-console] {
   color-scheme: light;
   font-family: var(--font-n-sans);
 
@@ -40,7 +39,7 @@
   --n-new-fg: light-dark(#9C2F86, #E98FD2);
   --n-new-bg: light-dark(#F9E8F5, #37182F);
 
-  /* the set up card: a dawn ground with two glows and the mark's ring. decoration, never state */
+  /* the dawn, on the set up card and the signed-out pages: a ground with two glows and the mark. decoration, never state */
   --n-dawn-from: light-dark(#F6D9C4, #3B2A22);
   --n-dawn-via: light-dark(#FBF3E6, #25211D);
   --n-dawn-to: light-dark(#E7DCF2, #2B2538);
@@ -50,12 +49,12 @@
 }
 
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) [data-console="next"] {
+  :root:not([data-theme="light"]) [data-console] {
     color-scheme: dark;
   }
 }
 
-:root[data-theme="dark"] [data-console="next"] {
+:root[data-theme="dark"] [data-console] {
   color-scheme: dark;
 }
 

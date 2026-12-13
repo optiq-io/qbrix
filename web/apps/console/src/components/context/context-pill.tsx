@@ -1,4 +1,4 @@
-import { StateDot } from "@qbrix/ui/next/state";
+import { StateDot } from "@qbrix/ui/components/state";
 import { cn } from "@qbrix/ui/lib/utils";
 
 /** a context property by name: declared, with whether it arrived in the last 24 hours, or sent and not declared */

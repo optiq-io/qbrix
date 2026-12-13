@@ -1,4 +1,4 @@
-import { StateDot } from "@qbrix/ui/next/state";
+import { StateDot } from "@qbrix/ui/components/state";
 import type { Loop } from "@/lib/api/types";
 import { LOOP_STATE, stateLine } from "@/lib/loop/status";
 

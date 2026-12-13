@@ -1,6 +1,6 @@
 import { format, isSameDay, isSameYear, subDays } from "date-fns";
-import type { ChangeData } from "@qbrix/ui/next/change";
-import type { ListGroup } from "@qbrix/ui/next/list";
+import type { ChangeData } from "@qbrix/ui/components/change";
+import type { ListGroup } from "@qbrix/ui/components/list";
 import type { ChangeEntry } from "@/lib/api/types";
 import { actorOf, toChangeData } from "../loop/event";
 import { isDecisionErrors } from "../loop/pause";

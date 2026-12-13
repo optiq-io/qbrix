@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Consequence } from "@qbrix/ui/next/staged";
+import { Consequence } from "@qbrix/ui/components/staged";
 import type { StagedAction } from "@/lib/loop/action";
 
 /** actions that show their consequence first, one open at a time. `state` is what they

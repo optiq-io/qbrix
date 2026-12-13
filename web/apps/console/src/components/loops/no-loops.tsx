@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { Plus } from "lucide-react";
-import { buttonClass } from "@qbrix/ui/next/button";
-import { Empty } from "@qbrix/ui/next/empty";
+import { buttonClass } from "@qbrix/ui/components/button";
+import { Empty } from "@qbrix/ui/components/empty";
 import { connectClientHref } from "@/components/settings/section";
 import { routes } from "@/config/routes";
 import { claudeCodeLine, mcpUrl } from "@/lib/connection/mcp";

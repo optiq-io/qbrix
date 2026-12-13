@@ -1,6 +1,6 @@
 import { format, isSameDay } from "date-fns";
-import { actorName, type Actor } from "@qbrix/ui/next/entity";
-import { bandShares, rankBands, type ShareBand } from "@qbrix/ui/next/share";
+import { actorName, type Actor } from "@qbrix/ui/components/entity";
+import { bandShares, rankBands, type ShareBand } from "@qbrix/ui/components/share";
 import { alertEvents, alertLine, isOpen } from "../alert/alert";
 import type { Alert, ChangeEntry, LoopLatestChange, LoopListItem, LoopMilestone } from "@/lib/api/types";
 import type { FactValue } from "@/lib/header/fact";

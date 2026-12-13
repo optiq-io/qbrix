@@ -1,5 +1,5 @@
-import { ObjectPage } from "@qbrix/ui/next/object-page";
-import { SkeletonBlock, SkeletonRail, SkeletonText } from "@qbrix/ui/next/skeleton";
+import { ObjectPage } from "@qbrix/ui/components/object-page";
+import { SkeletonBlock, SkeletonRail, SkeletonText } from "@qbrix/ui/components/skeleton";
 
 export const PANEL_RAIL = "w-[400px] bg-n-surface";
 export const PANEL_RAIL_BODY = "p-6 pl-[23px]";

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback } from "react";
-import { useToast } from "@qbrix/ui/next/toast";
+import { useToast } from "@qbrix/ui/components/toast";
 import { resolveApiError } from "./handle-error";
 
 export function useApiErrorToast() {

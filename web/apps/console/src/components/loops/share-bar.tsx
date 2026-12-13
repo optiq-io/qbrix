@@ -1,4 +1,4 @@
-import { HoverCard } from "@qbrix/ui/next/hover-card";
+import { HoverCard } from "@qbrix/ui/components/hover-card";
 import { cn } from "@qbrix/ui/lib/utils";
 import type { ShareSegment } from "@/lib/loop/list";
 
