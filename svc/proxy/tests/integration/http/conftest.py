@@ -365,6 +365,7 @@ async def wired_app(
     )
     from proxysvc.transport.http.router.github import set_proxy_service as set_github
     from proxysvc.transport.http.router.key import set_proxy_service as set_key
+    from proxysvc.transport.http.router.agent import set_proxy_service as set_agent
     from proxysvc.transport.mcp.server import set_proxy_service as set_mcp
 
     test_settings = _make_test_settings()
@@ -427,6 +428,7 @@ async def wired_app(
     set_webhook(svc)
     set_github(svc)
     set_key(svc)
+    set_agent(svc)
     set_oauth(svc)
     set_mcp(svc)
 

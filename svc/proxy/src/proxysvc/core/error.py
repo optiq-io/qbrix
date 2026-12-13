@@ -284,3 +284,24 @@ class GitHubStateError(BaseAPIError):
 
 class GitHubSignatureError(BaseAPIError):
     """raised when an event isn't signed with the app's webhook secret."""
+
+
+class AgentNotFoundError(BaseAPIError):
+    """raised when the workspace has no agent, not removed, with that id."""
+
+
+class AgentNameError(BaseAPIError):
+    """raised when an agent's name is empty or too long."""
+
+
+class AgentNameTakenError(BaseAPIError):
+    """raised when another agent in the workspace has that name."""
+
+
+class AgentOwnerError(BaseAPIError):
+    """raised when an agent's owner isn't an active member of the workspace."""
+
+
+class AgentUnavailableError(BaseAPIError):
+    """raised when an agent can't act: it was removed, or its owner is
+    deactivated."""

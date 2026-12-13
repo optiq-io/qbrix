@@ -14,6 +14,7 @@ from proxysvc.transport.http.auth.dependencies import get_current_tenant_id
 from proxysvc.transport.http.auth.dependencies import require_scopes
 from proxysvc.transport.http.exception import SummaryRangeException
 from proxysvc.transport.http.router.change import ChangeCounts
+from proxysvc.transport.http.router.loop import AgentRef
 from proxysvc.transport.http.router.loop import Alert
 from proxysvc.transport.http.router.loop import HistoryEntry
 from proxysvc.transport.http.router.loop import Who
@@ -61,6 +62,7 @@ class ShareThenNow(BaseModel):
 class ChangesByWho(BaseModel):
     who: Who
     via: Optional[str] = None
+    agent: Optional[AgentRef] = None
     count: int
     changes: list[HistoryEntry]
 

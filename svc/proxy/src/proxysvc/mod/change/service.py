@@ -256,6 +256,8 @@ async def workspace_rows(
         [c.actor_user_id for c in changes]
         + [c.decided_by_user_id for c in changes if c.decided_by_user_id]
         + [u.actor_user_id for u in undoers.values()],
+        [c.agent_id or "" for c in changes]
+        + [u.agent_id or "" for u in undoers.values()],
     )
     loops = await LoopRepository(session, tenant_id).names(
         {c.target_id for c in changes if c.target_type == "loop"}
@@ -529,25 +531,35 @@ class ChangeService:
                 return None
             _check_answerable(change, actor)
             undone = await repo.get(change.undoes_id) if change.undoes_id else None
-        if raise_level:
+        if raise_level and not change.agent_id:
             await self._connections.levels(
                 tenant_id, change.connection_id, user_id=actor.user_id, role=role
             )
 
-        connection = replace(
-            Actor.connection(
+        as_actor = (
+            Actor.agent(
+                change.actor_user_id,
+                agent_id=change.agent_id,
+                agent_name=change.client_name or "",
+                request_id=actor.request_id,
+            )
+            if change.agent_id
+            else Actor.connection(
                 change.actor_user_id,
                 connection_id=change.connection_id,
                 client_name=change.client_name or "",
                 request_id=actor.request_id,
-            ),
+            )
+        )
+        rerun = replace(
+            as_actor,
             level=change.level,
             approval=Approval(change_id=change.id, user_id=actor.user_id, where=where),
         )
         try:
             if undone is not None:
                 made = await self.undo(
-                    tenant_id, undone.id, actor=connection, reason=change.reason
+                    tenant_id, undone.id, actor=rerun, reason=change.reason
                 )
             else:
                 made = await self._make(
@@ -555,7 +567,7 @@ class ChangeService:
                     change.kind,
                     change.target_id,
                     change.proposal or {},
-                    actor=connection,
+                    actor=rerun,
                     reason=change.reason,
                     evidence=change.evidence,
                 )
@@ -573,7 +585,7 @@ class ChangeService:
                 tenant_id, change, f"the {change.target_type} is gone"
             )
 
-        if raise_level:
+        if raise_level and not change.agent_id:
             await self._connections.set_levels(
                 tenant_id,
                 change.connection_id,

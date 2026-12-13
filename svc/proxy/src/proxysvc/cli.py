@@ -78,6 +78,7 @@ def build_http_server(settings: ProxySettings, runtime: ProxyRuntime) -> uvicorn
     )
     from proxysvc.transport.http.router.github import set_proxy_service as set_github
     from proxysvc.transport.http.router.key import set_proxy_service as set_key
+    from proxysvc.transport.http.router.agent import set_proxy_service as set_agent
     from proxysvc.transport.mcp.server import set_proxy_service as set_mcp
 
     for wire in (
@@ -97,6 +98,7 @@ def build_http_server(settings: ProxySettings, runtime: ProxyRuntime) -> uvicorn
         set_webhook,
         set_github,
         set_key,
+        set_agent,
         set_oauth,
         set_mcp,
     ):

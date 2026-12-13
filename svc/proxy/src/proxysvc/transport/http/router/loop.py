@@ -403,6 +403,11 @@ class Via(BaseModel):
     client: Optional[str] = None
 
 
+class AgentRef(BaseModel):
+    id: str
+    name: str
+
+
 class Decision(BaseModel):
     answer: Literal["approved", "declined"]
     who: Who
@@ -423,6 +428,7 @@ class HistoryEntry(BaseModel):
     status: ChangeStatus
     who: Who
     via: Optional[Via] = None
+    agent: Optional[AgentRef] = None
     reason: Optional[str] = None
     evidence: Optional[dict[str, Any]] = None
     note: Optional[str] = None
@@ -441,9 +447,10 @@ class ChangeTarget(BaseModel):
 
 
 class ActorMark(BaseModel):
-    kind: Literal["member", "connection", "qbrix"]
+    kind: Literal["member", "connection", "agent", "qbrix"]
     name: Optional[str] = None
     on_behalf_of: Optional[str] = None
+    owner: Optional[str] = None
     via: Optional[str] = None
 
 
@@ -785,7 +792,9 @@ async def list_cycles(
 async def loop_history(
     loop: str,
     show: HistoryShow = "all",
-    who: Optional[list[Literal["member", "connection", "qbrix"]]] = Query(default=None),
+    who: Optional[list[Literal["member", "connection", "agent", "qbrix"]]] = Query(
+        default=None
+    ),
     status: Optional[list[ChangeStatus]] = Query(default=None),
     cursor: Optional[str] = None,
     limit: int = Query(default=PAGE_LIMIT, ge=1, le=PAGE_LIMIT_MAX),
@@ -821,7 +830,9 @@ async def loop_history(
 )
 async def loop_history_counts(
     loop: str,
-    who: Optional[list[Literal["member", "connection", "qbrix"]]] = Query(default=None),
+    who: Optional[list[Literal["member", "connection", "agent", "qbrix"]]] = Query(
+        default=None
+    ),
     status: Optional[list[ChangeStatus]] = Query(default=None),
     tenant_id: str = Depends(get_current_tenant_id),
     _scoped=Depends(require_scopes(["loop:read"])),

@@ -6,7 +6,7 @@ from typing import Literal
 
 from qbrixlog.context import generate_request_id
 
-ActorKind = Literal["member", "connection", "qbrix"]
+ActorKind = Literal["member", "connection", "agent", "qbrix"]
 
 _REQUEST_ID = re.compile(r"[A-Za-z0-9._-]{1,64}")
 
@@ -25,8 +25,10 @@ class Approval:
 class Actor:
     """who makes a write, and through what.
 
-    a connection always acts for a member, so user_id is set for every kind
-    but qbrix. request_id is the transport request's id, not a selection's.
+    a connection acts for a member and an agent for its owner, so user_id is
+    set for every kind but qbrix. an agent's name rides in client_name, as the
+    name it had when it acted. request_id is the transport request's id, not a
+    selection's.
     level is a connection's autonomy for the kind it is making: at "ask", the
     write is recorded as waiting and applies nothing, unless it carries the
     approval.
@@ -37,6 +39,7 @@ class Actor:
     connection_id: str = ""
     client_name: str = ""
     api_key_id: str = ""
+    agent_id: str = ""
     request_id: str = ""
     level: str = ""
     approval: Approval | None = None
@@ -66,6 +69,23 @@ class Actor:
             user_id=user_id,
             connection_id=connection_id,
             client_name=client_name,
+            request_id=request_id,
+        )
+
+    @classmethod
+    def agent(
+        cls,
+        owner_id: str,
+        *,
+        agent_id: str,
+        agent_name: str,
+        request_id: str = "",
+    ) -> Actor:
+        return cls(
+            kind="agent",
+            user_id=owner_id,
+            agent_id=agent_id,
+            client_name=agent_name,
             request_id=request_id,
         )
 

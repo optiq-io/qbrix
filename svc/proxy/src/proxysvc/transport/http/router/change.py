@@ -74,6 +74,7 @@ class ChangePage(BaseModel):
 class CountsByWho(BaseModel):
     member: int
     connection: int
+    agent: int
     qbrix: int
 
 
@@ -108,7 +109,9 @@ class DeclineRequest(BaseModel):
     response_model=ChangePage,
 )
 async def list_changes(
-    who: Optional[list[Literal["member", "connection", "qbrix"]]] = Query(default=None),
+    who: Optional[list[Literal["member", "connection", "agent", "qbrix"]]] = Query(
+        default=None
+    ),
     kind: Optional[list[str]] = Query(default=None),
     loop: Optional[str] = None,
     metric: Optional[str] = None,
@@ -150,7 +153,9 @@ async def list_changes(
     response_model=ChangeCounts,
 )
 async def count_changes(
-    who: Optional[list[Literal["member", "connection", "qbrix"]]] = Query(default=None),
+    who: Optional[list[Literal["member", "connection", "agent", "qbrix"]]] = Query(
+        default=None
+    ),
     kind: Optional[list[str]] = Query(default=None),
     loop: Optional[str] = None,
     metric: Optional[str] = None,

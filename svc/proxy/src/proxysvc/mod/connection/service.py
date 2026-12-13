@@ -4,7 +4,6 @@ import logging
 import time
 from collections.abc import Mapping
 from dataclasses import dataclass
-from dataclasses import replace
 from datetime import datetime
 from datetime import timezone
 
@@ -23,6 +22,7 @@ from proxysvc.core.error import ConnectionNotFoundError
 from proxysvc.core.error import ConnectionRateLimitedError
 from proxysvc.core.error import ConnectionTokenInvalidError
 from proxysvc.core.error import OAuthError
+from proxysvc.core.principal import Principal
 from proxysvc.mod.auth.limit import count_this_minute
 from proxysvc.mod.auth.model import Role
 from proxysvc.mod.change.repository import ChangeRepository
@@ -70,24 +70,7 @@ class IssuedTokens:
         }
 
 
-@dataclass(frozen=True, slots=True)
-class ConnectionPrincipal:
-    """who a connection's token acts for, with the person's role and the
-    connection's levels as they are now."""
-
-    actor: Actor
-    tenant_id: str
-    role: str
-    levels: Mapping[str, str]
-
-    def level(self, kind: str) -> autonomy.Level:
-        return autonomy.level_of(kind, self.levels)
-
-    def acting(self, kind: str, *also: str) -> Actor:
-        """the connection's actor for one change, at its level for the kind,
-        or the strictest of the kinds a change is also."""
-        level = max((self.level(k) for k in (kind, *also)), key=autonomy.LEVELS.index)
-        return replace(self.actor, level=level)
+ConnectionPrincipal = Principal
 
 
 class ConnectionService:
