@@ -27,7 +27,7 @@ def upgrade() -> None:
         ),
         sa.Column("name", sa.String(64), nullable=False),
         sa.Column("description", sa.Text(), nullable=False),
-        sa.Column("owner_id", sa.String(32), sa.ForeignKey("users.id"), nullable=False),
+        sa.Column("owner_id", sa.String(32), nullable=False),
         sa.Column("created_by_id", sa.String(64), nullable=True),
         sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
         sa.Column("updated_at", sa.DateTime(timezone=True), nullable=False),

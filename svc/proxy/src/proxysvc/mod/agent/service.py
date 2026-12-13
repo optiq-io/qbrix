@@ -138,7 +138,8 @@ class AgentService:
                         at=now,
                         detail={"before": before, "after": description},
                     )
-            agent.updated_at = now
+            if session.is_modified(agent):
+                agent.updated_at = now
             try:
                 await session.flush()
             except IntegrityError as e:

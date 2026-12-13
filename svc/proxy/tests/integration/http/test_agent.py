@@ -285,14 +285,15 @@ class TestEvents:
     async def test_a_patch_of_both_adds_two_and_of_nothing_changed_adds_none(self, api):
         created = await _create(api)
 
-        await api.patch(
+        first = await api.patch(
             f"/api/v1/agents/{created['id']}",
             json={"name": "optiq2", "description": "other"},
         )
-        await api.patch(
+        again = await api.patch(
             f"/api/v1/agents/{created['id']}",
             json={"name": "optiq2", "description": "other"},
         )
+        assert again.json()["updated_at"] == first.json()["updated_at"]
 
         events = await _events(api, created["id"])
         assert sorted(e["what"] for e in events) == [
@@ -607,6 +608,19 @@ class TestPrincipal:
 
         with pytest.raises(AgentUnavailableError):
             await wired_app.svc.agents.principal(TENANT, created["id"])
+
+    async def test_its_owner_can_delete_their_account(
+        self, wired_app, api, enforce_foreign_keys
+    ):
+        created = await _create(api)
+
+        async with get_session() as session:
+            await session.delete(await session.get(User, BEN))
+
+        with pytest.raises(AgentUnavailableError):
+            await wired_app.svc.agents.principal(TENANT, created["id"])
+        found = (await api.get(f"/api/v1/agents/{created['id']}")).json()
+        assert found["owner"] == {"id": BEN, "name": "former member", "active": False}
 
     async def test_an_unknown_agent_is_not_found(self, wired_app, api):
         created = await _create(api)

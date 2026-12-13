@@ -1485,7 +1485,8 @@ def register(
             Optional[list[Literal["member", "connection", "agent", "qbrix"]]],
             Field(
                 description="Only changes by people (member), "
-                "through a connected client (connection), or by qbrix."
+                "through a connected client (connection), by an agent a "
+                "member owns (agent), or by qbrix."
             ),
         ] = None,
         kind: Annotated[

@@ -367,9 +367,9 @@ class Agent(Base):
     )
     name: Mapped[str] = mapped_column(String(64), nullable=False)
     description: Mapped[str] = mapped_column(Text, nullable=False, default="")
-    owner_id: Mapped[str] = mapped_column(
-        String(32), ForeignKey("users.id"), nullable=False
-    )
+    # no foreign key: the owner may delete their account, and the agent then
+    # stops until an admin gives it a new owner
+    owner_id: Mapped[str] = mapped_column(String(32), nullable=False)
     created_by_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=lambda: datetime.now(timezone.utc)
