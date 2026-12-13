@@ -11,6 +11,7 @@ import { routes } from "@/config/routes";
 import { loops } from "@/lib/api/loops";
 import { queryKeys } from "@/lib/api/query-keys";
 import type { LaunchRow } from "@/lib/inbox/item";
+import { stepHref } from "@/lib/loop/action";
 import { readiness } from "@/lib/loop/fact";
 import { mentionLabel, mergedLine } from "@/lib/loop/mention";
 
@@ -90,7 +91,7 @@ export function SuggestionBody({ row, canEdit }: { row: LaunchRow; canEdit: bool
 
       <div className="flex flex-wrap items-center gap-2">
         {canEdit && draft && (
-          <Link href={`${routes.loop(loopKey)}?launch`} className={buttonClass("primary", "md")}>
+          <Link href={stepHref(loopKey, "launch")} className={buttonClass("primary", "md")}>
             <Rocket size={13} />
             Launch…
           </Link>

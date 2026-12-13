@@ -4,14 +4,15 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
 const FOCUSABLE =
-  'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+  'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]';
+const UNTABBABLE = '[tabindex="-1"]';
 
 export const SCRIM = "bg-[#19191866]";
 
 export const PANEL = "rounded-n-panel border border-n-line bg-n-surface";
 
 export function focusables(root: HTMLElement): HTMLElement[] {
-  return Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE));
+  return Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE)).filter((element) => !element.matches(UNTABBABLE));
 }
 
 /** escape, a tab trap, the scroll lock, and focus in on open and back on close */

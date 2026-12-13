@@ -11,7 +11,7 @@ The console is where people see what qbrix and their agents are doing, and where
 The sidebar holds everything:
 
 - **The workspace**, at the top. Its menu says who the workspace is: the edition, how many members it has, your role and the version qbrix runs. When part of the install isn't answering or learning is behind, a line there says so. It leads to the workspace's settings, members, keys, alerts and GitHub, and for admins to inviting people and the workspace's connections.
-- **Search or do**, which opens with `⌘K` (`Ctrl K` elsewhere): go to any page, or start a new loop.
+- **Search or do**, which opens with `⌘K` (`Ctrl K` elsewhere). See [Search or do](#search-or-do) below.
 - **Inbox**, with a count of what waits on you.
 - **Loops**, **Metrics** and **Changes**.
 - **Pinned**: the loops and metrics you pinned from their menus, with their state. Pins are yours alone.
@@ -23,6 +23,15 @@ The sidebar holds everything:
 | `G` then `W` | Workspace settings |
 | `G` then `Y` | Your settings |
 | `?` | Keyboard shortcuts |
+
+### Search or do
+
+Search or do gets you somewhere and starts something, by keyboard, from any page:
+
+- **On a loop's page** it opens inside that loop, its name in the field. It lists what you can do to the loop in its state, its tabs, and its changes. `⌫` on an empty field leaves the loop and searches everything.
+- **Anywhere else** it searches loops and metrics by name or key, and settings pages by name. A change is reached through its loop or metric: "Changes to Checkout headline" opens [Changes](#changes) filtered to that loop.
+- **`→` on a loop** steps inside it, so you can resume a paused loop without opening it first. `⌫` takes you back to your search.
+- **Actions open their step.** Pause…, Resume…, Commit…, Start a new cycle… and the rest open the loop's page with the same step its own button opens, so you see what it will do before it applies. Pin, Unpin and Copy link act at once. A viewer opens things but sees no actions.
 
 The console asks for a larger screen, except where you'd answer something away from your desk: the inbox, a change's page and a loop's page work on a phone.
 

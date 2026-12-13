@@ -76,6 +76,7 @@ export function HistoryTab({
   filters,
   selection,
   canEdit,
+  noteAsked,
   now,
   more,
   loadingMore,
@@ -91,12 +92,17 @@ export function HistoryTab({
   filters: HistoryFilters;
   selection: HistorySelection;
   canEdit: boolean;
+  /** counts the times the composer was asked for from the address, so each ask opens it */
+  noteAsked: number;
   now: number;
   more: boolean;
   loadingMore: boolean;
   onLoadMore: () => void;
 }) {
   const [writing, setWriting] = useState(false);
+  useEffect(() => {
+    if (noteAsked > 0) setWriting(true);
+  }, [noteAsked]);
   const running = Boolean(loop.cycle && !loop.cycle.ended_at);
   const sections = useMemo(() => historySections(entries, cycles), [entries, cycles]);
   const rail = useMemo(() => historyRail(sections, running, now), [sections, running, now]);

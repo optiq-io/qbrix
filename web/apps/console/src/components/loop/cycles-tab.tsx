@@ -9,12 +9,12 @@ import { LOOP_CHANGES, loops } from "@/lib/api/loops";
 import { queryKeys } from "@/lib/api/query-keys";
 import type { ChangeEntry, Loop, LoopCycleDetail, LoopResults } from "@/lib/api/types";
 import type { LoopStatus } from "@/lib/header/status";
+import type { StagedAction } from "@/lib/loop/action";
 import { cycleActions, cycleStories } from "@/lib/loop/cycle";
 import { toRailEntry } from "@/lib/loop/event";
 import { nowLine } from "@/lib/loop/fact";
 import { CycleCard, cycleRailKey } from "./cycle-card";
 import { ResetCycle } from "./reset-cycle";
-import type { StagedAction } from "./staged-action";
 import { StartCycle } from "./start-cycle";
 import { TitleLine } from "./title-line";
 

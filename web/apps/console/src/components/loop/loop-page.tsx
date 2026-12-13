@@ -32,6 +32,7 @@ import {
 } from "@/lib/api/types";
 import { useAuth } from "@/lib/auth/context";
 import { statusRow } from "@/lib/header/status";
+import { askedStep, DO_PARAM, type LoopTab } from "@/lib/loop/action";
 import { addressedEntry, parseHistoryFilters, type HistoryFilters, type HistoryOpen } from "@/lib/loop/history";
 import { pauseOf } from "@/lib/loop/pause";
 import { activeEdits, stagedOn } from "@/lib/loop/edits";
@@ -75,14 +76,12 @@ function useResults(key: string, range: ResultsRange, enabled: boolean, keepPrev
   });
 }
 
-export type LoopTab = "overview" | "brief" | "delivery" | "cycles" | "history";
-
 export function LoopPage({ loopKey, tab }: { loopKey: string; tab: LoopTab }) {
   const [range, setRange] = useState<ResultsRange>("cycle");
   const params = useSearchParams();
   const filters = useMemo(() => parseHistoryFilters(params), [params]);
   const addressed = useMemo(() => (tab === "history" ? addressedEntry(params) : null), [tab, params]);
-  const launchAsked = tab === "overview" && params.has("launch");
+  const asked = params.get(DO_PARAM);
   const phone = usePhone();
 
   const detail = useQuery({
@@ -235,7 +234,7 @@ export function LoopPage({ loopKey, tab }: { loopKey: string; tab: LoopTab }) {
       mentions={mentions.data ?? []}
       milestones={milestones.data ?? []}
       alerts={loopAlerts.data ?? []}
-      launchAsked={launchAsked}
+      asked={asked}
       now={now}
     />
   );
@@ -257,7 +256,7 @@ function LoopFrame({
   mentions,
   milestones,
   alerts,
-  launchAsked,
+  asked,
   now,
 }: Omit<
   React.ComponentProps<typeof LoopOverview>,
@@ -279,17 +278,20 @@ function LoopFrame({
     onLoadMore: () => void;
   };
   loop: Loop;
-  /** the inbox's Launch: open the draft's launch confirmation once */
-  launchAsked: boolean;
+  /** `?do=`: a step another page asked this one to open, such as the palette's Pause… */
+  asked: string | null;
 }) {
   const { user } = useAuth();
   const { staging, actionRef, triggerRef, open, cancel, finish } = useStagedAction(loop.state);
   const canEdit = user?.role !== "viewer";
+  const [noteAsked, setNoteAsked] = useState(0);
   useEffect(() => {
-    if (!launchAsked) return;
-    if (canEdit && loop.state === "draft") open("launch");
-    window.history.replaceState(null, "", routes.loop(loop.key));
-  }, [launchAsked, canEdit, loop.state, loop.key, open]);
+    if (asked === null) return;
+    const step = askedStep(asked, tab, { state: loop.state, paused_from: loop.paused_from }, canEdit);
+    if (step === "note") setNoteAsked((count) => count + 1);
+    else if (step) open(step);
+    window.history.replaceState(null, "", window.location.pathname);
+  }, [asked, tab, loop.state, loop.paused_from, canEdit, open]);
   const { edits: staged } = useStagedEdits();
   const edits = useMemo(() => activeEdits(staged), [staged]);
   const check = useEditsCheck(loop, edits, canEdit);
@@ -443,6 +445,7 @@ function LoopFrame({
           filters={history.filters}
           selection={selection}
           canEdit={canEdit}
+          noteAsked={noteAsked}
           now={now}
           more={history.more}
           loadingMore={history.loadingMore}
