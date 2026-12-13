@@ -26,6 +26,13 @@ export function isSettingsScope(value: string): value is SettingsScope {
   return value === "you" || value === "workspace";
 }
 
+/** where a settings path points: `/settings/{scope}/{section}/{id}`; no scope for any other path */
+export function settingsAt(pathname: string): { scope?: SettingsScope; slug?: string; id?: string } {
+  const [, root, scope, slug, id] = pathname.split("/");
+  if (root !== "settings" || !scope || !isSettingsScope(scope)) return {};
+  return { scope, slug, id };
+}
+
 export function visibleSections(scope: SettingsScope, role: User["role"] | undefined): SettingsSection[] {
   return settingsSections[scope].filter((section) => !section.admin || role === "admin");
 }
