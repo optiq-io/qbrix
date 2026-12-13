@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { LoopResults } from "@/lib/api/types";
-import { loopStatus } from "./status";
+import { loopStatus, stateLine } from "./status";
 
 const LIFT = { value: null, early: true, since: "", until: "" };
 
@@ -28,5 +28,12 @@ describe("loopStatus", () => {
   it("leaves a draft and a paused loop as they are", () => {
     expect(loopStatus("draft", undefined)).toBe("draft");
     expect(loopStatus("paused", results(0, null))).toBe("paused");
+  });
+});
+
+describe("stateLine", () => {
+  it("is the state, with the cycle once there is one", () => {
+    expect(stateLine({ state: "live", cycle: { number: 2 } as never })).toBe("Live · cycle 2");
+    expect(stateLine({ state: "draft", cycle: null })).toBe("Draft");
   });
 });

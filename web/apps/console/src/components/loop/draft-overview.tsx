@@ -11,10 +11,11 @@ import { routes } from "@/config/routes";
 import { loops } from "@/lib/api/loops";
 import { queryKeys } from "@/lib/api/query-keys";
 import type { Loop, LoopResults, MentionEntry } from "@/lib/api/types";
+import type { StagedAction } from "@/lib/loop/action";
 import { deleteConsequence, launchConsequence, readiness, type ReadyCheck } from "@/lib/loop/fact";
 import { mentionLabel } from "@/lib/loop/mention";
 import { host } from "@/lib/webhook/delivery";
-import { StagedPanel, type StagedAction } from "./staged-action";
+import { StagedPanel } from "./staged-action";
 
 export function DraftOverview({
   loop,

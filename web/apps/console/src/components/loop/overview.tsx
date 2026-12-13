@@ -8,6 +8,7 @@ import type { Alert, ChangeEntry, Loop, LoopMilestone, LoopResults, MentionEntry
 import type { HeaderEvent } from "@/lib/header/token";
 import { facts } from "@/lib/header/fact";
 import { eyebrow, type StatusRow, type LoopStatus } from "@/lib/header/status";
+import type { StagedAction } from "@/lib/loop/action";
 import { isQbrixPause, milestoneToHeaderEvent, toHeaderEvent, toPin } from "@/lib/loop/event";
 import { chartCaption, loopCounters, loopFacts } from "@/lib/loop/fact";
 import { newestMergedPullRequest } from "@/lib/loop/mention";
@@ -15,7 +16,6 @@ import type { Pause } from "@/lib/loop/pause";
 import { DraftOverview } from "./draft-overview";
 import { historyRowId, recentEntries, RecentHistory } from "./history";
 import { PausedOverview } from "./paused-overview";
-import type { StagedAction } from "./staged-action";
 import { isStateAction, StateConsequence } from "./state-action";
 
 const RECENT = 5;

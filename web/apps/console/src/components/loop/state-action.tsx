@@ -11,6 +11,7 @@ import { loops } from "@/lib/api/loops";
 import { queryKeys } from "@/lib/api/query-keys";
 import { ApiError, type Loop, type LoopResults, type LoopServing } from "@/lib/api/types";
 import { useApiErrorToast } from "@/lib/api/use-api-error-toast";
+import type { StagedAction } from "@/lib/loop/action";
 import {
   commitConsequence,
   pauseConsequence,
@@ -19,7 +20,7 @@ import {
   retireConsequence,
   servingSentence,
 } from "@/lib/loop/fact";
-import { StagedPanel, type StagedAction } from "./staged-action";
+import { StagedPanel } from "./staged-action";
 
 export type StateAction = Extract<StagedAction, "commit" | "reopen" | "pause" | "retire">;
 
