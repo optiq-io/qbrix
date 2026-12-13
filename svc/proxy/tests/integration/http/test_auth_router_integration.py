@@ -1052,3 +1052,212 @@ class TestResendInvite:
         )
 
         assert response.status_code == 403
+
+
+@pytest_asyncio.fixture
+async def no_email_client(auth_client, monkeypatch) -> AsyncClient:
+    """an install that sends no email."""
+    from proxysvc.core.email import EmailService
+    from proxysvc.core.email import NullSender
+
+    service = _op_module.auth_operator._service
+    monkeypatch.setattr(service, "_email", EmailService(NullSender()))
+    return auth_client
+
+
+def _token_of(link: dict) -> str:
+    return link["reset_url"].split("token=", 1)[1]
+
+
+async def _reset_link(client: AsyncClient, header: dict, user_id: str):
+    return await client.post(f"/api/auth/users/{user_id}/reset-link", headers=header)
+
+
+async def _reset(client: AsyncClient, token: str, password: str):
+    return await client.post(
+        "/api/auth/reset-password", json={"token": token, "new_password": password}
+    )
+
+
+async def _login(client: AsyncClient, email: str, password: str):
+    return await client.post(
+        "/api/auth/login", json={"email": email, "password": password}
+    )
+
+
+class TestResetLink:
+    async def test_a_member_sets_a_new_password_from_an_admins_link_once(
+        self, no_email_client: AsyncClient, app_with_db
+    ):
+        alice = await _admin(no_email_client, "alice@example.com")
+        bob = await _invite_and_accept(
+            no_email_client, alice["header"], "bob@example.com", "member"
+        )
+
+        made = await _reset_link(no_email_client, alice["header"], bob["id"])
+
+        assert made.status_code == 201, made.text
+        link = made.json()
+        assert "/reset-password?token=" in link["reset_url"]
+        redis = _op_module.auth_operator._service._redis.client
+        ttl = await redis.ttl(f"qbrix:password_reset:{_token_of(link)}")
+        assert 86000 < ttl <= 86400
+
+        assert (
+            await _reset(no_email_client, _token_of(link), "new-pw-1")
+        ).status_code == 200
+        assert (
+            await _login(no_email_client, "bob@example.com", "new-pw-1")
+        ).status_code == 200
+        assert (
+            await _login(no_email_client, "bob@example.com", "pw-123456")
+        ).status_code == 401
+
+        again = await _reset(no_email_client, _token_of(link), "new-pw-2")
+        assert again.status_code == 400
+
+    async def test_a_newer_link_ends_the_older_one(
+        self, no_email_client: AsyncClient, app_with_db
+    ):
+        alice = await _admin(no_email_client, "alice@example.com")
+        bob = await _invite_and_accept(
+            no_email_client, alice["header"], "bob@example.com", "member"
+        )
+
+        first = (await _reset_link(no_email_client, alice["header"], bob["id"])).json()
+        second = (await _reset_link(no_email_client, alice["header"], bob["id"])).json()
+
+        assert (
+            await _reset(no_email_client, _token_of(first), "new-pw-1")
+        ).status_code == 400
+        assert (
+            await _reset(no_email_client, _token_of(second), "new-pw-1")
+        ).status_code == 200
+
+    async def test_another_admins_password_can_be_reset(
+        self, no_email_client: AsyncClient, app_with_db
+    ):
+        alice = await _admin(no_email_client, "alice@example.com")
+        ada = await _invite_and_accept(
+            no_email_client, alice["header"], "ada@example.com", "admin"
+        )
+
+        made = await _reset_link(no_email_client, alice["header"], ada["id"])
+
+        assert made.status_code == 201
+
+    async def test_a_member_cannot_make_one(
+        self, no_email_client: AsyncClient, app_with_db
+    ):
+        alice = await _admin(no_email_client, "alice@example.com")
+        bob = await _invite_and_accept(
+            no_email_client, alice["header"], "bob@example.com", "member"
+        )
+
+        made = await _reset_link(no_email_client, bob["header"], alice["id"])
+
+        assert made.status_code == 403
+
+    async def test_your_own_is_refused(self, no_email_client: AsyncClient, app_with_db):
+        alice = await _admin(no_email_client, "alice@example.com")
+
+        made = await _reset_link(no_email_client, alice["header"], alice["id"])
+
+        assert made.status_code == 400
+        assert made.json()["code"] == "OWN_MEMBERSHIP_UNCHANGEABLE"
+
+    async def test_a_deactivated_person_is_refused(
+        self, no_email_client: AsyncClient, app_with_db
+    ):
+        alice = await _admin(no_email_client, "alice@example.com")
+        bob = await _invite_and_accept(
+            no_email_client, alice["header"], "bob@example.com", "member"
+        )
+        await no_email_client.patch(
+            f"/api/auth/users/{bob['id']}/status",
+            json={"is_active": False},
+            headers=alice["header"],
+        )
+
+        made = await _reset_link(no_email_client, alice["header"], bob["id"])
+
+        assert made.status_code == 409
+        assert made.json()["code"] == "MEMBER_DEACTIVATED"
+
+    async def test_another_workspaces_person_is_not_found(
+        self, no_email_client: AsyncClient, app_with_db
+    ):
+        mallory = await _admin(no_email_client, "mallory@example.com")
+        alice = await _admin(no_email_client, "alice@example.com")
+
+        made = await _reset_link(no_email_client, mallory["header"], alice["id"])
+
+        assert made.status_code == 404
+
+    async def test_an_install_that_sends_email_refuses(
+        self, auth_client: AsyncClient, app_with_db
+    ):
+        alice = await _admin(auth_client, "alice@example.com")
+        bob = await _invite_and_accept(
+            auth_client, alice["header"], "bob@example.com", "member"
+        )
+
+        made = await _reset_link(auth_client, alice["header"], bob["id"])
+
+        assert made.status_code == 409
+        assert made.json()["code"] == "RESET_LINK_UNAVAILABLE"
+
+    async def test_the_log_names_who_but_never_the_link(
+        self, no_email_client: AsyncClient, app_with_db, caplog
+    ):
+        alice = await _admin(no_email_client, "alice@example.com")
+        bob = await _invite_and_accept(
+            no_email_client, alice["header"], "bob@example.com", "member"
+        )
+
+        with caplog.at_level("INFO"):
+            link = (
+                await _reset_link(no_email_client, alice["header"], bob["id"])
+            ).json()
+
+        made = [
+            r.getMessage() for r in caplog.records if "reset link" in r.getMessage()
+        ]
+        assert made == [
+            f"admin {alice['id']} made a password reset link for user {bob['id']} "
+            f"in tenant {(await _stored_user(bob['id'])).tenant_id}"
+        ]
+        assert _token_of(link) not in caplog.text
+
+    async def test_two_requests_holding_one_token_set_one_password(
+        self, no_email_client: AsyncClient, app_with_db
+    ):
+        import asyncio
+
+        alice = await _admin(no_email_client, "alice@example.com")
+        bob = await _invite_and_accept(
+            no_email_client, alice["header"], "bob@example.com", "member"
+        )
+        token = _token_of(
+            (await _reset_link(no_email_client, alice["header"], bob["id"])).json()
+        )
+
+        results = await asyncio.gather(
+            _op_module.auth_operator.reset_password(token, "new-pw-1"),
+            _op_module.auth_operator.reset_password(token, "new-pw-2"),
+        )
+
+        assert sorted(results) == [False, True]
+
+    async def test_reset_password_is_still_rate_limited(
+        self, no_email_client: AsyncClient, app_with_db
+    ):
+        from proxysvc.transport.http.auth import constant
+
+        for _ in range(constant.RESET_IP_PER_MIN):
+            await _reset(no_email_client, "not-a-token", "new-pw-1")
+
+        limited = await _reset(no_email_client, "not-a-token", "new-pw-1")
+
+        assert limited.status_code == 429
+        assert "Retry-After" in limited.headers

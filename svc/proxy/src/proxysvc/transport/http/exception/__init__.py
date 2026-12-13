@@ -22,6 +22,8 @@ from proxysvc.transport.http.exception.base import UserAlreadyExistsException
 from proxysvc.transport.http.exception.base import APIKeyLimitException
 from proxysvc.transport.http.exception.base import OwnMembershipException
 from proxysvc.transport.http.exception.base import LastAdminException
+from proxysvc.transport.http.exception.base import ResetLinkUnavailableException
+from proxysvc.transport.http.exception.base import MemberDeactivatedException
 from proxysvc.transport.http.exception.base import EmailChangeUnavailableException
 from proxysvc.transport.http.exception.base import IncorrectPasswordException
 from proxysvc.transport.http.exception.base import AlreadyMemberException
@@ -94,6 +96,8 @@ __all__ = [
     "APIKeyLimitException",
     "OwnMembershipException",
     "LastAdminException",
+    "ResetLinkUnavailableException",
+    "MemberDeactivatedException",
     "EmailChangeUnavailableException",
     "IncorrectPasswordException",
     "AlreadyMemberException",

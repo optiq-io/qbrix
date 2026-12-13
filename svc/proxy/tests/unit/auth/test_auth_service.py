@@ -692,6 +692,64 @@ class TestAuthServiceRateLimit:
                 await auth_service.check_user_rate_limit("u-1")
 
 
+class TestAuthServicePasswordReset:
+
+    @pytest.mark.asyncio
+    @patch("proxysvc.mod.auth.service.get_session")
+    async def test_an_emailed_link_works_for_fifteen_minutes(
+        self, mock_get_session, auth_service, mock_redis_client
+    ):
+        mock_session = AsyncMock()
+        mock_get_session.return_value.__aenter__ = AsyncMock(return_value=mock_session)
+        mock_get_session.return_value.__aexit__ = AsyncMock(return_value=False)
+        mock_repo = AsyncMock()
+        mock_repo.get_by_email = AsyncMock(return_value=_make_user_record())
+
+        with patch("proxysvc.mod.auth.service.UserRepository", return_value=mock_repo):
+            await auth_service.forgot_password("test@example.com", "http://console")
+
+        key = mock_redis_client.client.set.call_args.args[0]
+        assert key.startswith("qbrix:password_reset:")
+        assert mock_redis_client.client.set.call_args.kwargs["ex"] == 900
+
+    @pytest.mark.asyncio
+    @patch("proxysvc.mod.auth.service.get_session")
+    async def test_the_token_is_taken_before_the_password_is_written(
+        self, mock_get_session, auth_service, mock_redis_client
+    ):
+        mock_redis_client.client.getdel = AsyncMock(return_value="u-1")
+        mock_session = AsyncMock()
+        mock_get_session.return_value.__aenter__ = AsyncMock(return_value=mock_session)
+        mock_get_session.return_value.__aexit__ = AsyncMock(return_value=False)
+        mock_repo = AsyncMock()
+        mock_repo.update = AsyncMock(return_value=_make_user_record())
+
+        with patch("proxysvc.mod.auth.service.UserRepository", return_value=mock_repo):
+            result = await auth_service.reset_password("tok-1", "new-pw-1")
+
+        assert result is True
+        mock_redis_client.client.getdel.assert_awaited_once_with(
+            "qbrix:password_reset:tok-1"
+        )
+
+    @pytest.mark.asyncio
+    @patch("proxysvc.mod.auth.service.get_session")
+    async def test_a_deleted_person_is_not_reset(
+        self, mock_get_session, auth_service, mock_redis_client
+    ):
+        mock_redis_client.client.getdel = AsyncMock(return_value="u-gone")
+        mock_session = AsyncMock()
+        mock_get_session.return_value.__aenter__ = AsyncMock(return_value=mock_session)
+        mock_get_session.return_value.__aexit__ = AsyncMock(return_value=False)
+        mock_repo = AsyncMock()
+        mock_repo.update = AsyncMock(return_value=None)
+
+        with patch("proxysvc.mod.auth.service.UserRepository", return_value=mock_repo):
+            result = await auth_service.reset_password("tok-1", "new-pw-1")
+
+        assert result is False
+
+
 class TestAuthServiceEmailVerification:
 
     @pytest.mark.asyncio

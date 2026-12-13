@@ -18,6 +18,7 @@ import type {
   InviteListResponse,
   InviteAcceptRequest,
   InviteValidationResponse,
+  ResetLink,
 } from "./types";
 
 export function redirectToLogin(): void {
@@ -102,6 +103,12 @@ export const auth = {
     return apiFetch<User>(`/auth/users/${userId}/status`, {
       method: "PATCH",
       body: JSON.stringify(data),
+    });
+  },
+
+  async makeResetLink(userId: string): Promise<ResetLink> {
+    return apiFetch<ResetLink>(`/auth/users/${userId}/reset-link`, {
+      method: "POST",
     });
   },
 

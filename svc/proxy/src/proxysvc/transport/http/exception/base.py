@@ -212,6 +212,20 @@ class LastAdminException(ConflictException):
     code = "LAST_ADMIN"
 
 
+class ResetLinkUnavailableException(ConflictException):
+    """an admin making a reset link on an install that sends email."""
+
+    detail = "this install sends email, so people reset their own password"
+    code = "RESET_LINK_UNAVAILABLE"
+
+
+class MemberDeactivatedException(ConflictException):
+    """a reset link for a deactivated person."""
+
+    detail = "this person is deactivated"
+    code = "MEMBER_DEACTIVATED"
+
+
 class EmailChangeUnavailableException(BadRequestException):
     """an email in a profile update."""
 

@@ -27,6 +27,8 @@ from proxysvc.core.error import IncorrectPasswordError
 from proxysvc.core.error import InviteLimitError
 from proxysvc.core.error import InvitePendingError
 from proxysvc.core.error import LastAdminError
+from proxysvc.core.error import MemberDeactivatedError
+from proxysvc.core.error import ResetLinkUnavailableError
 from proxysvc.core.error import SeatLimitError
 from proxysvc.core.error import SignupClosedError
 from proxysvc.mod.auth.repository import TenantRepository
@@ -47,6 +49,12 @@ logger = logging.getLogger(__name__)
 
 _DAY_SEC = 86400
 _INVITE_TTL_HOURS = 72
+
+EMAIL_RESET_TTL_SEC = 900
+ADMIN_RESET_TTL_SEC = _DAY_SEC
+
+_RESET_KEY = "qbrix:password_reset:{token}"
+_ADMIN_RESET_KEY = "qbrix:password_reset_by_admin:{user_id}"
 
 API_KEY_PREFIX = "optiq_"
 
@@ -377,18 +385,59 @@ class AuthService:
             # don't reveal whether the email exists
             return
 
-        token = secrets.token_hex(32)
-        redis_key = f"qbrix:password_reset:{token}"
-        await self._redis.client.set(redis_key, user.id, ex=900)
-
+        token = await self._mint_reset_token(user.id, EMAIL_RESET_TTL_SEC)
         reset_url = f"{reset_base_url}/reset-password?token={token}"
         await self._email.send_password_reset(email, reset_url)
         logger.info(f"password reset requested for user {user.id}")
 
+    async def make_reset_link(
+        self, user_id: str, *, tenant_id: str, admin_id: str
+    ) -> dict | None:
+        """a reset link an admin sends a person themselves, on an install that
+        sends no email; None when the tenant has no such user. a newer link for
+        the same person ends the older one."""
+        if self.email_enabled:
+            raise ResetLinkUnavailableError("this install sends email")
+
+        async with get_session() as session:
+            user = await UserRepository(session).get_in_tenant(user_id, tenant_id)
+        if user is None:
+            return None
+        if not user.is_active:
+            raise MemberDeactivatedError(f"user {user_id} is deactivated")
+
+        token = await self._mint_reset_token(user_id, ADMIN_RESET_TTL_SEC)
+        replaced = await self._redis.client.set(
+            _ADMIN_RESET_KEY.format(user_id=user_id),
+            token,
+            ex=ADMIN_RESET_TTL_SEC,
+            get=True,
+        )
+        if replaced:
+            if isinstance(replaced, bytes):
+                replaced = replaced.decode("utf-8")
+            await self._redis.client.delete(_RESET_KEY.format(token=replaced))
+
+        logger.info(
+            f"admin {admin_id} made a password reset link for user {user_id} "
+            f"in tenant {tenant_id}"
+        )
+        return {
+            "reset_url": f"{settings.console_origin}/reset-password?token={token}",
+            "expires_at": time.time() + ADMIN_RESET_TTL_SEC,
+        }
+
+    async def _mint_reset_token(self, user_id: str, ttl_sec: int) -> str:
+        token = secrets.token_hex(32)
+        await self._redis.client.set(
+            _RESET_KEY.format(token=token), user_id, ex=ttl_sec
+        )
+        return token
+
     async def reset_password(self, token: str, new_password: str) -> bool:
-        """validate reset token and update user password."""
-        redis_key = f"qbrix:password_reset:{token}"
-        user_id = await self._redis.client.get(redis_key)
+        """validate reset token and update user password. the token is taken
+        before the write, so two requests holding it can't both succeed."""
+        user_id = await self._redis.client.getdel(_RESET_KEY.format(token=token))
 
         if not user_id:
             return False
@@ -402,9 +451,11 @@ class AuthService:
 
         async with get_session() as session:
             repo = UserRepository(session)
-            await repo.update(user_id, password_hash=new_hash)
+            updated = await repo.update(user_id, password_hash=new_hash)
 
-        await self._redis.client.delete(redis_key)
+        if updated is None:
+            return False
+
         logger.info(f"password reset completed for user {user_id}")
         return True
 

@@ -258,6 +258,14 @@ class AuthOperator:
         """initiate password reset flow."""
         await self._service.forgot_password(email, reset_base_url)
 
+    async def make_reset_link(
+        self, user_id: str, *, tenant_id: str, admin_id: str
+    ) -> dict | None:
+        """a reset link an admin sends a person themselves."""
+        return await self._service.make_reset_link(
+            user_id, tenant_id=tenant_id, admin_id=admin_id
+        )
+
     async def reset_password(self, token: str, new_password: str) -> bool:
         """complete password reset with token."""
         return await self._service.reset_password(token, new_password)
