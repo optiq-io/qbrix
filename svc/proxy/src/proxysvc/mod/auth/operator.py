@@ -40,6 +40,9 @@ class AuthOperator:
     async def signup_open(self) -> bool:
         return await self._service.signup_open()
 
+    async def first_user(self) -> bool:
+        return await self._service.first_user()
+
     async def create_user(
         self,
         email: str,

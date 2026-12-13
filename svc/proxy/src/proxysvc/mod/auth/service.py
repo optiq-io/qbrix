@@ -103,6 +103,10 @@ class AuthService:
             self._signup_closed = True
         return not exists
 
+    async def first_user(self) -> bool:
+        """whether the next registration claims an unclaimed first-user install."""
+        return settings.signup_mode == "first-user" and await self.signup_open()
+
     # user management
 
     async def register_user(

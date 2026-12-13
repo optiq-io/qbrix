@@ -240,6 +240,7 @@ class AuthConfigResponse(BaseModel):
     """
 
     signup_open: bool
+    first_user: bool
     edition: str
     email_enabled: bool
 
@@ -250,6 +251,7 @@ class AuthConfigResponse(BaseModel):
 async def auth_config():
     return AuthConfigResponse(
         signup_open=await operator.auth_operator.signup_open(),
+        first_user=await operator.auth_operator.first_user(),
         edition=operator.auth_operator.entitlements.edition,
         email_enabled=operator.auth_operator.email_enabled,
     )
