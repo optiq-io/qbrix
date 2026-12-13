@@ -18,25 +18,26 @@ describe("pickItem", () => {
     );
     expect(ids(picked.set)).toEqual(["oldest-alert", "later-alert", "newest", "older"]);
     expect(picked.pinned).toBe(true);
-    expect(counter(picked, "oldest-alert")).toBe("1 of 4 this week");
+    expect(counter(picked, "oldest-alert")).toBe("1 of 4 events");
   });
 
   it("keeps an alert older than a week, and leaves out resolved ones as alerts", () => {
     const picked = pickItem([paused("old", NOW - 30 * DAY), leaderChanged("recent", NOW - DAY)], NOW);
     expect(ids(picked.set)).toEqual(["old", "recent"]);
+    expect(counter(picked, "old")).toBe("1 of 2 events");
     expect(pickItem([paused("gone", NOW - DAY, false)], NOW).pinned).toBe(false);
   });
 
   it("shows the newest of the week without an alert, dropping what is older", () => {
     const picked = pickItem([leaderChanged("older", NOW - 8 * DAY), leaderChanged("newer", NOW - DAY), leaderChanged("newest", NOW - HOUR)], NOW);
     expect(ids(picked.set)).toEqual(["newest", "newer"]);
-    expect(counter(picked, "newer")).toBe("2 of 2 this week");
+    expect(counter(picked, "newer")).toBe("2 of 2 events");
   });
 
-  it("falls back to the newest of all, without saying this week", () => {
+  it("falls back to the newest of all", () => {
     const picked = pickItem([leaderChanged("older", NOW - 30 * DAY), leaderChanged("newer", NOW - 9 * DAY)], NOW);
     expect(ids(picked.set)).toEqual(["newer", "older"]);
-    expect(counter(picked, "newer")).toBe("1 of 2");
+    expect(counter(picked, "newer")).toBe("1 of 2 events");
   });
 
   it("has nothing to show with no events", () => {
@@ -87,7 +88,7 @@ describe("advance", () => {
     );
     expect(entrances).toBe(1);
     expect(state.shownId).toBe("1");
-    expect(counter(picked, state.shownId)).toBe("5 of 5 this week");
+    expect(counter(picked, state.shownId)).toBe("5 of 5 events");
   });
 
   it("shows the newest on the next turn", () => {
@@ -101,7 +102,7 @@ describe("advance", () => {
     );
     expect(entrances).toBe(2);
     expect(state.shownId).toBe("5");
-    expect(counter(picked, state.shownId)).toBe("1 of 3 this week");
+    expect(counter(picked, state.shownId)).toBe("1 of 3 events");
   });
 
   it("says when to look again, and makes no entrance on load", () => {
@@ -168,7 +169,7 @@ describe("step", () => {
     let state = initialItem(picked);
     state = step(state, picked, 1);
     expect(state).toMatchObject({ shownId: "two", stepped: true });
-    expect(counter(picked, state.shownId)).toBe("2 of 3 this week");
+    expect(counter(picked, state.shownId)).toBe("2 of 3 events");
     state = step(step(state, picked, 1), picked, 1);
     expect(state).toMatchObject({ shownId: "alert", stepped: false });
     expect(step(state, picked, -1).shownId).toBe("three");
@@ -181,7 +182,7 @@ describe("step", () => {
     const result = advance(state, grown, later);
     expect(result.state.shownId).toBe("two");
     expect(result.dueAt).toBeNull();
-    expect(counter(grown, "two")).toBe("3 of 4 this week");
+    expect(counter(grown, "two")).toBe("3 of 4 events");
   });
 
   it("does nothing with one item", () => {
@@ -236,12 +237,12 @@ describe("pickItem for what waits on the reader", () => {
   it("falls back to the week's events when nothing waits", () => {
     const picked = pickItem([leaderChanged("change", NOW - HOUR)], NOW, true);
     expect(ids(picked.set)).toEqual(["change"]);
-    expect(counter(picked, "change")).toBe("1 of 1 this week");
+    expect(counter(picked, "change")).toBe("1 of 1 events");
   });
 
   it("keeps a page that doesn't ask for needs only showing the week after them", () => {
     const picked = pickItem([ask("ask", NOW - HOUR), leaderChanged("change", NOW - MINUTE)], NOW);
     expect(ids(picked.set)).toEqual(["ask", "change"]);
-    expect(counter(picked, "ask")).toBe("1 of 2 this week");
+    expect(counter(picked, "ask")).toBe("1 of 2 events");
   });
 });

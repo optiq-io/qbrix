@@ -12,7 +12,6 @@ export type PickedItems = {
   /** in stepping order; the first is the one to show */
   set: HeaderEvent[];
   pinned: boolean;
-  inWeek: boolean;
   /** the set is only what waits on the reader */
   needsOnly: boolean;
 };
@@ -25,18 +24,18 @@ export function pickItem(events: HeaderEvent[], now: number, needsOnly = false):
   const rest = events.filter((event) => !event.alert && !event.ask).sort((a, b) => b.at - a.at);
   const needs = [...alerts, ...asks];
 
-  if (needsOnly && needs.length > 0) return { set: needs, pinned: true, inWeek: false, needsOnly: true };
+  if (needsOnly && needs.length > 0) return { set: needs, pinned: true, needsOnly: true };
 
   const recent = rest.filter((event) => now - event.at < WEEK);
-  if (needs.length === 0 && recent.length === 0) return { set: rest, pinned: false, inWeek: false, needsOnly: false };
-  return { set: [...needs, ...recent], pinned: needs.length > 0, inWeek: true, needsOnly: false };
+  if (needs.length === 0 && recent.length === 0) return { set: rest, pinned: false, needsOnly: false };
+  return { set: [...needs, ...recent], pinned: needs.length > 0, needsOnly: false };
 }
 
-export function counter({ set, inWeek, needsOnly }: PickedItems, shownId: string | null): string | null {
+export function counter({ set, needsOnly }: PickedItems, shownId: string | null): string | null {
   const at = set.findIndex((event) => event.id === shownId);
   if (at < 0) return null;
   if (needsOnly) return `${at + 1} of ${set.length} need you`;
-  return `${at + 1} of ${set.length}${inWeek ? " this week" : ""}`;
+  return `${at + 1} of ${set.length} events`;
 }
 
 function clock(at: number) {
