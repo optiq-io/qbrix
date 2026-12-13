@@ -1,29 +1,23 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useState } from "react";
-import {
-  Mail,
-  Lock,
-  EyeOff,
-  Eye,
-  User,
-  Loader2,
-  Building2,
-  Hash,
-} from "lucide-react";
-import { Button } from "@qbrix/ui/components/button";
-import { InlineBanner } from "@qbrix/ui/components/inline-banner";
+import { TriangleAlert } from "lucide-react";
+import { Button, buttonClass } from "@qbrix/ui/next/button";
+import { TextField } from "@qbrix/ui/next/field";
+import { Notice } from "@qbrix/ui/next/notice";
 import { useAuth } from "@/lib/auth/context";
 import { safeRedirect, withRedirect } from "@/lib/auth/redirect";
 import { useDeployment } from "@/lib/deployment";
 import { auth } from "@/lib/api/auth";
+import { ApiError } from "@/lib/api/types";
 import { resolveApiError } from "@/lib/api/handle-error";
-import { Field, fieldInput } from "./field";
+import { countdown } from "./copy";
+import { AsideButton, AsideLink, AuthAside, AuthBody, AuthPage, AuthTitle } from "./page";
+import { TooManyTries } from "./too-many-tries";
+import { useHost } from "./use-host";
 import { useRetryAfter } from "./use-retry-after";
-import { RegisterSentCard } from "./register-sent-card";
-import { TransactionalCard } from "./transactional-card";
 
 function toSlug(value: string): string {
   return value
@@ -34,233 +28,238 @@ function toSlug(value: string): string {
     .slice(0, 64);
 }
 
-export function RegisterForm() {
-  const router = useRouter();
-  const searchParams = useSearchParams();
-  const { register } = useAuth();
-  const { isCloud, signupOpen, isLoading: loadingConfig } = useDeployment();
+export function Register() {
+  const params = useSearchParams();
+  const { signupOpen, firstUser, isLoading } = useDeployment();
+  const [closed, setClosed] = useState(false);
+  const [sentTo, setSentTo] = useState<string | null>(null);
 
-  const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [workspaceName, setWorkspaceName] = useState("");
-  const [workspaceSlug, setWorkspaceSlug] = useState("");
-  const [slugTouched, setSlugTouched] = useState(false);
-  const [showPassword, setShowPassword] = useState(false);
-  const [error, setError] = useState("");
-  const [loading, setLoading] = useState(false);
-  const [registered, setRegistered] = useState(false);
-
-  const limit = useRetryAfter();
-
-  const redirect = safeRedirect(searchParams.get("redirect"));
+  const redirect = safeRedirect(params.get("redirect"));
   const loginHref = withRedirect("/login", redirect);
 
-  function handleWorkspaceNameChange(value: string) {
-    setWorkspaceName(value);
-    if (!slugTouched) {
-      setWorkspaceSlug(toSlug(value));
-    }
+  if (isLoading) return <AuthPage />;
+  if (closed || !signupOpen) {
+    return (
+      <AuthPage>
+        <SignupClosed loginHref={loginHref} />
+      </AuthPage>
+    );
   }
+  if (sentTo) {
+    return (
+      <AuthPage>
+        <CheckYourEmail email={sentTo} redirect={redirect} onStartAgain={() => setSentTo(null)} />
+      </AuthPage>
+    );
+  }
+  return (
+    <AuthPage line>
+      <RegisterForm
+        firstUser={firstUser}
+        redirect={redirect}
+        loginHref={loginHref}
+        onClosed={() => setClosed(true)}
+        onSent={setSentTo}
+      />
+    </AuthPage>
+  );
+}
 
-  async function handleSubmit(e: React.FormEvent) {
+function RegisterForm({
+  firstUser,
+  redirect,
+  loginHref,
+  onClosed,
+  onSent,
+}: {
+  firstUser: boolean;
+  redirect: string;
+  loginHref: string;
+  onClosed: () => void;
+  onSent: (email: string) => void;
+}) {
+  const router = useRouter();
+  const host = useHost();
+  const { register } = useAuth();
+  const limit = useRetryAfter();
+
+  const [name, setName] = useState("");
+  const [workspace, setWorkspace] = useState("");
+  const [slug, setSlug] = useState("");
+  const [slugTouched, setSlugTouched] = useState(false);
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [taken, setTaken] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function submit(e: React.FormEvent) {
     e.preventDefault();
-    setError("");
+    setError(null);
+    setTaken(false);
     setLoading(true);
-
     try {
-      const user = await register(
-        name,
-        email,
-        password,
-        workspaceName || undefined,
-        workspaceSlug || undefined,
-        redirect,
-      );
-      // dev/invite flows return already-verified users who can sign in now;
-      // otherwise the user must confirm their email first.
-      if (user.email_verified) {
-        router.replace(withRedirect("/login?registered=true", redirect));
-      } else {
-        setRegistered(true);
-      }
-    } catch (err: unknown) {
+      const user = await register(name, email, password, workspace || undefined, slug || undefined, redirect);
+      // an install that sends no email creates the account verified
+      if (user.email_verified) router.replace(withRedirect("/login?registered=true", redirect));
+      else onSent(email);
+    } catch (err) {
       if (limit.capture(err)) return;
-      setError(resolveApiError(err, "registration failed").message);
+      if (err instanceof ApiError && err.code === "SIGNUP_CLOSED") onClosed();
+      else if (err instanceof ApiError && err.code === "USER_ALREADY_EXISTS") setTaken(true);
+      else setError(resolveApiError(err, "Creating the account didn't work.").message);
     } finally {
       setLoading(false);
     }
   }
 
-  if (registered) {
-    return (
-      <RegisterSentCard
-        email={email}
-        onResend={(to) => auth.resendVerification(to, redirect)}
-      />
-    );
-  }
+  const action = firstUser ? "Set up qbrix" : "Create account";
 
-  if (!loadingConfig && !signupOpen) {
-    return (
-      <TransactionalCard
-        icon={Lock}
-        tone="neutral"
-        title="Registration is closed"
-        body="This qbrix instance does not accept public sign-ups. Ask an administrator to invite you."
-      >
-        <Link
-          href={loginHref}
-          className="text-[13.5px] font-medium text-text-primary transition-opacity hover:opacity-70"
-        >
-          Back to sign in
+  return (
+    <>
+      <AuthTitle title={firstUser ? "Set up qbrix" : "Create your account"}>
+        {firstUser
+          ? `on ${host}. You'll be its admin, and sign-up closes after you.`
+          : `and a workspace on ${host}`}
+      </AuthTitle>
+      <form onSubmit={submit}>
+        <AuthBody>
+          {limit.blocked ? (
+            <TooManyTries />
+          ) : (
+            error && <Notice tone="no" icon={TriangleAlert} title={error} />
+          )}
+          <TextField
+            label="Your name"
+            autoComplete="name"
+            required
+            autoFocus
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+          />
+          <TextField
+            label="Workspace"
+            autoComplete="organization"
+            required
+            value={workspace}
+            onChange={(e) => {
+              setWorkspace(e.target.value);
+              if (!slugTouched) setSlug(toSlug(e.target.value));
+            }}
+          />
+          <TextField
+            label="Workspace URL"
+            required
+            hint="Lowercase letters, numbers and dashes."
+            value={slug}
+            onChange={(e) => {
+              setSlugTouched(true);
+              setSlug(toSlug(e.target.value));
+            }}
+          />
+          <TextField
+            label="Email"
+            type="email"
+            autoComplete="email"
+            required
+            value={email}
+            error={taken ? "This email already has an account." : undefined}
+            onChange={(e) => {
+              setEmail(e.target.value);
+              setTaken(false);
+            }}
+          />
+          <TextField
+            label="Password"
+            type="password"
+            autoComplete="new-password"
+            required
+            minLength={8}
+            hint="At least 8 characters."
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+          />
+          <Button type="submit" size="lg" className="mt-1 w-full" disabled={loading || limit.blocked}>
+            {limit.blocked ? `Try again in ${countdown(limit.remaining)}` : action}
+          </Button>
+          {!firstUser && (
+            <AuthAside>
+              Have an account? <AsideLink href={loginHref}>Sign in</AsideLink>
+            </AuthAside>
+          )}
+        </AuthBody>
+      </form>
+    </>
+  );
+}
+
+function SignupClosed({ loginHref }: { loginHref: string }) {
+  const host = useHost();
+  return (
+    <>
+      <AuthTitle title="Sign-up is closed">on {host}. You join it by invite.</AuthTitle>
+      <AuthBody>
+        <p className="text-[14px] leading-[1.5] text-n-text-2">
+          Ask an admin of this install to invite you from Settings · Members. Their invite brings you into their
+          workspace.
+        </p>
+        <Link href={loginHref} className={buttonClass("secondary", "lg", "mt-1 w-full")}>
+          Sign in instead
         </Link>
-      </TransactionalCard>
-    );
+      </AuthBody>
+    </>
+  );
+}
+
+function CheckYourEmail({
+  email,
+  redirect,
+  onStartAgain,
+}: {
+  email: string;
+  redirect: string;
+  onStartAgain: () => void;
+}) {
+  const limit = useRetryAfter();
+  const [sending, setSending] = useState(false);
+  const [resent, setResent] = useState(false);
+
+  async function resend() {
+    setSending(true);
+    try {
+      await auth.resendVerification(email, redirect);
+    } catch (err) {
+      limit.capture(err);
+    } finally {
+      setResent(true);
+      setSending(false);
+    }
   }
 
   return (
-    <form onSubmit={handleSubmit} className="flex flex-col">
-      <h1 className="text-[36px] font-medium leading-[1.1] tracking-[-0.039em] text-text-primary">
-        Create account
-      </h1>
-      <p className="mt-2.5 text-[16px] leading-[1.5] text-text-dim">
-        Get started with qbrix. No card required.
-      </p>
-
-      {(limit.blocked || error) && (
-        <div className="mt-8 flex flex-col gap-4">
-          {limit.blocked && (
-            <InlineBanner tone="danger" size="sm">
-              Too many attempts — try again in {limit.remaining}s.
-            </InlineBanner>
-          )}
-          {error && !limit.blocked && (
-            <InlineBanner tone="danger" size="sm">
-              {error}
-            </InlineBanner>
-          )}
-        </div>
-      )}
-
-      <div className="mt-8 flex flex-col gap-[18px]">
-        <Field label="Full name" icon={User}>
-          <input
-            type="text"
-            required
-            autoComplete="name"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder="your full name"
-            className={fieldInput}
-          />
-        </Field>
-
-        <Field label="Organization" icon={Building2}>
-          <input
-            type="text"
-            required
-            autoComplete="organization"
-            value={workspaceName}
-            onChange={(e) => handleWorkspaceNameChange(e.target.value)}
-            placeholder="Acme Inc."
-            className={fieldInput}
-          />
-        </Field>
-
-        <Field label="Workspace URL" icon={Hash}>
-          <input
-            type="text"
-            required
-            value={workspaceSlug}
-            onChange={(e) => {
-              setSlugTouched(true);
-              setWorkspaceSlug(toSlug(e.target.value));
-            }}
-            placeholder="acme-inc"
-            className={fieldInput}
-          />
-          {isCloud && (
-            <span className="shrink-0 text-[15.5px] text-text-faint">
-              .qbrix.io
-            </span>
-          )}
-        </Field>
-
-        <Field label="Email" icon={Mail}>
-          <input
-            type="email"
-            required
-            autoComplete="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            placeholder="you@company.com"
-            className={fieldInput}
-          />
-        </Field>
-
-        <Field label="Password" icon={Lock}>
-          <input
-            type={showPassword ? "text" : "password"}
-            required
-            minLength={8}
-            autoComplete="new-password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            placeholder="min 8 characters"
-            className={fieldInput}
-          />
-          <button
-            type="button"
-            onClick={() => setShowPassword(!showPassword)}
-            aria-label={showPassword ? "Hide password" : "Show password"}
-            className="text-text-faint transition-colors hover:text-text-secondary"
-          >
-            {showPassword ? <Eye size={15} /> : <EyeOff size={15} />}
-          </button>
-        </Field>
-      </div>
-
-      <Button
-        type="submit"
-        disabled={loading || limit.blocked}
-        className="mt-6 h-[50px] w-full text-[15.5px]"
-      >
-        {loading && <Loader2 size={15} className="animate-spin" />}
-        Create account
-      </Button>
-
-      {isCloud && (
-        <p className="mt-4 text-[12.5px] leading-[1.6] text-text-faint">
-          By creating an account you agree to the{" "}
-          <a
-            href="https://qbrix.io/terms"
-            className="text-text-dim underline underline-offset-2 hover:text-text-secondary"
-          >
-            Terms
-          </a>{" "}
-          and{" "}
-          <a
-            href="https://qbrix.io/privacy"
-            className="text-text-dim underline underline-offset-2 hover:text-text-secondary"
-          >
-            Privacy Policy
-          </a>
-          .
-        </p>
-      )}
-
-      <div className="mt-6 flex items-center gap-1.5">
-        <span className="text-[13.5px] text-text-dim">
-          Already have an account?
-        </span>
-        <Link
-          href={loginHref}
-          className="text-[13.5px] font-medium text-text-primary transition-opacity hover:opacity-70"
+    <>
+      <AuthTitle title="Check your email">
+        We sent a link to {email}. Open it to verify your address. It works for 24 hours.
+      </AuthTitle>
+      <AuthBody>
+        {limit.blocked && <TooManyTries />}
+        <Button
+          variant="secondary"
+          size="lg"
+          className="w-full"
+          onClick={resend}
+          disabled={sending || limit.blocked || (resent && !limit.blocked)}
         >
-          Sign in
-        </Link>
-      </div>
-    </form>
+          {limit.blocked
+            ? `Try again in ${countdown(limit.remaining)}`
+            : resent
+              ? "Sent. Check your inbox."
+              : "Send a new link"}
+        </Button>
+        <AuthAside>
+          Wrong address? <AsideButton onClick={onStartAgain}>Start again</AsideButton>
+        </AuthAside>
+      </AuthBody>
+    </>
   );
 }
