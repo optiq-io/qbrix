@@ -31,11 +31,10 @@ import {
   type ResultsRange,
 } from "@/lib/api/types";
 import { useAuth } from "@/lib/auth/context";
-import { prompts, statusRow } from "@/lib/header/status";
+import { statusRow } from "@/lib/header/status";
 import { addressedEntry, parseHistoryFilters, type HistoryFilters, type HistoryOpen } from "@/lib/loop/history";
 import { pauseOf } from "@/lib/loop/pause";
 import { activeEdits, stagedOn } from "@/lib/loop/edits";
-import { committedName } from "@/lib/loop/fact";
 import { loopStatus } from "@/lib/loop/status";
 import { BriefTab } from "./brief-tab";
 import { CyclesTab, useCycles } from "./cycles-tab";
@@ -305,7 +304,7 @@ function LoopFrame({
   const pin = usePin({ kind: "loop", ref: loop.id, name: loop.name, key: loop.key, state: loop.state });
   const status = loopStatus(loop.state, cycleResults);
   const pause = pauseOf(loop, changes);
-  const row = statusRow({ kind: "loop", status, alert: alerts.some(isOpen), pausedByPerson: pause ? !pause.byQbrix : false });
+  const row = statusRow({ kind: "loop", status, alert: alerts.some(isOpen) });
   const paused = loop.state === "paused";
   const retired = loop.state === "retired";
   const draft = loop.state === "draft";
@@ -394,7 +393,7 @@ function LoopFrame({
       railBodyClassName={panel || mentionPanel ? PANEL_RAIL_BODY : undefined}
       rail={
         mentionPanel ? (
-          <MentionPanel mention={mentionPanel} loop={loop} />
+          <MentionPanel mention={mentionPanel} />
         ) : panel ? (
           <ChangePanel
             entry={panel}
@@ -412,7 +411,7 @@ function LoopFrame({
             onExpand={() => undefined}
           />
         ) : (
-          <LoopRail loop={loop} pause={pause} results={cycleResults} prompts={prompts(row, loop.name, committedName(loop))} now={now} />
+          <LoopRail loop={loop} pause={pause} results={cycleResults} now={now} />
         )
       }
     >

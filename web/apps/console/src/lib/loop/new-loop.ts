@@ -2,6 +2,7 @@ import type { CreateLoopBody } from "@/lib/api/types";
 import { schemaOf, type ContextRow, type ContextRowErrors } from "./context";
 
 export const START_LOOP = "Start a loop for the checkout headline";
+export const GET_STARTED = ["Where in our app would a loop help?", "Wire qbrix into the checkout page"];
 
 const KEY = /^[a-z0-9][a-z0-9_.-]*$/;
 const KEY_MAX_LENGTH = 64;

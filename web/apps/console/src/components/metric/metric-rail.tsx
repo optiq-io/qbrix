@@ -7,7 +7,6 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ArrowRight, Trash2 } from "lucide-react";
 import { useToast } from "@qbrix/ui/components/toast";
 import { Button } from "@qbrix/ui/next/button";
-import { AskYourAgent } from "@qbrix/ui/next/empty";
 import { LoopRef } from "@qbrix/ui/next/entity";
 import { TextField } from "@qbrix/ui/next/field";
 import { Property, RailSection } from "@qbrix/ui/next/object-page";
@@ -132,12 +131,10 @@ function Delete({ metric, loops }: { metric: MetricDetail; loops: MetricLoop[] }
 export function MetricRail({
   metric,
   loops,
-  prompts,
   canEdit,
 }: {
   metric: MetricDetail;
   loops: MetricLoop[];
-  prompts: string[];
   canEdit: boolean;
 }) {
   return (
@@ -151,7 +148,6 @@ export function MetricRail({
       <UsedBy loops={loops} />
       <SendIt eventName={metric.name} />
       {canEdit && <Delete metric={metric} loops={loops} />}
-      <AskYourAgent label="Ask your agent · about this metric" prompts={prompts} className="mt-auto" />
     </>
   );
 }

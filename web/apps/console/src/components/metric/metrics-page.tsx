@@ -18,8 +18,9 @@ import { queryKeys } from "@/lib/api/query-keys";
 import { ApiError, type Alert, type Metric } from "@/lib/api/types";
 import { useAuth } from "@/lib/auth/context";
 import { facts } from "@/lib/header/fact";
-import { eyebrow, prompts, statusRow } from "@/lib/header/status";
+import { eyebrow, statusRow } from "@/lib/header/status";
 import { metricsCounters, metricsFacts } from "@/lib/metric/list";
+import { CREATE_METRIC } from "@/lib/metric/new-metric";
 import { MetricsLoading } from "./loading";
 import { MetricFields, useMetricForm } from "./metric-form";
 import { metricColumns } from "./metric-row";
@@ -81,7 +82,7 @@ function MetricsFrame({ metrics, alerts, updatedAt }: { metrics: Metric[]; alert
       viewOnly={viewer ? "Ask an admin or a member to add metrics" : undefined}
       rail={
         <>
-          <AskYourAgent prompts={prompts(row, "")} />
+          {none && <AskYourAgent prompts={[CREATE_METRIC]} />}
           {canEdit && <NewMetric />}
         </>
       }

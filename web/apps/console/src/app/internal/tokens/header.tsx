@@ -2,13 +2,12 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@qbrix/ui/next/button";
-import { AskYourAgent } from "@qbrix/ui/next/empty";
 import { FrozenProvider } from "@qbrix/ui/next/offline";
 import { SkeletonHeader } from "@qbrix/ui/next/skeleton";
 import { Header } from "@/components/header/header";
 import { facts } from "@/lib/header/fact";
 import { fixture, FIXTURES, leaderChanged, paused, type HeaderFixture } from "@/lib/header/fixture";
-import { eyebrow, prompts, statusRow } from "@/lib/header/status";
+import { eyebrow, statusRow } from "@/lib/header/status";
 import type { HeaderEvent } from "@/lib/header/token";
 
 const STORM_GAPS_MS = [0, 2000, 4000, 6000, 8000];
@@ -87,7 +86,6 @@ export function HeaderSheet() {
   const [now, setNow] = useState<number | null>(null);
   const [frozen, setFrozen] = useState<Date | null>(null);
   const live = fixture("live");
-  const liveRow = statusRow(live.subject);
 
   useEffect(() => setNow(Date.now()), []);
 
@@ -121,10 +119,6 @@ export function HeaderSheet() {
             <SkeletonHeader />
           </div>
         </div>
-      </Labelled>
-
-      <Labelled label="Prompts, fixed per status: the page puts them at the rail's foot">
-        <AskYourAgent className="max-w-[300px]" label="Ask your agent · about what's happening" prompts={prompts(liveRow, live.name ?? "")} />
       </Labelled>
 
       {FIXTURES.map((entry) => (

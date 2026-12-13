@@ -21,7 +21,7 @@ import { ApiError, type ChangeEntry, type Metric, type MetricDetail } from "@/li
 import { useAuth } from "@/lib/auth/context";
 import { NO_FILTERS } from "@/lib/change/filter";
 import { facts } from "@/lib/header/fact";
-import { eyebrow, prompts, statusRow } from "@/lib/header/status";
+import { eyebrow, statusRow } from "@/lib/header/status";
 import { toHeaderEvent } from "@/lib/loop/event";
 import { rate } from "@/lib/loop/fact";
 import { metricFacts, versionEntries } from "@/lib/metric/page";
@@ -161,7 +161,7 @@ function MetricFrame({
             onExpand={() => undefined}
           />
         ) : (
-          <MetricRail metric={metric} loops={loops} prompts={prompts(row, metric.name)} canEdit={canEdit} />
+          <MetricRail metric={metric} loops={loops} canEdit={canEdit} />
         )
       }
     >
