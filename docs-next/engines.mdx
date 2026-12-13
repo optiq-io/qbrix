@@ -18,7 +18,7 @@ An engine is what decides inside a [loop](/docs/loops): it chooses an option on 
 - **Leibniz** suits a loop where the best option depends on the request: the plan, the device, how many seats. It learns from the properties in the loop's [context](/docs/loops#what-a-loop-learns-from), and needs enough traffic for each kind of request to tell them apart.
 - **Buridan** gives every option the same share, whatever happens. Use it for a baseline to compare against, or to collect data no engine steered.
 
-Every engine works with every metric type: a conversion, a count, a revenue value in euros or a rating from 1 to 5, without rescaling anything. Underneath, Spinoza runs Thompson sampling suited to the metric type, Leibniz its contextual form, and Buridan a uniform random choice.
+Every engine works with every metric type: a conversion, a count, a revenue value in euros or a rating from 1 to 5, without rescaling anything.
 
 Results read the same whatever the engine: share of decisions, lift over an even split and health never depend on it.
 
