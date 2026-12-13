@@ -49,6 +49,10 @@ export const errorRegistry: Record<string, ErrorEntry> = {
     hint: "Try logging in instead, or use a different email address.",
     action: { label: "Go to login", href: routes.login },
   },
+  SIGNUP_CLOSED: {
+    title: "Sign-up is closed",
+    description: () => "This install joins people by invite. Ask an admin to invite you.",
+  },
   INVALID_IDENTITY: {
     title: "That name can't be used",
     description: (detail) => detail,
