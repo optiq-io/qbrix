@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { notFound, useSearchParams } from "next/navigation";
+import { notFound, useRouter, useSearchParams } from "next/navigation";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Check, Pause, Play, Rocket, RotateCcw } from "lucide-react";
 import { Button } from "@qbrix/ui/components/button";
@@ -32,7 +32,7 @@ import {
 } from "@/lib/api/types";
 import { useAuth } from "@/lib/auth/context";
 import { statusRow } from "@/lib/header/status";
-import { askedStep, DO_PARAM, type LoopTab } from "@/lib/loop/action";
+import { askedStep, DO_PARAM, stepHref, stepTab, type LoopTab, type StagedAction } from "@/lib/loop/action";
 import { addressedEntry, parseHistoryFilters, type HistoryFilters, type HistoryOpen } from "@/lib/loop/history";
 import { pauseOf } from "@/lib/loop/pause";
 import { activeEdits, stagedOn } from "@/lib/loop/edits";
@@ -282,6 +282,7 @@ function LoopFrame({
   asked: string | null;
 }) {
   const { user } = useAuth();
+  const router = useRouter();
   const { staging, actionRef, triggerRef, open, cancel, finish } = useStagedAction(loop.state);
   const canEdit = user?.role !== "viewer";
   const [noteAsked, setNoteAsked] = useState(0);
@@ -311,10 +312,12 @@ function LoopFrame({
   const retired = loop.state === "retired";
   const draft = loop.state === "draft";
   const retirable = loop.state === "live" || loop.state === "committed" || paused;
+  const stage = (action: StagedAction) =>
+    stepTab(action) === tab ? open(action) : router.push(stepHref(loop.key, action));
   const menu = [
     pin.menuItem,
-    ...(draft ? [{ label: "Delete draft", tone: "danger" as const, canEdit, onSelect: () => open("delete") }] : []),
-    ...(retirable ? [{ label: "Retire loop", tone: "danger" as const, canEdit, onSelect: () => open("retire") }] : []),
+    ...(draft ? [{ label: "Delete draft", tone: "danger" as const, canEdit, onSelect: () => stage("delete") }] : []),
+    ...(retirable ? [{ label: "Retire loop", tone: "danger" as const, canEdit, onSelect: () => stage("retire") }] : []),
   ];
   const committedAt = useMemo(() => {
     const at = changes.find((entry) => entry.kind === "loop.commit")?.at;

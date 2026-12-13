@@ -65,6 +65,11 @@ export function loopActions(loop: Pick<Loop, "state" | "paused_from">): LoopActi
   return actions.map((action) => ({ action, label: LABEL[action] }));
 }
 
+/** the tab whose own button opens `step`, and the only one that draws it */
+export function stepTab(step: AskedStep): StepTab {
+  return TAB[step];
+}
+
 /** the loop page, on the tab whose own button opens `step`, asked to open it */
 export function stepHref(key: string, step: AskedStep): string {
   const tab = TAB[step];

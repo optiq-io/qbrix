@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Loop } from "@/lib/api/types";
-import { askedStep, loopActions, stepHref } from "./action";
+import { askedStep, loopActions, stepHref, stepTab } from "./action";
 
 function loop(state: Loop["state"], paused_from: string | null = null): Pick<Loop, "state" | "paused_from"> {
   return { state, paused_from };
@@ -23,6 +23,14 @@ describe("loopActions", () => {
 
   it("labels every action as a step that opens first", () => {
     expect(loopActions(loop("live")).every((entry) => entry.label.endsWith("…"))).toBe(true);
+  });
+});
+
+describe("stepTab", () => {
+  it("draws retire and delete on overview only, whichever tab the menu was opened on", () => {
+    expect(stepTab("retire")).toBe("overview");
+    expect(stepTab("delete")).toBe("overview");
+    expect(stepTab("start")).toBe("cycles");
   });
 });
 
