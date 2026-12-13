@@ -12,12 +12,10 @@ const ROLE_LINE: Record<string, string> = {
   viewer: "Viewers read every loop and metric. An admin can change your role.",
 };
 
-/** what the invite's role lets a person do, under the join button */
 export function roleLine(role: string): string | undefined {
   return ROLE_LINE[role];
 }
 
-/** "a member", "an admin" */
 export function withArticle(role: string): string {
   return /^[aeiou]/.test(role) ? `an ${role}` : `a ${role}`;
 }

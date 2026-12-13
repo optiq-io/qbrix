@@ -110,7 +110,6 @@ const STEPS = [
   "Open the link they send you, and choose a new password.",
 ];
 
-/** an install that sends no email: only an admin can make a reset link */
 function AskAnAdmin() {
   const host = useHost();
   return (

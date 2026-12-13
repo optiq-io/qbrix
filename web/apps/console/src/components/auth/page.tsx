@@ -95,7 +95,6 @@ export function AuthPage({ line = false, children }: { line?: boolean; children?
   );
 }
 
-/** the editorial page: the whole page on the dawn */
 export function AuthEditorial({ children }: { children: React.ReactNode }) {
   return (
     <Dawn className="flex min-h-screen flex-col gap-16 px-6 py-10 sm:px-24 sm:py-12">
@@ -115,12 +114,10 @@ export function AuthTitle({ title, children }: { title: string; children?: React
   );
 }
 
-/** the page's own content under its title */
 export function AuthBody({ children }: { children: React.ReactNode }) {
   return <div className="mt-6 flex flex-col gap-3">{children}</div>;
 }
 
-/** a line under the actions, such as "No account yet? Register" */
 export function AuthAside({ children }: { children: React.ReactNode }) {
   return <p className="n-body mt-1 text-center text-n-text-2">{children}</p>;
 }
