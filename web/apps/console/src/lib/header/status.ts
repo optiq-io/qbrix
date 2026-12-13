@@ -20,8 +20,6 @@ export type StatusRow = {
   hint?: string;
   eyebrow: EyebrowPart[][];
   facts: FactRow[];
-  /** "{name}" and, on a committed loop, "{option}" are the only things filled in */
-  prompts: string[];
   pulse: Pulse;
   /** the subject when the page doesn't name one: "Your workspace" */
   name?: string;
@@ -32,7 +30,7 @@ export type StatusRow = {
 export type LoopStatus = "draft" | "warming_up" | "live" | "committed" | "paused" | "retired";
 
 export type StatusSubject =
-  | { kind: "loop"; status: LoopStatus; alert?: boolean; asks?: boolean; pausedByPerson?: boolean }
+  | { kind: "loop"; status: LoopStatus; alert?: boolean; asks?: boolean }
   | { kind: "workspace"; loops: number; live: number; alerts: number; asks: number }
   | { kind: "metrics"; count: number; alerts: number }
   | { kind: "metric"; arriving: boolean; alert?: boolean };
@@ -55,7 +53,6 @@ const LOOP: Record<LoopStatus, StatusRow> = {
       { key: "serving", label: "Serving", caption: "the fallback" },
       { key: "ready", label: "Ready", caption: "required" },
     ],
-    prompts: ["Check my wiring for {name}", "What will launching {name} change?", "Draft a launch note for the team"],
     pulse: "idle",
   },
   warming_up: {
@@ -67,7 +64,6 @@ const LOOP: Record<LoopStatus, StatusRow> = {
       { key: "outcomes", label: "Outcomes", caption: "since launch" },
       { key: "firstSeal", label: "First seal", caption: "when the first window closes" },
     ],
-    prompts: ["Is every call reaching qbrix?", "When does the first outcome seal?", "What will change when it does?"],
     pulse: "live",
   },
   live: {
@@ -78,11 +74,6 @@ const LOOP: Record<LoopStatus, StatusRow> = {
       { key: "share", label: "Share", caption: "of decisions, last 24 h", missing: "once an option is ahead" },
       { key: "lift", label: "Lift", caption: "vs an even split" },
       { key: "waiting", label: "Waiting", caption: "decisions to seal" },
-    ],
-    prompts: [
-      "Which option in {name} is losing share, and why?",
-      "What changed on {name} this week, and why?",
-      "Should any option in {name} be retired?",
     ],
     pulse: "live",
   },
@@ -95,11 +86,6 @@ const LOOP: Record<LoopStatus, StatusRow> = {
       { key: "decisions", label: "Decisions", caption: "last hour" },
       { key: "waiting", label: "Waiting", caption: "decisions to seal" },
     ],
-    prompts: [
-      "What has {option} done while committed?",
-      "What would reopening {name} change?",
-      "Write a note for the team about the commit",
-    ],
     pulse: "live",
   },
   paused: {
@@ -109,11 +95,6 @@ const LOOP: Record<LoopStatus, StatusRow> = {
       { key: "serving", label: "Serving", caption: "the default" },
       { key: "pausedFor", label: "Paused for" },
       { key: "answered", label: "Answered", caption: "with the fallback, last hour" },
-    ],
-    prompts: [
-      "Why did the decisions in {name} fail?",
-      "Which merges landed around the pause?",
-      "Write a note for the team about the pause",
     ],
     pulse: "paused",
     ownsAlert: true,
@@ -126,16 +107,9 @@ const LOOP: Record<LoopStatus, StatusRow> = {
       { key: "decisions", label: "Decisions", caption: "in total" },
       { key: "ranFor", label: "Ran for", caption: "launch to retirement" },
     ],
-    prompts: ["What did {name} learn before it retired?", "Why was {name} retired?"],
     pulse: "idle",
   },
 };
-
-const PERSON_PAUSE_PROMPTS = [
-  "Why was {name} paused?",
-  "What did users get while it was paused?",
-  "Write a note for the team about the pause",
-];
 
 export const QUIET_NOTE =
   "Nothing needs you. If something's off, qbrix tells you here, in your inbox and through the webhook.";
@@ -153,7 +127,6 @@ const WORKSPACE_ACTIVE = {
     { key: "paused", label: "Paused", caption: LOOPS },
     { key: "drafts", label: "Drafts", caption: LOOPS },
   ],
-  prompts: ["Which loop needs a look, and why?", "Summarise this week for the team", "Which loop should we look at next?"],
   pulse: "live",
 } satisfies Omit<StatusRow, "phrase">;
 
@@ -163,7 +136,6 @@ const WORKSPACE_NONE: StatusRow = {
   hint: "A loop decides one thing in your product, like a headline or a ranking, and learns which option works from what your users do next.",
   eyebrow: WORKSPACE_EYEBROW,
   facts: [],
-  prompts: ["Where in our app would a loop help?", "Wire qbrix into the checkout page"],
   pulse: "empty",
 };
 
@@ -178,7 +150,6 @@ const METRICS_ACTIVE = {
     { key: "outcomes", label: "Outcomes", caption: "a minute" },
     { key: "learnedFrom", label: "Learned from", caption: "of outcomes, last 7 days" },
   ],
-  prompts: ["Which metric needs a look, and why?", "Create an order value metric, 7 days"],
   pulse: "live",
 } satisfies Omit<StatusRow, "phrase">;
 
@@ -191,7 +162,6 @@ const METRICS_NONE: StatusRow = {
     [{ counter: "rate", unit: { one: " outcome a second", many: " outcomes a second" } }],
   ],
   facts: [],
-  prompts: ["Create an order value metric, 7 days"],
   pulse: "empty",
 };
 
@@ -208,7 +178,6 @@ const METRIC_ARRIVING = {
     { key: "mostArrive", label: "99% arrive", caption: "after the decision" },
     { key: "learnedFrom", label: "Learned from", caption: "of outcomes, last 7 days" },
   ],
-  prompts: ["Is the window on {name} long enough?", "Which loops could share {name}?"],
   pulse: "live",
 } satisfies Omit<StatusRow, "phrase">;
 
@@ -217,16 +186,13 @@ const METRIC_NONE: StatusRow = {
   hint: "The first appears here the moment your code sends it.",
   eyebrow: METRIC_EYEBROW,
   facts: [],
-  prompts: ["Check that my code sends {name}"],
   pulse: "empty",
 };
 
 export function statusRow(subject: StatusSubject): StatusRow {
   switch (subject.kind) {
     case "loop": {
-      const row = LOOP[subject.status];
-      const own = subject.status === "paused" && subject.pausedByPerson ? { ...row, prompts: PERSON_PAUSE_PROMPTS } : row;
-      return prioritised(own, subject.alert, subject.asks);
+      return prioritised(LOOP[subject.status], subject.alert, subject.asks);
     }
     case "workspace":
       if (subject.loops === 0 && !subject.alerts && !subject.asks) return WORKSPACE_NONE;
@@ -273,8 +239,4 @@ export function frozenEyebrow(segments: EyebrowToken[][], at: string): EyebrowTo
   const figure = segments.find((segment) => segment[0]?.kind === "counter");
   const frozen: EyebrowToken[][] = [[{ kind: "text", text: `frozen as of ${at}` }]];
   return figure ? [...frozen, [...figure, { kind: "text", text: " then" }]] : frozen;
-}
-
-export function prompts(row: Pick<StatusRow, "prompts">, name: string, option?: string): string[] {
-  return row.prompts.map((prompt) => prompt.replaceAll("{name}", name).replaceAll("{option}", option ?? "the committed option"));
 }

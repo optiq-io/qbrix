@@ -17,7 +17,7 @@ import { useAuth } from "@/lib/auth/context";
 import { changesEyebrow } from "@/lib/change/eyebrow";
 import { filterParams, hasFilters, parseFilters, type ChangeFilters } from "@/lib/change/filter";
 import { canUndo } from "@/lib/change/row";
-import { AskAgent, ChangePanel } from "./change-panel";
+import { ChangePanel } from "./change-panel";
 import { ChangesList } from "./changes-list";
 import { useChangeRows, type ChangeRow } from "./fold";
 import { ChangesLoading, LOG_BODY, PANEL_RAIL, PANEL_RAIL_BODY } from "./loading";
@@ -263,9 +263,7 @@ function ChangesFrame({
           />
         ) : addressed && direct.isError ? (
           <p className="n-body text-n-text-2">This change doesn&apos;t exist, or isn&apos;t in this workspace.</p>
-        ) : (
-          <AskAgent prompt="What changed in this workspace this week, and why?" />
-        )
+        ) : null
       }
     >
       <div className="flex flex-col gap-5">

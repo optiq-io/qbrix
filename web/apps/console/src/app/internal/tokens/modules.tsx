@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Box, Eye, Pause, Tag, Undo2 } from "lucide-react";
 import { Button } from "@qbrix/ui/next/button";
 import { Change, DiffChip, type ChangeActions, type ChangeData } from "@qbrix/ui/next/change";
-import { AskYourAgent, Note } from "@qbrix/ui/next/empty";
+import { Note } from "@qbrix/ui/next/empty";
 import { ActorRef, LoopRef, MetricRef, OptionPill, type Actor } from "@qbrix/ui/next/entity";
 import { Health } from "@qbrix/ui/next/health";
 import { FilterChoice, FilterToggle, List, type ListColumn, type ListGroup } from "@qbrix/ui/next/list";
@@ -400,7 +400,6 @@ function ObjectPageFixture({ canEdit }: { canEdit: boolean }) {
                   { label: "Waiting to seal", value: "214" },
                 ]}
               />
-              <AskYourAgent label="Ask your agent · about what's happening" prompts={["Why is Ships today losing share?"]} className="mt-auto" />
             </>
           }
         >

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { facts } from "./fact";
 import { fixture, FIXTURES } from "./fixture";
-import { eyebrow, frozenEyebrow, prompts, statusRow, type EyebrowToken, type LoopStatus } from "./status";
+import { eyebrow, frozenEyebrow, statusRow, type EyebrowToken, type LoopStatus } from "./status";
 import type { Token } from "./token";
 
 const NOW = new Date(2026, 9, 30, 9, 41).getTime();
@@ -174,7 +174,7 @@ describe("none yet", () => {
   });
 });
 
-describe("eyebrow, facts and prompts", () => {
+describe("eyebrow and facts", () => {
   it("shows a dash for a missing counter or value", () => {
     const row = statusRow({ kind: "loop", status: "live" });
     expect(read(eyebrow(row, {}))).toBe("— decisions a second · learned —");
@@ -205,30 +205,6 @@ describe("eyebrow, facts and prompts", () => {
     const row = eyebrow(statusRow({ kind: "loop", status: "paused" }), { learned: "4 minutes ago" });
     expect(read(frozenEyebrow(row, "14:02"))).toBe("frozen as of 14:02");
   });
-
-  it("fills in only the name", () => {
-    const row = statusRow({ kind: "loop", status: "draft" });
-    expect(prompts(row, "checkout-headline")[0]).toBe("Check my wiring for checkout-headline");
-    for (const prompt of prompts(row, "checkout-headline")) expect(prompt).not.toContain("{");
-  });
-
-  it("fills in a committed loop's option", () => {
-    const row = statusRow({ kind: "loop", status: "committed" });
-    expect(prompts(row, "Checkout headline", "Pay in one tap")).toEqual([
-      "What has Pay in one tap done while committed?",
-      "What would reopening Checkout headline change?",
-      "Write a note for the team about the commit",
-    ]);
-  });
-
-  it("asks why a person paused a loop, not why its decisions failed", () => {
-    const byPerson = statusRow({ kind: "loop", status: "paused", pausedByPerson: true });
-    expect(byPerson.phrase).toBe("is paused.");
-    expect(prompts(byPerson, "Search ranking")[0]).toBe("Why was Search ranking paused?");
-    expect(prompts(statusRow({ kind: "loop", status: "paused", alert: true }), "Search ranking")[0]).toBe(
-      "Why did the decisions in Search ranking fail?",
-    );
-  });
 });
 
 function tokenText(token: Token): string {
@@ -248,7 +224,6 @@ function everyString(): string[] {
       row.hint ?? "",
       read(eyebrow(row, counters)),
       ...facts(row, values).flatMap((fact) => [fact.label, fact.value, fact.caption ?? ""]),
-      ...prompts(row, name ?? ""),
       ...events(NOW).flatMap((event) => [
         ...event.pieces.map(tokenText),
         event.source,

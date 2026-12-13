@@ -1,4 +1,3 @@
-import { AskYourAgent } from "@qbrix/ui/next/empty";
 import { MetricRef } from "@qbrix/ui/next/entity";
 import { Health, type Signal } from "@qbrix/ui/next/health";
 import { Property, RailSection } from "@qbrix/ui/next/object-page";
@@ -23,13 +22,11 @@ export function LoopRail({
   loop,
   pause,
   results,
-  prompts,
   now,
 }: {
   loop: Loop;
   pause: Pause | null;
   results: LoopResults | undefined;
-  prompts: string[];
   now: number;
 }) {
   const signals =
@@ -55,7 +52,6 @@ export function LoopRail({
       </RailSection>
       {signals.length > 0 && <Health signals={signals} />}
       {loop.state !== "retired" && <Wire loopKey={loop.key} metricName={loop.metric.name} />}
-      <AskYourAgent label="Ask your agent · about what's happening" prompts={prompts} className="mt-auto" />
     </>
   );
 }

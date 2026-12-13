@@ -4,9 +4,8 @@ import { format } from "date-fns";
 import { ArrowUpRight } from "lucide-react";
 import { buttonClass } from "@qbrix/ui/next/button";
 import { GITHUB_GLYPH } from "@qbrix/ui/next/github";
-import { AskAgent } from "@/components/change/change-panel";
-import type { Loop, MentionEntry } from "@/lib/api/types";
-import { mentionLabel, mentionRef, mentionState } from "@/lib/loop/mention";
+import type { MentionEntry } from "@/lib/api/types";
+import { mentionRef, mentionState } from "@/lib/loop/mention";
 
 const STATE_WORD = { open: "Open", merged: "Merged", closed: "Closed, not merged" } as const;
 
@@ -35,7 +34,7 @@ function Row({ label, mono, children }: { label: string; mono?: boolean; childre
 }
 
 /** a pull request or commit opened from a loop's history: what GitHub told qbrix, a way out to GitHub, never undo */
-export function MentionPanel({ mention, loop }: { mention: MentionEntry; loop: Loop }) {
+export function MentionPanel({ mention }: { mention: MentionEntry }) {
   const state = mentionState(mention);
   const Glyph = GITHUB_GLYPH[state];
   const commit = state === "commit";
@@ -91,7 +90,6 @@ export function MentionPanel({ mention, loop }: { mention: MentionEntry; loop: L
             : "qbrix keeps what GitHub told it about this pull request: its title, author, state and times. It never reads the code."}
         </p>
       </div>
-      <AskAgent prompt={`Did ${mentionLabel(mention)} move ${loop.name}?`} />
     </>
   );
 }

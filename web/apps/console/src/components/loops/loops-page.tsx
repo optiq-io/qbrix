@@ -20,7 +20,7 @@ import { summary as summaryApi } from "@/lib/api/summary";
 import { ApiError, type Alert, type ChangeEntry, type LoopListItem, type LoopMilestone, type WeekSummary } from "@/lib/api/types";
 import { useAuth } from "@/lib/auth/context";
 import { facts } from "@/lib/header/fact";
-import { QUIET_NOTE, eyebrow, prompts, statusRow } from "@/lib/header/status";
+import { QUIET_NOTE, eyebrow, statusRow } from "@/lib/header/status";
 import { waitingChanges } from "@/lib/inbox/item";
 import { happened } from "@/lib/loop/happened";
 import {
@@ -34,6 +34,7 @@ import {
   workspaceEvents,
   workspaceFacts,
 } from "@/lib/loop/list";
+import { GET_STARTED } from "@/lib/loop/new-loop";
 import { Happened } from "./happened";
 import { LoopsLoading } from "./loading";
 import { loopColumns } from "./loop-row";
@@ -202,7 +203,7 @@ function LoopsFrame({
       viewOnly={viewer ? "Ask an admin or a member to change loops" : undefined}
       rail={
         none ? (
-          <AskYourAgent label="Ask your agent · to get started" prompts={prompts(row, "")} className="mt-auto" />
+          <AskYourAgent label="Ask your agent · to get started" prompts={GET_STARTED} className="mt-auto" />
         ) : (
           <Happened items={feed} canEdit={canEdit} now={now} />
         )

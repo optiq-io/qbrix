@@ -7,7 +7,6 @@ import { isOpen } from "@/lib/alert/alert";
 import type { Alert, ChangeEntry, Loop, LoopMilestone, LoopResults } from "@/lib/api/types";
 import { eyebrow, statusRow } from "@/lib/header/status";
 import { loopCounters } from "@/lib/loop/fact";
-import { pauseOf } from "@/lib/loop/pause";
 import { loopStatus } from "@/lib/loop/status";
 import { PhoneFrame } from "../shell/phone-frame";
 import { loopEvents } from "./overview";
@@ -27,13 +26,7 @@ export function PhoneLoop({
   alerts: Alert[];
   now: number;
 }) {
-  const pause = pauseOf(loop, changes);
-  const row = statusRow({
-    kind: "loop",
-    status: loopStatus(loop.state, results),
-    alert: alerts.some(isOpen),
-    pausedByPerson: pause ? !pause.byQbrix : false,
-  });
+  const row = statusRow({ kind: "loop", status: loopStatus(loop.state, results), alert: alerts.some(isOpen) });
   const events = useMemo(() => loopEvents(changes, milestones, alerts, now), [changes, milestones, alerts, now]);
 
   return (

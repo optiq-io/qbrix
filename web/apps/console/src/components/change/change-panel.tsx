@@ -3,10 +3,9 @@
 import { useEffect, useRef } from "react";
 import { format } from "date-fns";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowRight, Check, Copy, Undo2 } from "lucide-react";
+import { ArrowRight, Undo2 } from "lucide-react";
 import { cn } from "@qbrix/ui/lib/utils";
 import { Button } from "@qbrix/ui/next/button";
-import { useCopy } from "@qbrix/ui/next/copy";
 import { actorName } from "@qbrix/ui/next/entity";
 import { TextField } from "@qbrix/ui/next/field";
 import { changes } from "@/lib/api/changes";
@@ -19,35 +18,12 @@ import { actorOf, changeDiff, sentence } from "@/lib/loop/event";
 
 const WARNING = "flex flex-col gap-2 rounded-n-control bg-n-part-bg p-3";
 
-function askAbout(entry: ChangeEntry) {
-  return `What did ${actorName(actorOf(entry))} change this week, and why?`;
-}
-
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section className="flex flex-col gap-2">
       <h3 className="n-label leading-[14px] text-n-text-3">{title}</h3>
       {children}
     </section>
-  );
-}
-
-export function AskAgent({ prompt }: { prompt: string }) {
-  const [copied, copy] = useCopy();
-  const Icon = copied ? Check : Copy;
-  return (
-    <button
-      type="button"
-      onClick={() => copy(prompt)}
-      aria-label={copied ? "Copied" : `Copy "${prompt}"`}
-      className="mt-auto flex flex-col gap-1.5 rounded-n-control bg-n-fill-1 p-3 text-left"
-    >
-      <span className="n-label leading-[14px] text-n-text-3">Or ask your agent</span>
-      <span className="n-meta flex items-start gap-2 leading-[1.45] text-n-text-1">
-        <span className="min-w-0 flex-1">{prompt}</span>
-        <Icon size={12} className="mt-0.5 shrink-0 text-n-text-3" />
-      </span>
-    </button>
   );
 }
 
@@ -352,7 +328,6 @@ export function ChangePanel({
           onExpand={onExpand}
         />
       )}
-      <AskAgent prompt={askAbout(entry)} />
     </>
   );
 }
