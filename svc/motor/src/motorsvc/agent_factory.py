@@ -1,5 +1,10 @@
 import asyncio
 
+# numpy loads its random module on first use. a policy's first select would
+# otherwise pay that inside the proxy's select deadline, and on a fresh install
+# loading its extension modules for the first time can take longer than it.
+import numpy.random  # noqa: F401
+
 from qbrixlog import get_logger
 from qbrixcore.pool import Pool, Arm
 from qbrixcore.agent import Agent
