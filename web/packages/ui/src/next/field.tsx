@@ -63,7 +63,7 @@ export function TextField({ label, hint, error, hideLabel, canEdit = true, class
           id={id}
           aria-describedby={describedBy}
           aria-invalid={invalid || undefined}
-          className={cn(CONTROL, "n-body")}
+          className={cn(CONTROL, "n-body read-only:bg-n-fill-1 read-only:text-n-text-2 read-only:focus:border-n-line")}
           {...props}
         />
       )}
