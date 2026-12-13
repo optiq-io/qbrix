@@ -1,4 +1,4 @@
-import { cn } from "../lib/utils";
+import { cn } from "@qbrix/ui/lib/utils";
 
 type MonoLabelProps = {
   children: React.ReactNode;

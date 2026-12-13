@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useMutation } from "@tanstack/react-query";
-import { useToast } from "@qbrix/ui/components/toast";
+import { useToast } from "@qbrix/ui/next/toast";
 import { Button, buttonClass } from "@qbrix/ui/next/button";
 import { TextField } from "@qbrix/ui/next/field";
 import { StateBadge } from "@qbrix/ui/next/state";

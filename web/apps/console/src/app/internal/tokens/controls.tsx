@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useToast } from "@qbrix/ui/components/toast";
+import { useToast } from "@qbrix/ui/next/toast";
 import { Button, type ButtonVariant } from "@qbrix/ui/next/button";
 import { Dialog } from "@qbrix/ui/next/dialog";
 import { MonoField, TextArea, TextField } from "@qbrix/ui/next/field";

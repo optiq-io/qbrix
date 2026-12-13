@@ -7,7 +7,6 @@
     "test": "vitest run"
   },
   "exports": {
-    "./components/*": "./src/components/*.tsx",
     "./next/share": "./src/next/share.ts",
     "./next/copy": "./src/next/copy.ts",
     "./next/popover": "./src/next/popover.ts",

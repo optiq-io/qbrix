@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { ArrowLeft, Check, Loader2, Lock, ShieldCheck } from "lucide-react";
-import { Skeleton } from "@qbrix/ui/components/skeleton";
+import { Skeleton } from "@/ee/components/legacy/skeleton";
 import { useCreateCheckoutSession } from "@/ee/lib/billing/hooks";
 import { useAuth } from "@/lib/auth/context";
 import { useRuntimeConfig } from "@/ee/lib/config";

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { isSameDay } from "date-fns";
 import { cn } from "@qbrix/ui/lib/utils";
-import { useToast } from "@qbrix/ui/components/toast";
+import { useToast } from "@qbrix/ui/next/toast";
 import { Button } from "@qbrix/ui/next/button";
 import { StagedPanel } from "@/components/loop/staged-action";
 import { connections as connectionsApi } from "@/lib/api/connections";

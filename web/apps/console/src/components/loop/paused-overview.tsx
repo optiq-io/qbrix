@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Play } from "lucide-react";
-import { useToast } from "@qbrix/ui/components/toast";
+import { useToast } from "@qbrix/ui/next/toast";
 import { Button } from "@qbrix/ui/next/button";
 import { TextArea } from "@qbrix/ui/next/field";
 import { loops } from "@/lib/api/loops";

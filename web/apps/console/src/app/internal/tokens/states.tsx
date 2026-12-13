@@ -2,7 +2,6 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { BellOff, Info, Plus } from "lucide-react";
-import { PageReveal } from "@qbrix/ui/components/page-reveal";
 import { Button } from "@qbrix/ui/next/button";
 import { AskYourAgent, Code, Empty, Note } from "@qbrix/ui/next/empty";
 import { LargerScreen } from "@qbrix/ui/next/larger-screen";
@@ -69,7 +68,7 @@ export function States() {
         </div>
       </Row>
 
-      <Row label="Skeleton and PageReveal · the height must not change on reveal">
+      <Row label="Skeleton and reveal · the height must not change on reveal">
         <RevealFixture />
       </Row>
 
@@ -162,9 +161,7 @@ function RevealFixture() {
         </span>
       </div>
       <div ref={ref}>
-        <PageReveal key={round} ready={ready} skeleton={<FixtureSkeleton />}>
-          <FixturePage />
-        </PageReveal>
+        {ready ? <FixturePage key={round} /> : <FixtureSkeleton />}
       </div>
     </div>
   );

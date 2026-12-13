@@ -1,11 +1,48 @@
 "use client";
 
-import { useCallback, useContext, useEffect } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { AlertCircle, CheckCircle2, Info, X } from "lucide-react";
-import { ToastOutletContext, useToastTimer, type ToastEntry } from "../components/toast";
 import { cn } from "../lib/utils";
 import { Button, buttonClass } from "./button";
 import { PANEL } from "./overlay";
+
+type ToastType = "success" | "error" | "info";
+
+export type ToastAction = {
+  label: string;
+  href?: string;
+  onClick?: () => void;
+};
+
+export type RichToast = {
+  type?: ToastType;
+  title?: string;
+  message: string;
+  hint?: string;
+  action?: ToastAction;
+  durationMs?: number;
+};
+
+type ToastEntry = RichToast & { id: string; type: ToastType };
+
+interface ToastContextValue {
+  toast: (message: string, type?: ToastType) => void;
+  success: (message: string) => void;
+  error: (message: string) => void;
+  info: (message: string) => void;
+  errorRich: (payload: Omit<RichToast, "type">) => void;
+  show: (payload: RichToast) => void;
+}
+
+const ToastContext = createContext<ToastContextValue | undefined>(undefined);
+
+let toastId = 0;
+
+const DEFAULT_DURATION_MS: Record<ToastType, number> = {
+  success: 4000,
+  info: 4000,
+  error: 8000,
+};
 
 const ICON = {
   success: [CheckCircle2, "text-n-ok-fg"],
@@ -13,23 +50,61 @@ const ICON = {
   info: [Info, "text-n-text-3"],
 } as const;
 
-/** renders useToast()'s toasts inside the next scope, in place of the v3 stack,
-    for as long as it's mounted */
-export function Toaster() {
-  const outlet = useContext(ToastOutletContext);
-  const claim = outlet?.claim;
+/** holds the app's toasts and renders them in a console scope of their own, so a toast
+    raised on any page, inside the console's root or not, reads the same */
+export function ToastProvider({ children }: { children: React.ReactNode }) {
+  const [toasts, setToasts] = useState<ToastEntry[]>([]);
 
-  useEffect(() => claim?.(), [claim]);
+  const dismiss = useCallback((id: string) => {
+    setToasts((prev) => prev.filter((t) => t.id !== id));
+  }, []);
 
-  if (!outlet) return null;
+  const show = useCallback((payload: RichToast) => {
+    const id = String(++toastId);
+    setToasts((prev) => [...prev, { ...payload, id, type: payload.type ?? "info" }]);
+  }, []);
+
+  const toast = useCallback((message: string, type: ToastType = "info") => show({ message, type }), [show]);
+
+  const value: ToastContextValue = {
+    toast,
+    success: useCallback((message: string) => toast(message, "success"), [toast]),
+    error: useCallback((message: string) => toast(message, "error"), [toast]),
+    info: useCallback((message: string) => toast(message, "info"), [toast]),
+    errorRich: useCallback((payload: Omit<RichToast, "type">) => show({ ...payload, type: "error" }), [show]),
+    show,
+  };
 
   return (
-    <div className="fixed inset-x-4 bottom-4 z-[100] flex flex-col-reverse gap-2 sm:left-auto sm:w-[360px]">
-      {outlet.toasts.map((t) => (
-        <ToastItem key={t.id} toast={t} dismiss={outlet.dismiss} />
-      ))}
-    </div>
+    <ToastContext.Provider value={value}>
+      {children}
+      <div data-console="next" className="contents">
+        <div className="fixed inset-x-4 bottom-4 z-[100] flex flex-col-reverse gap-2 sm:left-auto sm:w-[360px]">
+          {toasts.map((t) => (
+            <ToastItem key={t.id} toast={t} dismiss={dismiss} />
+          ))}
+        </div>
+      </div>
+    </ToastContext.Provider>
   );
+}
+
+export function useToast(): ToastContextValue {
+  const context = useContext(ToastContext);
+  if (context === undefined) {
+    throw new Error("useToast must be used within a ToastProvider");
+  }
+  return context;
+}
+
+function useToastTimer(toast: ToastEntry, onDismiss: () => void) {
+  const timerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
+
+  useEffect(() => {
+    const duration = toast.durationMs ?? DEFAULT_DURATION_MS[toast.type];
+    timerRef.current = setTimeout(onDismiss, duration);
+    return () => clearTimeout(timerRef.current);
+  }, [onDismiss, toast.durationMs, toast.type]);
 }
 
 function ToastItem({ toast, dismiss }: { toast: ToastEntry; dismiss: (id: string) => void }) {

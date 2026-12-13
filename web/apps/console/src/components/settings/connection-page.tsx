@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { notFound, useRouter } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useToast } from "@qbrix/ui/components/toast";
+import { useToast } from "@qbrix/ui/next/toast";
 import { Button } from "@qbrix/ui/next/button";
 import { StagedBar } from "@qbrix/ui/next/staged-bar";
 import { Header } from "@/components/header/header";

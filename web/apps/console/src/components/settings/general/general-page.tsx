@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useToast } from "@qbrix/ui/components/toast";
+import { useToast } from "@qbrix/ui/next/toast";
 import { Button } from "@qbrix/ui/next/button";
 import { TextField } from "@qbrix/ui/next/field";
 import { useWorkspace } from "@/components/shell/data";

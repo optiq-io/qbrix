@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ArrowRight, Trash2 } from "lucide-react";
-import { useToast } from "@qbrix/ui/components/toast";
+import { useToast } from "@qbrix/ui/next/toast";
 import { Button } from "@qbrix/ui/next/button";
 import { LoopRef } from "@qbrix/ui/next/entity";
 import { TextField } from "@qbrix/ui/next/field";

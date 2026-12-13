@@ -69,6 +69,24 @@ export function NotFound({ path, noun, workspace, email, closest, home, onSwitch
   );
 }
 
+/** an address that names nothing, reached signed out or in: it never names a workspace */
+export function NoPage({ path, home }: { path: string; home: Home }) {
+  return (
+    <ErrorPage>
+      <p className="n-label font-n-mono font-normal text-n-text-3">Nothing at {path}</p>
+      <h1 className="n-lead mt-4 font-medium">There&apos;s nothing at this link.</h1>
+      <p className="n-support mt-4 text-n-text-2">
+        The address may be mistyped, or what it pointed to isn&apos;t on this install.
+      </p>
+      <div className="mt-6 flex gap-2">
+        <Link href={home.href} className={buttonClass("primary")}>
+          {home.label}
+        </Link>
+      </div>
+    </ErrorPage>
+  );
+}
+
 export interface CouldntLoadProps {
   /** the failed response's X-Request-ID, for an admin to look up */
   requestId?: string;

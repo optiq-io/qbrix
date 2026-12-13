@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { format, isSameYear } from "date-fns";
 import { BellOff, CircleCheck, CircleX, Send } from "lucide-react";
-import { useToast } from "@qbrix/ui/components/toast";
+import { useToast } from "@qbrix/ui/next/toast";
 import { Button } from "@qbrix/ui/next/button";
 import { TextField } from "@qbrix/ui/next/field";
 import { Consequence } from "@qbrix/ui/next/staged";

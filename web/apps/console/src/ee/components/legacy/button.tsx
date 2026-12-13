@@ -1,4 +1,4 @@
-import { cn } from "../lib/utils";
+import { cn } from "@qbrix/ui/lib/utils";
 
 // board `01 · Components`. the radius is deliberately not uniform: primary and
 // secondary are pills (r18 on h36), ghost and icon are r7. hover states are not

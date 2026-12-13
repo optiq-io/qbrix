@@ -3,7 +3,7 @@ import { fontVariables } from "@qbrix/ui/fonts";
 import { themeScript } from "@qbrix/ui/lib/theme-script";
 import { AuthProvider } from "@/lib/auth/context";
 import { QueryProvider } from "@/lib/query-provider";
-import { ToastProvider } from "@qbrix/ui/components/toast";
+import { ToastProvider } from "@qbrix/ui/next/toast";
 import "./globals.css";
 
 export const metadata: Metadata = {
