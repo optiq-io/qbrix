@@ -6,7 +6,7 @@ import { ChevronRight } from "lucide-react";
 import { cn } from "@qbrix/ui/lib/utils";
 import { useWorkspace } from "@/components/shell/data";
 import { useAuth } from "@/lib/auth/context";
-import { settingsHref, settingsSections, visibleSections, type SettingsScope } from "./section";
+import { settingsAt, settingsHref, settingsSections, visibleSections, type SettingsScope } from "./section";
 import { SettingsSlots, SlotTarget } from "./settings-slot";
 
 const CAPTION: Record<SettingsScope, (workspace: string) => string> = {
@@ -29,7 +29,7 @@ function Frame({ children }: { children: React.ReactNode }) {
   const workspace = data ? data.name || data.slug : "";
   const scopeName = (scope: SettingsScope) => (scope === "you" ? "You" : workspace);
 
-  const [scope, slug, id] = pathname.split("/").slice(3) as [SettingsScope | undefined, string | undefined, string | undefined];
+  const { scope, slug, id } = settingsAt(pathname);
   const current = scope && visibleSections(scope, user?.role).find((section) => section.slug === slug);
 
   return (
