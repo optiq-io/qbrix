@@ -34,14 +34,21 @@ until the same image is set in `helm/qbrix/values.yaml`.
 
 **`test`** — the reusable `_test.yml` suite (below).
 
-**`web`** — installs the pnpm workspace once, then runs the console's edition
-boundary check (`check-edition-boundary.mjs`: only `src/lib/edition.ts` may import
-`src/ee` or `src/app/(ee)`), its type-check and build, and `pnpm check-docs`: every
-`docs/*.mdx` page compiles as MDX, carries the frontmatter the site reads, and every
-`/docs/...` link and anchor resolves.
-The console is a single build for both editions — the edition arrives at runtime
-from the backend — so there is nothing to matrix here. It runs on PRs only: no
-image waits on it.
+**`web`** — a matrix over the two editions, like `pytest`. Each leg installs the
+pnpm workspace, then runs the console's edition boundary check
+(`check-edition-boundary.mjs`: only `src/lib/edition.ts` may import `src/ee`,
+`src/app/(ee)` or the `@edition/*` alias), its type-check, the UI and console
+tests, and the build.
+
+| Edition | What runs |
+|---|---|
+| `cloud` | the whole tree, then `pnpm check-docs` (every `docs/*.mdx` page compiles as MDX, carries the frontmatter the site reads, and every `/docs/...` link and anchor resolves), `pnpm check-docs:next` and `bin/check-docs-deploy` |
+| `oss` | `bin/strip-ee` first, so every path in `bin/ee-paths.txt` is deleted |
+
+The console ships one image for both editions, and the edition arrives at runtime
+from the backend. The `oss` leg proves the open-source tree builds that console on
+its own: `@edition/*` resolves to `src/ee/edition` when the plugin is present and to
+`src/lib/edition-core` when it is not. It runs on PRs only: no image waits on it.
 
 **`helm`** — `bin/check-chart`, which runs locally the same way. It lints and
 renders `helm/qbrix` under the release name `staging` for the defaults, both
@@ -191,7 +198,7 @@ must wait on:
 | Edition | What runs |
 |---|---|
 | `cloud` | `PROXY_EE_ENABLED=true`, the whole tree, with coverage uploaded to Codecov |
-| `oss` | every path in `bin/ee-paths.txt` deleted, then `PROXY_EE_ENABLED=false` |
+| `oss` | every path in `bin/ee-paths.txt` deleted by `bin/strip-ee`, then `PROXY_EE_ENABLED=false` |
 
 The `oss` run is what keeps the open-core boundary honest. Deleting the plugin is
 stricter than switching it off: core that imports from `ee` fails on the push that

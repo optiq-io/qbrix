@@ -8,13 +8,23 @@ jobs:
   test:
     uses: ./.github/workflows/_test.yml
 
-  # the console ships one build for both editions, so what needs proving is the
-  # import boundary rather than a second build.
+  # the console ships one image for both editions, and the oss leg builds it from
+  # the tree with the cloud plugin deleted, the way the python suite runs.
   web:
+    name: web (${{ matrix.edition }})
     runs-on: ubuntu-latest
+
+    strategy:
+      fail-fast: false
+      matrix:
+        edition: [cloud, oss]
 
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Delete the cloud plugin
+        if: matrix.edition == 'oss'
+        run: bin/strip-ee
 
       - name: Setup pnpm
         uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v5.0.0
@@ -53,19 +63,23 @@ jobs:
         run: pnpm --filter @qbrix/console build
 
       - name: Check the docs
+        if: matrix.edition == 'cloud'
         working-directory: web
         run: pnpm check-docs
 
       - name: Check the unpublished docs for next
+        if: matrix.edition == 'cloud'
         working-directory: web
         run: pnpm check-docs:next
 
       - name: Install uv
+        if: matrix.edition == 'cloud'
         uses: astral-sh/setup-uv@caf0cab7a618c569241d31dcd442f54681755d39 # v3.2.4
         with:
           version: "0.9.x"
 
       - name: Check the docs deploy never publishes docs-next
+        if: matrix.edition == 'cloud'
         run: bin/check-docs-deploy
 
   # the chart renders under a release name other than `qbrix` and every host and

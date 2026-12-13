@@ -6,6 +6,8 @@
 //
 // the check resolves specifiers to paths rather than matching text, so a
 // relative reach (`../ee/...`) is caught alongside an aliased one (`@/ee/...`).
+// `@edition/*`, which tsconfig points at the plugin when it is present, is the
+// seam's own alias and counts as a reach from anywhere else.
 
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
@@ -46,7 +48,9 @@ for (const file of sources(src)) {
 
   for (const specifier of specifiers(readFileSync(file, "utf8"))) {
     const target = resolveSpecifier(specifier, file);
-    if (target && eeRoots.some((root) => target === root || target.startsWith(root + "/"))) {
+    const intoPlugin =
+      target && eeRoots.some((root) => target === root || target.startsWith(root + "/"));
+    if (intoPlugin || specifier.startsWith("@edition/")) {
       violations.push(`${relative(src, file)} -> ${specifier}`);
     }
   }
