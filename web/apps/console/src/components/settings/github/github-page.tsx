@@ -3,10 +3,10 @@
 import { useEffect, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CircleCheck, CloudOff, Eye, EyeOff, Github, Hourglass, Loader, WifiOff } from "lucide-react";
-import { cn } from "@qbrix/ui/lib/utils";
-import { Button, buttonClass } from "@qbrix/ui/next/button";
-import { TextField } from "@qbrix/ui/next/field";
+import { CircleCheck, CloudOff, Eye, EyeOff, Github, Hourglass, Loader, WifiOff, type LucideIcon } from "lucide-react";
+import { Button, buttonClass } from "@qbrix/ui/components/button";
+import { TextField } from "@qbrix/ui/components/field";
+import { Notice as SharedNotice } from "@qbrix/ui/components/notice";
 import { useMinute, useWorkspace } from "@/components/shell/data";
 import { github as githubApi } from "@/lib/api/github";
 import { queryKeys } from "@/lib/api/query-keys";
@@ -435,22 +435,17 @@ function OutLink({ href, children }: { href: string; children: React.ReactNode }
   );
 }
 
-const TONE: Record<Tone, { box: string; ink: string; icon: typeof CircleCheck }> = {
-  ok: { box: "bg-n-ok-bg", ink: "text-n-ok-fg", icon: CircleCheck },
-  new: { box: "bg-n-new-bg", ink: "text-n-new-fg", icon: Hourglass },
-  part: { box: "bg-n-part-bg", ink: "text-n-part-fg", icon: WifiOff },
-  no: { box: "bg-n-no-bg", ink: "text-n-no-fg", icon: CloudOff },
+const ICON: Record<Tone, LucideIcon> = {
+  ok: CircleCheck,
+  new: Hourglass,
+  part: WifiOff,
+  no: CloudOff,
 };
 
 function Notice({ tone, title, body }: NoticeText) {
-  const { box, ink, icon: Icon } = TONE[tone];
   return (
-    <div role="status" className={cn("flex gap-2.5 rounded-n-panel px-3 py-2.5", box)}>
-      <Icon size={14} className={cn("mt-[3px] shrink-0", ink)} />
-      <div className="flex min-w-0 flex-col gap-0.5">
-        <p className={cn("n-body font-medium", ink)}>{title}</p>
-        {body && <p className="n-meta text-n-text-2">{body}</p>}
-      </div>
-    </div>
+    <SharedNotice tone={tone} icon={ICON[tone]} title={title}>
+      {body}
+    </SharedNotice>
   );
 }

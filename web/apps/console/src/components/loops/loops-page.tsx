@@ -3,12 +3,12 @@
 import { useEffect, useMemo, useState } from "react";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { Search } from "lucide-react";
-import { Button } from "@qbrix/ui/next/button";
-import { AskYourAgent } from "@qbrix/ui/next/empty";
-import { List } from "@qbrix/ui/next/list";
-import { ObjectPage } from "@qbrix/ui/next/object-page";
-import { useFrozen } from "@qbrix/ui/next/offline";
-import { CouldntLoad } from "@qbrix/ui/next/page-error";
+import { Button } from "@qbrix/ui/components/button";
+import { AskYourAgent } from "@qbrix/ui/components/empty";
+import { List } from "@qbrix/ui/components/list";
+import { ObjectPage } from "@qbrix/ui/components/object-page";
+import { useFrozen } from "@qbrix/ui/components/offline";
+import { CouldntLoad } from "@qbrix/ui/components/page-error";
 import { Header } from "@/components/header/header";
 import { routes } from "@/config/routes";
 import { loops as loopsApi } from "@/lib/api/loops";

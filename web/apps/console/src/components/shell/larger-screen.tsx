@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { LargerScreen } from "@qbrix/ui/next/larger-screen";
+import { LargerScreen } from "@qbrix/ui/components/larger-screen";
 import { largerScreenTitle } from "./nav";
 import { PhoneFrame } from "./phone-frame";
 

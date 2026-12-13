@@ -1,12 +1,12 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Change, HISTORY_LINE_INSET, type ChangeData } from "@qbrix/ui/next/change";
-import type { Actor } from "@qbrix/ui/next/entity";
-import { FilterToggle } from "@qbrix/ui/next/list";
-import { StateBadge } from "@qbrix/ui/next/state";
-import { StreamLanes, StreamRows, type OutcomeState, type StreamLane, type StreamRow } from "@qbrix/ui/next/stream";
-import { RailLine, TimeRail, type RailEntry } from "@qbrix/ui/next/time-rail";
+import { Change, HISTORY_LINE_INSET, type ChangeData } from "@qbrix/ui/components/change";
+import type { Actor } from "@qbrix/ui/components/entity";
+import { FilterToggle } from "@qbrix/ui/components/list";
+import { StateBadge } from "@qbrix/ui/components/state";
+import { StreamLanes, StreamRows, type OutcomeState, type StreamLane, type StreamRow } from "@qbrix/ui/components/stream";
+import { RailLine, TimeRail, type RailEntry } from "@qbrix/ui/components/time-rail";
 
 type FixtureCycle = {
   id: string;

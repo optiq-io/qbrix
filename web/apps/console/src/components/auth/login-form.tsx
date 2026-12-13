@@ -1,209 +1,155 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useState } from "react";
-import { Mail, Lock, EyeOff, Eye, Loader2 } from "lucide-react";
+import { CircleCheck, Mail, TriangleAlert } from "lucide-react";
 import { Button } from "@qbrix/ui/components/button";
-import { InlineBanner } from "@qbrix/ui/components/inline-banner";
+import { TextField } from "@qbrix/ui/components/field";
+import { Notice } from "@qbrix/ui/components/notice";
 import { useAuth } from "@/lib/auth/context";
-import { isChangeLink, safeRedirect, withRedirect } from "@/lib/auth/redirect";
+import { isAuthorizeLink, isChangeLink, safeRedirect, withRedirect } from "@/lib/auth/redirect";
 import { auth } from "@/lib/api/auth";
 import { ApiError } from "@/lib/api/types";
 import { resolveApiError } from "@/lib/api/handle-error";
 import { takeCheckoutRedirect } from "@/lib/edition";
-import { Field, fieldInput } from "./field";
+import { countdown } from "./copy";
+import { AsideLink, AuthAside, AuthBody, AuthTitle } from "./page";
+import { TooManyTries } from "./too-many-tries";
+import { useHost } from "./use-host";
 import { useRetryAfter } from "./use-retry-after";
+
+const ARRIVED: Record<string, string> = {
+  registered: "Your account is ready. Sign in.",
+  invited: "You've joined the workspace. Sign in.",
+  verified: "Your email is verified. Sign in.",
+  reset: "Your password is changed. Sign in with it.",
+};
+
+type Refusal = { kind: "password" } | { kind: "unverified" } | { kind: "other"; message: string };
 
 export function LoginForm() {
   const router = useRouter();
-  const searchParams = useSearchParams();
+  const params = useSearchParams();
+  const host = useHost();
   const { login } = useAuth();
+  const limit = useRetryAfter();
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [showPassword, setShowPassword] = useState(false);
-  const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
-
-  // distinct handling for the email-not-verified case + its resend affordance
-  const [unverified, setUnverified] = useState(false);
-  const [resending, setResending] = useState(false);
+  const [refusal, setRefusal] = useState<Refusal | null>(null);
   const [resent, setResent] = useState(false);
+  const [resending, setResending] = useState(false);
 
-  const limit = useRetryAfter();
-
-  const redirect = safeRedirect(searchParams.get("redirect"));
-  const registered = searchParams.get("registered");
-  const invited = searchParams.get("invited");
-  const verified = searchParams.get("verified");
-  const notice = registered || invited || verified;
+  const redirect = safeRedirect(params.get("redirect"));
+  const toConnection = isAuthorizeLink(redirect);
   const toChange = isChangeLink(redirect);
+  const arrived = Object.keys(ARRIVED).find((key) => params.get(key));
 
-  async function handleSubmit(e: React.FormEvent) {
+  async function submit(e: React.FormEvent) {
     e.preventDefault();
-    setError("");
-    setUnverified(false);
-    setResent(false);
+    setRefusal(null);
     setLoading(true);
-
     try {
       await login(email, password);
-      const checkout = takeCheckoutRedirect();
-      router.replace(checkout ?? redirect);
-    } catch (err: unknown) {
+      router.replace(takeCheckoutRedirect() ?? redirect);
+    } catch (err) {
       if (limit.capture(err)) return;
-      if (err instanceof ApiError && err.code === "EMAIL_NOT_VERIFIED") {
-        setUnverified(true);
-        return;
-      }
-      setError(resolveApiError(err, "login failed").message);
+      if (err instanceof ApiError && err.status === 401) setRefusal({ kind: "password" });
+      else if (err instanceof ApiError && err.code === "EMAIL_NOT_VERIFIED") setRefusal({ kind: "unverified" });
+      else setRefusal({ kind: "other", message: resolveApiError(err, "Signing in didn't work.").message });
     } finally {
       setLoading(false);
     }
   }
 
-  async function handleResend() {
+  async function resend() {
     setResending(true);
     try {
       await auth.resendVerification(email, redirect);
     } catch (err) {
-      // enumeration-safe: always confirm, but a rate limit still has to show
       limit.capture(err);
     } finally {
-      setResending(false);
+      // the endpoint answers the same for any address, so a failure says nothing either
       setResent(true);
+      setResending(false);
     }
   }
 
-  const busy = loading || limit.blocked;
+  const unverified = refusal?.kind === "unverified";
+  const quiet = unverified || limit.blocked;
+  const label = limit.blocked
+    ? `Try again in ${countdown(limit.remaining)}`
+    : toConnection
+      ? "Sign in and approve"
+      : toChange
+        ? "Sign in and open the change"
+        : "Sign in";
 
   return (
-    <form onSubmit={handleSubmit} className="flex flex-col">
-      <h1 className="text-[36px] font-medium leading-[1.1] tracking-[-0.039em] text-text-primary">
-        Sign in
-      </h1>
-      <p className="mt-2.5 text-[16px] leading-[1.5] text-text-dim">
-        {toChange ? "Sign in to open the change." : "Welcome back."}
-      </p>
-
-      <div className="mt-8 flex flex-col gap-4">
-        {limit.blocked && (
-          <InlineBanner tone="danger" size="sm">
-            Too many attempts — try again in {limit.remaining}s.
-          </InlineBanner>
-        )}
-
-        {notice && !error && !unverified && !limit.blocked && (
-          <InlineBanner tone="positive" size="sm">
-            {verified
-              ? "Email verified — sign in to continue"
-              : invited
-                ? "Invite accepted — sign in to your new workspace"
-                : "Account created — sign in to continue"}
-          </InlineBanner>
-        )}
-
-        {unverified && (
-          <InlineBanner tone="danger" size="sm">
-            <div className="flex flex-col items-start gap-2.5">
-              <span>
-                your email isn&apos;t verified yet. check your inbox for the
-                verification link to activate your account.
-              </span>
-              {resent ? (
-                <span className="text-positive">
-                  verification link sent — check your inbox.
-                </span>
-              ) : (
-                <button
-                  type="button"
-                  onClick={handleResend}
-                  disabled={resending}
-                  className="flex items-center gap-2 rounded border border-border-strong px-3 py-1.5 text-text-secondary transition-colors hover:text-text-primary disabled:opacity-50"
-                >
-                  {resending && <Loader2 size={12} className="animate-spin" />}
-                  Resend verification email
-                </button>
-              )}
-            </div>
-          </InlineBanner>
-        )}
-
-        {error && (
-          <InlineBanner tone="danger" size="sm">
-            {error}
-          </InlineBanner>
-        )}
-      </div>
-
-      <div className="mt-6 flex flex-col gap-[18px]">
-        <Field label="Email" icon={Mail}>
-          <input
+    <>
+      <AuthTitle title="Sign in">
+        {toConnection
+          ? "to approve the connection. You'll come straight back to it."
+          : toChange
+            ? "to open the change."
+            : `to qbrix at ${host}`}
+      </AuthTitle>
+      <form onSubmit={submit}>
+        <AuthBody>
+          {limit.blocked ? (
+            <TooManyTries />
+          ) : unverified ? (
+            <Notice tone="part" icon={Mail} title="Verify your email first.">
+              We sent a link to {email} when you registered. It works for 24 hours.
+            </Notice>
+          ) : refusal?.kind === "other" ? (
+            <Notice tone="no" icon={TriangleAlert} title={refusal.message} />
+          ) : (
+            arrived && !refusal && <Notice tone="ok" icon={CircleCheck} title={ARRIVED[arrived]} />
+          )}
+          <TextField
+            label="Email"
             type="email"
-            required
             autoComplete="email"
+            required
+            autoFocus
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            placeholder="you@company.com"
-            className={fieldInput}
           />
-        </Field>
-
-        <Field
-          label="Password"
-          icon={Lock}
-          trailing={
-            <Link
-              href="/forgot-password"
-              className="text-[12px] text-text-dim transition-colors hover:text-text-secondary"
-            >
-              Forgot?
-            </Link>
-          }
-        >
-          <input
-            type={showPassword ? "text" : "password"}
-            required
+          <TextField
+            label="Password"
+            type="password"
             autoComplete="current-password"
+            required
             value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            placeholder="your password"
-            className={fieldInput}
+            error={refusal?.kind === "password" ? "That password isn't right." : undefined}
+            onChange={(e) => {
+              setPassword(e.target.value);
+              if (refusal?.kind === "password") setRefusal(null);
+            }}
           />
-          <button
-            type="button"
-            onClick={() => setShowPassword(!showPassword)}
-            aria-label={showPassword ? "Hide password" : "Show password"}
-            className="text-text-faint transition-colors hover:text-text-secondary"
-          >
-            {showPassword ? <Eye size={15} /> : <EyeOff size={15} />}
-          </button>
-        </Field>
-      </div>
-
-      <Button
-        type="submit"
-        disabled={busy}
-        className="mt-5 h-[50px] w-full text-[15.5px]"
-      >
-        {loading && <Loader2 size={15} className="animate-spin" />}
-        {limit.blocked
-          ? `Sign in (${limit.remaining})`
-          : toChange
-            ? "Sign in and open the change"
-            : "Sign in"}
-      </Button>
-
-      <div className="mt-7 flex items-center gap-1.5">
-        <span className="text-[13.5px] text-text-dim">No account yet?</span>
-        <Link
-          href={withRedirect("/register", redirect)}
-          className="text-[13.5px] font-medium text-text-primary transition-opacity hover:opacity-70"
-        >
-          Create one
-        </Link>
-      </div>
-    </form>
+          {!quiet && (
+            <Link href="/forgot-password" className="n-meta w-fit text-n-text-2 hover:text-n-text-1">
+              Forgot your password?
+            </Link>
+          )}
+          <Button type="submit" size="lg" className="mt-1 w-full" disabled={loading || limit.blocked}>
+            {label}
+          </Button>
+          {unverified && !limit.blocked && (
+            <Button variant="secondary" size="lg" className="w-full" onClick={resend} disabled={resending || resent}>
+              {resent ? "Sent. Check your inbox." : "Send a new link"}
+            </Button>
+          )}
+          {!quiet && !toConnection && (
+            <AuthAside>
+              No account yet? <AsideLink href={withRedirect("/register", redirect)}>Register</AsideLink>
+            </AuthAside>
+          )}
+        </AuthBody>
+      </form>
+    </>
   );
 }

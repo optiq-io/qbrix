@@ -4,14 +4,14 @@ import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Check, Loader } from "lucide-react";
-import { Button } from "@qbrix/ui/components/button";
-import { MonoLabel } from "@qbrix/ui/components/mono-label";
+import { Button } from "@/ee/components/legacy/button";
+import { MonoLabel } from "@/ee/components/legacy/mono-label";
 import { cn } from "@qbrix/ui/lib/utils";
 import { useAuth } from "@/lib/auth/context";
 import { auth } from "@/lib/api/auth";
 import { useSubscription } from "@/ee/lib/billing/hooks";
 import { PLAN_CATALOGUE, planLabel, toPlanTier } from "@/ee/lib/billing/plans";
-import { TransactionalCard } from "@/components/auth/transactional-card";
+import { TransactionalCard } from "@/ee/components/legacy/transactional-card";
 import { OutcomeShell } from "@/ee/components/billing/outcome-shell";
 import { routes } from "@/config/routes";
 

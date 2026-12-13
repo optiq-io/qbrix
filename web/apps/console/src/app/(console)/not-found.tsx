@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { NotFound } from "@qbrix/ui/next/page-error";
+import { NotFound } from "@qbrix/ui/components/page-error";
 import { useWorkspaceName } from "@/components/shell/workspace-name";
 import { redirectToLogin } from "@/lib/api/auth";
 import { useAuth } from "@/lib/auth/context";

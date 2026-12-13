@@ -65,7 +65,7 @@ export function useOverlay(
   }, [open, panelRef]);
 }
 
-/** portals into the nearest next scope, so the overlay takes that scope's theme
+/** portals into the nearest console scope, so the overlay takes that scope's theme
     rather than whatever the system or <body> says */
 export function OverlayPortal({ children }: { children: React.ReactNode }) {
   const sentinelRef = useRef<HTMLSpanElement>(null);
@@ -73,7 +73,7 @@ export function OverlayPortal({ children }: { children: React.ReactNode }) {
 
   useLayoutEffect(() => {
     const sentinel = sentinelRef.current;
-    if (sentinel) setTarget(sentinel.closest('[data-console="next"]') ?? document.body);
+    if (sentinel) setTarget(sentinel.closest("[data-console]") ?? document.body);
   }, []);
 
   return (

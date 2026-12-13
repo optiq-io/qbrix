@@ -2,8 +2,8 @@
 
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Button } from "@qbrix/ui/next/button";
-import { StagedTag } from "@qbrix/ui/next/staged";
+import { Button } from "@qbrix/ui/components/button";
+import { StagedTag } from "@qbrix/ui/components/staged";
 import { Section } from "@/components/loop-form/section";
 import { ContextList } from "@/components/context/context-list";
 import { ContextPill } from "@/components/context/context-pill";

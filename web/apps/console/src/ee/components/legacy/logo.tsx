@@ -1,32 +1,10 @@
-// generated from asset/logo/svg/{mark,brick}.svg — keep the geometry in sync there.
+// generated from asset/logo/svg/brick.svg — keep the geometry in sync there.
 // the bowl is a circle of radius r; the stem is tangent to it at x = cx + r.
 
 type LogoProps = {
   size?: number;
   className?: string;
 };
-
-/**
- * The bare letterform. Inherits `currentColor`, so it takes the surrounding text
- * color. Use where the mark stands alone.
- */
-export function QbrixMark({ size = 24, className }: LogoProps) {
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 32 32"
-      fill="none"
-      aria-hidden="true"
-      className={className}
-    >
-      <g stroke="currentColor" strokeWidth={4} strokeLinecap="round">
-        <circle cx="16" cy="12.75" r="8" />
-        <path d="M24 4.75V27.25" />
-      </g>
-    </svg>
-  );
-}
 
 /**
  * The mark set into a brick — three rounded corners and one square corner at

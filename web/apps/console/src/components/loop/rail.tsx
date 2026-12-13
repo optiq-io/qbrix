@@ -1,7 +1,7 @@
-import { MetricRef } from "@qbrix/ui/next/entity";
-import { Health, type Signal } from "@qbrix/ui/next/health";
-import { Property, RailSection } from "@qbrix/ui/next/object-page";
-import { Wire } from "@qbrix/ui/next/wire";
+import { MetricRef } from "@qbrix/ui/components/entity";
+import { Health, type Signal } from "@qbrix/ui/components/health";
+import { Property, RailSection } from "@qbrix/ui/components/object-page";
+import { Wire } from "@qbrix/ui/components/wire";
 import { routes } from "@/config/routes";
 import type { Loop, LoopResults } from "@/lib/api/types";
 import { engineLabel } from "@/lib/loop/engine";

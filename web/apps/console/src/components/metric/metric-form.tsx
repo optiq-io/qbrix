@@ -2,7 +2,7 @@
 
 import { useId, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { MonoField, TextField } from "@qbrix/ui/next/field";
+import { MonoField, TextField } from "@qbrix/ui/components/field";
 import { metrics } from "@/lib/api/metrics";
 import { queryKeys } from "@/lib/api/query-keys";
 import { ApiError, type Metric } from "@/lib/api/types";

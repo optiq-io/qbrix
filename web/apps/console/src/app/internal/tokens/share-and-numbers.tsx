@@ -1,16 +1,16 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { FilterToggle } from "@qbrix/ui/next/list";
-import { LiveNumber, LivePulse } from "@qbrix/ui/next/live-number";
-import { FrozenProvider } from "@qbrix/ui/next/offline";
+import { FilterToggle } from "@qbrix/ui/components/list";
+import { LiveNumber, LivePulse } from "@qbrix/ui/components/live-number";
+import { FrozenProvider } from "@qbrix/ui/components/offline";
 import {
   ShareChart,
   type ShareColumn,
   type ShareOption,
   type SharePin,
   type ShareRange,
-} from "@qbrix/ui/next/share-chart";
+} from "@qbrix/ui/components/share-chart";
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;

@@ -40,6 +40,9 @@ function isSignedOutRoute(pathname: string): boolean {
   return SIGNED_OUT_ROUTES.some((route) => pathname.startsWith(route));
 }
 
+const SIGNED_OUT_ENDPOINT =
+  /^\/auth\/(login|register|refresh|config|forgot-password|reset-password|verify-email|resend-verification|invites\/)/;
+
 async function tryRefreshToken(): Promise<boolean> {
   if (isRefreshing) return false;
   isRefreshing = true;
@@ -68,6 +71,37 @@ async function tryRefreshToken(): Promise<boolean> {
   } finally {
     isRefreshing = false;
   }
+}
+
+async function readError(res: Response, fallback: string): Promise<ApiError> {
+  let detail = fallback;
+  let code: string | undefined;
+  let context: Record<string, unknown> | undefined;
+  try {
+    const body = await res.json();
+    // fastapi 422 returns detail as an array of pydantic validation errors
+    if (Array.isArray(body.detail)) {
+      detail = body.detail
+        .map((e: { loc?: string[]; msg?: string }) =>
+          e.loc ? `${e.loc.slice(1).join(".")}: ${e.msg}` : (e.msg ?? "validation error"),
+        )
+        .join("; ");
+    } else {
+      detail = typeof body.detail === "string" ? body.detail : detail;
+    }
+    code = typeof body.code === "string" ? body.code : undefined;
+    context = body.context && typeof body.context === "object" ? body.context : undefined;
+  } catch {}
+  const header = res.headers.get("Retry-After");
+  const parsed = header ? Number(header) : NaN;
+  return new ApiError(
+    res.status,
+    detail,
+    code,
+    context,
+    Number.isFinite(parsed) ? parsed : undefined,
+    res.headers.get("X-Request-ID") ?? undefined,
+  );
 }
 
 export async function apiFetch<T>(
@@ -99,8 +133,9 @@ export async function apiFetch<T>(
   else markReachable();
 
   if (res.status === 401) {
-    // once per request: a 401 that survives a fresh token isn't an expired session
-    const refreshed = !retried && (await tryRefreshToken());
+    // once per request: a 401 that survives a fresh token isn't an expired session.
+    // a signed-out endpoint's 401 is its answer (a wrong password), never a session
+    const refreshed = !retried && !SIGNED_OUT_ENDPOINT.test(path) && (await tryRefreshToken());
     if (refreshed) {
       return apiFetch<T>(path, options, true);
     }
@@ -113,43 +148,11 @@ export async function apiFetch<T>(
       const redirect = encodeURIComponent(window.location.pathname + window.location.search);
       window.location.href = `/login?redirect=${redirect}`;
     }
-    let detail = "authentication required";
-    try {
-      const body = await res.json();
-      if (typeof body.detail === "string") detail = body.detail;
-    } catch {}
-    throw new ApiError(401, detail);
+    throw await readError(res, "authentication required");
   }
 
   if (!res.ok) {
-    let detail = "request failed";
-    let code: string | undefined;
-    let context: Record<string, unknown> | undefined;
-    try {
-      const body = await res.json();
-      // fastapi 422 returns detail as an array of pydantic validation errors
-      if (Array.isArray(body.detail)) {
-        detail = body.detail
-          .map((e: { loc?: string[]; msg?: string }) =>
-            e.loc ? `${e.loc.slice(1).join(".")}: ${e.msg}` : (e.msg ?? "validation error"),
-          )
-          .join("; ");
-      } else {
-        detail = typeof body.detail === "string" ? body.detail : detail;
-      }
-      code = typeof body.code === "string" ? body.code : undefined;
-      context = body.context && typeof body.context === "object" ? body.context : undefined;
-    } catch {}
-    const header = res.headers.get("Retry-After");
-    const parsed = header ? Number(header) : NaN;
-    const error = new ApiError(
-      res.status,
-      detail,
-      code,
-      context,
-      Number.isFinite(parsed) ? parsed : undefined,
-      res.headers.get("X-Request-ID") ?? undefined,
-    );
+    const error = await readError(res, "request failed");
     // 4xx is the user or the domain talking — it already toasts, and reporting
     // it would spend the quota on expected outcomes.
     if (res.status >= 500) {

@@ -1,10 +1,10 @@
 "use client";
 
 import { Box, Tag, Target, Undo2 } from "lucide-react";
-import { Button } from "@qbrix/ui/next/button";
-import { Change } from "@qbrix/ui/next/change";
-import { FilterChoice, FilterToggle, List } from "@qbrix/ui/next/list";
-import { Segmented } from "@qbrix/ui/next/segmented";
+import { Button } from "@qbrix/ui/components/button";
+import { Change } from "@qbrix/ui/components/change";
+import { FilterChoice, FilterToggle, List } from "@qbrix/ui/components/list";
+import { Segmented } from "@qbrix/ui/components/segmented";
 import type { ChangeCounts } from "@/lib/api/types";
 import { whoCounts } from "@/lib/change/eyebrow";
 import { CHANGE_KINDS, NO_FILTERS, noneMatch, type ChangeFilters, type ChangeWho } from "@/lib/change/filter";

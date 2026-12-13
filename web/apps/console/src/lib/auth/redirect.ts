@@ -29,3 +29,8 @@ export function withRedirect(path: string, redirect: string): string {
 export function isChangeLink(redirect: string): boolean {
   return redirect.startsWith(`${routes.changes}/`);
 }
+
+/** on the way to approving an agent's connection */
+export function isAuthorizeLink(redirect: string): boolean {
+  return redirect === "/authorize" || redirect.startsWith("/authorize?");
+}

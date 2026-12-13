@@ -1,4 +1,4 @@
-import type { ChangeDiff } from "@qbrix/ui/next/change";
+import type { ChangeDiff } from "@qbrix/ui/components/change";
 import type { Loop, LoopEditPart, LoopEditsBody, LoopEditsPlan } from "@/lib/api/types";
 import {
   audienceLine,

@@ -13,7 +13,3 @@
 
 export { planLabel } from "@/ee/lib/billing/plans";
 export { takeCheckoutRedirect } from "@/ee/lib/checkout/intent";
-
-// pre-auth, so its gate is `lib/deployment.ts` (GET /auth/config) rather than
-// the profile's entitlements.
-export { ShowcaseFreeTier } from "@/ee/components/auth/showcase-free-tier";

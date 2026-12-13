@@ -113,9 +113,9 @@ Final image: ~150MB (Node.js + standalone server)
 ## Shared UI Package (@qbrix/ui)
 
 The console depends on `@qbrix/ui` (workspace dependency). It contains:
-- Design tokens and global CSS (`src/styles/globals.css`)
+- The console's tokens (`src/styles/console.css`, imported by `src/styles/globals.css`)
 - Font configuration (`src/fonts.ts`)
-- Shared components: QbrixMark / QbrixBrick (logo), Toast, Skeleton, ConfirmDialog, ErrorBoundary
-- Utility functions (`src/lib/utils.ts`)
+- The console's components (`src/components/`): ConsoleRoot, Button, Field, Notice, Toast, QbrixMark, page errors, skeletons and the rest
+- Utility functions and the theme (`src/lib/`)
 
 This package is NOT published — it's consumed via pnpm workspace protocol (`workspace:*`). The console Dockerfile copies the package into the build context.

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { StagedBar } from "@qbrix/ui/next/staged-bar";
+import { StagedBar } from "@qbrix/ui/components/staged-bar";
 import type { Loop } from "@/lib/api/types";
 import { activeEdits, editId, editsBody, planLine, refusalText } from "@/lib/loop/edits";
 import { ReviewDialog } from "./review-dialog";

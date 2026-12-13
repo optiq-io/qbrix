@@ -170,10 +170,13 @@ a shared UI package.
   the proxy same-origin at `/api` by default (`NEXT_PUBLIC_API_URL` overrides it at
   build time, for `next dev`). Uses @tanstack/react-query, recharts, date-fns,
   lucide-react.
-- **@qbrix/ui** (`web/packages/ui`): design tokens in a Tailwind v4 `@theme` block
-  (`src/styles/globals.css`, CSS-first, no `tailwind.config.ts`), Geist Sans and
-  Geist Mono (`src/fonts.ts`), and shared components (logo, toast, skeleton,
-  confirm dialog, error boundary).
+- **@qbrix/ui** (`web/packages/ui`): the console's component set in `src/components/`
+  (imported as `@qbrix/ui/components/*`: button, field, notice, toast, the mark, page
+  errors, skeletons and the rest), its tokens in `src/styles/console.css` (Tailwind v4,
+  CSS-first, no `tailwind.config.ts`; every role is `--n-*`, light and dark through
+  `light-dark()`), scoped to `[data-console]`, which `ConsoleRoot` renders. Geist Sans
+  and Geist Mono are in `src/fonts.ts`. A page outside `ConsoleRoot` gets none of the
+  tokens; the parked cloud pages still use the old `@theme` in `globals.css`.
 
 `docs/*.mdx` is the user documentation, rendered at qbrix.io/docs by the marketing
 site. The site lives in its own repository and reads `docs/` from `main` at build

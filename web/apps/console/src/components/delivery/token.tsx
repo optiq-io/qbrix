@@ -1,8 +1,8 @@
 "use client";
 
 import { Check, ChevronDown } from "lucide-react";
-import { PANEL } from "@qbrix/ui/next/overlay";
-import { usePopover } from "@qbrix/ui/next/popover";
+import { PANEL } from "@qbrix/ui/components/overlay";
+import { usePopover } from "@qbrix/ui/components/popover";
 import { cn } from "@qbrix/ui/lib/utils";
 
 export type TokenTone = "plain" | "staged" | "outline";

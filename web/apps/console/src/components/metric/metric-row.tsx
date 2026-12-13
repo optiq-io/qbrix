@@ -1,9 +1,9 @@
 "use client";
 
-import { LoopRef, MetricRef } from "@qbrix/ui/next/entity";
-import type { ListColumn } from "@qbrix/ui/next/list";
-import { Menu } from "@qbrix/ui/next/menu";
-import { StateDot } from "@qbrix/ui/next/state";
+import { LoopRef, MetricRef } from "@qbrix/ui/components/entity";
+import type { ListColumn } from "@qbrix/ui/components/list";
+import { Menu } from "@qbrix/ui/components/menu";
+import { StateDot } from "@qbrix/ui/components/state";
 import { usePin } from "@/components/shell/pinned";
 import { routes } from "@/config/routes";
 import type { Metric, MetricLoop } from "@/lib/api/types";

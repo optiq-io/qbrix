@@ -34,8 +34,8 @@ import {
 import type { LucideIcon } from "lucide-react";
 import { useToast } from "@qbrix/ui/components/toast";
 import { cn } from "@qbrix/ui/lib/utils";
-import { OverlayPortal, PANEL, SCRIM, useOverlay } from "@qbrix/ui/next/overlay";
-import { StateDot, type State } from "@qbrix/ui/next/state";
+import { OverlayPortal, PANEL, SCRIM, useOverlay } from "@qbrix/ui/components/overlay";
+import { StateDot, type State } from "@qbrix/ui/components/state";
 import { routes } from "@/config/routes";
 import { loops as loopsApi } from "@/lib/api/loops";
 import { metrics as metricsApi } from "@/lib/api/metrics";

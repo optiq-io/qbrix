@@ -2,13 +2,12 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { BellOff, Info, Plus } from "lucide-react";
-import { PageReveal } from "@qbrix/ui/components/page-reveal";
-import { Button } from "@qbrix/ui/next/button";
-import { AskYourAgent, Code, Empty, Note } from "@qbrix/ui/next/empty";
-import { LargerScreen } from "@qbrix/ui/next/larger-screen";
-import { FrozenProvider, Offline } from "@qbrix/ui/next/offline";
-import { CouldntLoad, NotFound } from "@qbrix/ui/next/page-error";
-import { SkeletonBlock, SkeletonHeader, SkeletonList, SkeletonRail, SkeletonText } from "@qbrix/ui/next/skeleton";
+import { Button } from "@qbrix/ui/components/button";
+import { AskYourAgent, Code, Empty, Note } from "@qbrix/ui/components/empty";
+import { LargerScreen } from "@qbrix/ui/components/larger-screen";
+import { FrozenProvider, Offline } from "@qbrix/ui/components/offline";
+import { CouldntLoad, NotFound } from "@qbrix/ui/components/page-error";
+import { SkeletonBlock, SkeletonHeader, SkeletonList, SkeletonRail, SkeletonText } from "@qbrix/ui/components/skeleton";
 
 const HOME = { href: "/internal/tokens", label: "Go to loops" };
 const FROZEN_AT = new Date(2026, 9, 29, 14, 2);
@@ -69,7 +68,7 @@ export function States() {
         </div>
       </Row>
 
-      <Row label="Skeleton and PageReveal · the height must not change on reveal">
+      <Row label="Skeleton and reveal · the height must not change on reveal">
         <RevealFixture />
       </Row>
 
@@ -162,9 +161,7 @@ function RevealFixture() {
         </span>
       </div>
       <div ref={ref}>
-        <PageReveal key={round} ready={ready} skeleton={<FixtureSkeleton />}>
-          <FixturePage />
-        </PageReveal>
+        {ready ? <FixturePage key={round} /> : <FixtureSkeleton />}
       </div>
     </div>
   );

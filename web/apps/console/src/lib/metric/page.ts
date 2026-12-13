@@ -1,5 +1,5 @@
 import { format } from "date-fns";
-import { actorName } from "@qbrix/ui/next/entity";
+import { actorName } from "@qbrix/ui/components/entity";
 import type { ChangeEntry, MetricCounts, MetricDetail, MetricLoop, MetricVersion, SemanticChange } from "@/lib/api/types";
 import type { FactValue } from "@/lib/header/fact";
 import { actorOf } from "../loop/event";

@@ -1,8 +1,8 @@
 "use client";
 
 import { Circle, CircleDot, Plus, X } from "lucide-react";
-import { Button, IconButton } from "@qbrix/ui/next/button";
-import { MonoField, TextField } from "@qbrix/ui/next/field";
+import { Button, IconButton } from "@qbrix/ui/components/button";
+import { MonoField, TextField } from "@qbrix/ui/components/field";
 import { fallbackRow, optionKeys, type LoopDraft, type OptionRow, type RowErrors } from "@/lib/loop/new-loop";
 
 const GRID = "grid grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)_minmax(0,1.7fr)_30px] gap-4";

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Picker } from "@qbrix/ui/next/picker";
+import { Picker } from "@qbrix/ui/components/picker";
 import { CreateMetricDialog } from "@/components/metric/create-metric-dialog";
 import { metrics } from "@/lib/api/metrics";
 import { queryKeys } from "@/lib/api/query-keys";

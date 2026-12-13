@@ -5,7 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { isSameDay } from "date-fns";
 import { cn } from "@qbrix/ui/lib/utils";
 import { useToast } from "@qbrix/ui/components/toast";
-import { Button } from "@qbrix/ui/next/button";
+import { Button } from "@qbrix/ui/components/button";
 import { StagedPanel } from "@/components/loop/staged-action";
 import { connections as connectionsApi } from "@/lib/api/connections";
 import { inbox } from "@/lib/api/inbox";

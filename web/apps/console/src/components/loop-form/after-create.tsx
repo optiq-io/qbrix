@@ -1,6 +1,6 @@
-import { AskYourAgent, Code } from "@qbrix/ui/next/empty";
-import { RailSection } from "@qbrix/ui/next/object-page";
-import { wireCalls } from "@qbrix/ui/next/wire";
+import { AskYourAgent, Code } from "@qbrix/ui/components/empty";
+import { RailSection } from "@qbrix/ui/components/object-page";
+import { wireCalls } from "@qbrix/ui/components/wire";
 import { START_LOOP } from "@/lib/loop/new-loop";
 
 function Step({ title, children }: { title: string; children: React.ReactNode }) {

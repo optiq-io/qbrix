@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { ArrowRight, Check, Play, Undo2 } from "lucide-react";
 import { cn } from "@qbrix/ui/lib/utils";
-import { Button, buttonClass } from "@qbrix/ui/next/button";
-import { ActorMark } from "@qbrix/ui/next/entity";
+import { Button, buttonClass } from "@qbrix/ui/components/button";
+import { ActorMark } from "@qbrix/ui/components/entity";
 import { routes } from "@/config/routes";
 import { isSelectable, type InboxRow } from "@/lib/inbox/item";
 import { changeRowId } from "../change/use-keyboard";

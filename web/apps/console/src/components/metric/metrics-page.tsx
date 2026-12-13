@@ -2,12 +2,12 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Button } from "@qbrix/ui/next/button";
-import { AskYourAgent, Code } from "@qbrix/ui/next/empty";
-import { List } from "@qbrix/ui/next/list";
-import { ObjectPage, RailSection } from "@qbrix/ui/next/object-page";
-import { useFrozen } from "@qbrix/ui/next/offline";
-import { CouldntLoad } from "@qbrix/ui/next/page-error";
+import { Button } from "@qbrix/ui/components/button";
+import { AskYourAgent, Code } from "@qbrix/ui/components/empty";
+import { List } from "@qbrix/ui/components/list";
+import { ObjectPage, RailSection } from "@qbrix/ui/components/object-page";
+import { useFrozen } from "@qbrix/ui/components/offline";
+import { CouldntLoad } from "@qbrix/ui/components/page-error";
 import { Header } from "@/components/header/header";
 import { routes } from "@/config/routes";
 import { metricsStoppedSince } from "@/lib/alert/alert";

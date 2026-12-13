@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Button } from "@qbrix/ui/next/button";
+import { Button } from "@qbrix/ui/components/button";
 import { Header } from "@/components/header/header";
 import { useConnections, useMinute, useWorkspace } from "@/components/shell/data";
 import { useAuth } from "@/lib/auth/context";

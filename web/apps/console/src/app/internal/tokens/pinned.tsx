@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Menu } from "@qbrix/ui/next/menu";
+import { Menu } from "@qbrix/ui/components/menu";
 import { PinnedList } from "@/components/shell/pinned";
 import type { Pin } from "@/lib/api/types";
 

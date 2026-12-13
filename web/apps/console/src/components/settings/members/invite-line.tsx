@@ -2,9 +2,9 @@
 
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
-import { Button } from "@qbrix/ui/next/button";
-import { TextField } from "@qbrix/ui/next/field";
-import { Picker } from "@qbrix/ui/next/picker";
+import { Button } from "@qbrix/ui/components/button";
+import { TextField } from "@qbrix/ui/components/field";
+import { Picker } from "@qbrix/ui/components/picker";
 import { auth } from "@/lib/api/auth";
 import { ApiError, type Invite } from "@/lib/api/types";
 import { useApiErrorToast } from "@/lib/api/use-api-error-toast";

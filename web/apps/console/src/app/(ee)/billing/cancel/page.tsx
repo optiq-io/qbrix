@@ -2,10 +2,10 @@
 
 import Link from "next/link";
 import { Undo2 } from "lucide-react";
-import { Button } from "@qbrix/ui/components/button";
+import { Button } from "@/ee/components/legacy/button";
 import { useAuth } from "@/lib/auth/context";
 import { planLabel } from "@/ee/lib/billing/plans";
-import { TransactionalCard } from "@/components/auth/transactional-card";
+import { TransactionalCard } from "@/ee/components/legacy/transactional-card";
 import { OutcomeShell } from "@/ee/components/billing/outcome-shell";
 import { routes } from "@/config/routes";
 

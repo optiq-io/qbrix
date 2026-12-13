@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Check, Plus, X } from "lucide-react";
-import { Button, IconButton } from "@qbrix/ui/next/button";
+import { Button, IconButton } from "@qbrix/ui/components/button";
 import { cn } from "@qbrix/ui/lib/utils";
 import type { ContextSchema, LoopContextRead } from "@/lib/api/types";
 import {

@@ -1,15 +1,10 @@
 "use client";
 
-import {
-  createContext,
-  useContext,
-  useState,
-  useCallback,
-  useEffect,
-  useRef,
-} from "react";
-import { X, CheckCircle2, AlertCircle, Info, ArrowRight } from "lucide-react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import { AlertCircle, CheckCircle2, Info, X } from "lucide-react";
 import { cn } from "../lib/utils";
+import { Button, buttonClass } from "./button";
+import { PANEL } from "./overlay";
 
 type ToastType = "success" | "error" | "info";
 
@@ -28,10 +23,7 @@ export type RichToast = {
   durationMs?: number;
 };
 
-export interface ToastEntry extends RichToast {
-  id: string;
-  type: ToastType;
-}
+type ToastEntry = RichToast & { id: string; type: ToastType };
 
 interface ToastContextValue {
   toast: (message: string, type?: ToastType) => void;
@@ -44,15 +36,6 @@ interface ToastContextValue {
 
 const ToastContext = createContext<ToastContextValue | undefined>(undefined);
 
-type ToastOutlet = {
-  toasts: ToastEntry[];
-  dismiss: (id: string) => void;
-  /** a mounted toaster takes over the stack until the returned release runs */
-  claim: () => () => void;
-};
-
-export const ToastOutletContext = createContext<ToastOutlet | undefined>(undefined);
-
 let toastId = 0;
 
 const DEFAULT_DURATION_MS: Record<ToastType, number> = {
@@ -61,154 +44,48 @@ const DEFAULT_DURATION_MS: Record<ToastType, number> = {
   error: 8000,
 };
 
+const ICON = {
+  success: [CheckCircle2, "text-n-ok-fg"],
+  error: [AlertCircle, "text-n-no-fg"],
+  info: [Info, "text-n-text-3"],
+} as const;
+
+/** holds the app's toasts and renders them in a console scope of their own, so a toast
+    raised on any page, inside the console's root or not, reads the same */
 export function ToastProvider({ children }: { children: React.ReactNode }) {
   const [toasts, setToasts] = useState<ToastEntry[]>([]);
-  const [claims, setClaims] = useState(0);
 
-  const removeToast = useCallback((id: string) => {
+  const dismiss = useCallback((id: string) => {
     setToasts((prev) => prev.filter((t) => t.id !== id));
   }, []);
 
   const show = useCallback((payload: RichToast) => {
     const id = String(++toastId);
-    const type = payload.type ?? "info";
-    setToasts((prev) => [...prev, { ...payload, id, type }]);
+    setToasts((prev) => [...prev, { ...payload, id, type: payload.type ?? "info" }]);
   }, []);
 
-  const addToast = useCallback(
-    (message: string, type: ToastType = "info") => {
-      show({ message, type });
-    },
-    [show],
-  );
-
-  const claim = useCallback(() => {
-    setClaims((n) => n + 1);
-    return () => setClaims((n) => n - 1);
-  }, []);
+  const toast = useCallback((message: string, type: ToastType = "info") => show({ message, type }), [show]);
 
   const value: ToastContextValue = {
-    toast: addToast,
-    success: useCallback((msg: string) => addToast(msg, "success"), [addToast]),
-    error: useCallback((msg: string) => addToast(msg, "error"), [addToast]),
-    info: useCallback((msg: string) => addToast(msg, "info"), [addToast]),
-    errorRich: useCallback(
-      (payload: Omit<RichToast, "type">) => show({ ...payload, type: "error" }),
-      [show],
-    ),
+    toast,
+    success: useCallback((message: string) => toast(message, "success"), [toast]),
+    error: useCallback((message: string) => toast(message, "error"), [toast]),
+    info: useCallback((message: string) => toast(message, "info"), [toast]),
+    errorRich: useCallback((payload: Omit<RichToast, "type">) => show({ ...payload, type: "error" }), [show]),
     show,
   };
 
   return (
     <ToastContext.Provider value={value}>
-      <ToastOutletContext.Provider value={{ toasts, dismiss: removeToast, claim }}>
-        {children}
-      </ToastOutletContext.Provider>
-      {claims === 0 && (
-        <div className="fixed bottom-4 right-4 z-[100] flex w-[min(90vw,400px)] flex-col-reverse gap-2">
+      {children}
+      <div data-console="" className="contents">
+        <div className="fixed inset-x-4 bottom-4 z-[100] flex flex-col-reverse gap-2 sm:left-auto sm:w-[360px]">
           {toasts.map((t) => (
-            <ToastItem key={t.id} toast={t} onDismiss={() => removeToast(t.id)} />
+            <ToastItem key={t.id} toast={t} dismiss={dismiss} />
           ))}
         </div>
-      )}
-    </ToastContext.Provider>
-  );
-}
-
-export function useToastTimer(toast: ToastEntry, onDismiss: () => void) {
-  const timerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
-
-  useEffect(() => {
-    const duration = toast.durationMs ?? DEFAULT_DURATION_MS[toast.type];
-    timerRef.current = setTimeout(onDismiss, duration);
-    return () => clearTimeout(timerRef.current);
-  }, [onDismiss, toast.durationMs, toast.type]);
-}
-
-function ToastItem({ toast, onDismiss }: { toast: ToastEntry; onDismiss: () => void }) {
-  useToastTimer(toast, onDismiss);
-
-  const Icon =
-    toast.type === "success"
-      ? CheckCircle2
-      : toast.type === "error"
-        ? AlertCircle
-        : Info;
-
-  const rich = Boolean(toast.title || toast.hint || toast.action);
-
-  return (
-    <div
-      role={toast.type === "error" ? "alert" : "status"}
-      className={cn(
-        "flex gap-3 rounded-lg border px-4 py-3 shadow-lg animate-in slide-in-from-right-full duration-200",
-        toast.type === "success" && "border-positive/30 bg-positive/10 text-positive",
-        toast.type === "error" && "border-danger/30 bg-danger/10 text-danger",
-        toast.type === "info" && "border-border bg-bg-panel text-text-secondary",
-        rich ? "items-start" : "items-center",
-      )}
-    >
-      <Icon size={16} className={cn("shrink-0", rich && "mt-0.5")} />
-      <div className="flex min-w-0 flex-1 flex-col gap-1">
-        {toast.title ? (
-          <div className="flex flex-col gap-0.5">
-            <span className="text-[13px] font-semibold leading-tight">{toast.title}</span>
-            <span className="text-[12px] font-medium leading-snug opacity-90">
-              {toast.message}
-            </span>
-          </div>
-        ) : (
-          <span className="text-[13px] font-medium leading-snug break-words">
-            {toast.message}
-          </span>
-        )}
-        {toast.hint && (
-          <span className="text-[11px] leading-snug opacity-75">{toast.hint}</span>
-        )}
-        {toast.action && <ToastActionButton action={toast.action} onDismiss={onDismiss} />}
       </div>
-      <button
-        onClick={onDismiss}
-        aria-label="Dismiss"
-        className="shrink-0 opacity-60 transition-opacity hover:opacity-100"
-      >
-        <X size={14} />
-      </button>
-    </div>
-  );
-}
-
-function ToastActionButton({
-  action,
-  onDismiss,
-}: {
-  action: ToastAction;
-  onDismiss: () => void;
-}) {
-  const className =
-    "mt-1 inline-flex items-center gap-1 self-start rounded border border-current/30 px-2 py-1 text-[11px] font-semibold uppercase tracking-wide transition-opacity hover:opacity-80";
-
-  if (action.href) {
-    return (
-      <a href={action.href} onClick={onDismiss} className={className}>
-        {action.label}
-        <ArrowRight size={11} />
-      </a>
-    );
-  }
-
-  return (
-    <button
-      type="button"
-      onClick={() => {
-        action.onClick?.();
-        onDismiss();
-      }}
-      className={className}
-    >
-      {action.label}
-      <ArrowRight size={11} />
-    </button>
+    </ToastContext.Provider>
   );
 }
 
@@ -218,4 +95,63 @@ export function useToast(): ToastContextValue {
     throw new Error("useToast must be used within a ToastProvider");
   }
   return context;
+}
+
+function useToastTimer(toast: ToastEntry, onDismiss: () => void) {
+  const timerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
+
+  useEffect(() => {
+    const duration = toast.durationMs ?? DEFAULT_DURATION_MS[toast.type];
+    timerRef.current = setTimeout(onDismiss, duration);
+    return () => clearTimeout(timerRef.current);
+  }, [onDismiss, toast.durationMs, toast.type]);
+}
+
+function ToastItem({ toast, dismiss }: { toast: ToastEntry; dismiss: (id: string) => void }) {
+  const onDismiss = useCallback(() => dismiss(toast.id), [dismiss, toast.id]);
+  useToastTimer(toast, onDismiss);
+  const [Icon, tone] = ICON[toast.type];
+  const action = toast.action;
+
+  return (
+    <div
+      role={toast.type === "error" ? "alert" : "status"}
+      className={cn(PANEL, "flex items-start gap-2.5 p-3 shadow-[0_8px_24px_#0000001f]")}
+    >
+      <Icon size={15} className={cn("mt-0.5 shrink-0", tone)} />
+      <div className="n-body flex min-w-0 flex-1 flex-col gap-0.5">
+        {toast.title && <span className="font-medium text-n-text-1">{toast.title}</span>}
+        <span className={cn("break-words", toast.title ? "text-n-text-2" : "text-n-text-1")}>
+          {toast.message}
+        </span>
+        {toast.hint && <span className="n-meta text-n-text-3">{toast.hint}</span>}
+        {action &&
+          (action.href ? (
+            <a href={action.href} onClick={onDismiss} className={buttonClass("secondary", "sm", "mt-1.5 self-start")}>
+              {action.label}
+            </a>
+          ) : (
+            <Button
+              variant="secondary"
+              size="sm"
+              className="mt-1.5 self-start"
+              onClick={() => {
+                action.onClick?.();
+                onDismiss();
+              }}
+            >
+              {action.label}
+            </Button>
+          ))}
+      </div>
+      <button
+        type="button"
+        onClick={onDismiss}
+        aria-label="Dismiss"
+        className="shrink-0 rounded-n-chip p-0.5 text-n-text-3 hover:text-n-text-1"
+      >
+        <X size={14} />
+      </button>
+    </div>
+  );
 }

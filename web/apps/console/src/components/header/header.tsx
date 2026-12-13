@@ -3,10 +3,10 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ChevronDown, ChevronUp } from "lucide-react";
 import { cn } from "@qbrix/ui/lib/utils";
-import { DiffChip } from "@qbrix/ui/next/change";
-import { ActorRef, LoopRef, MetricRef, OptionPill } from "@qbrix/ui/next/entity";
-import { LiveNumber, LivePulse } from "@qbrix/ui/next/live-number";
-import { frozenAt, useFrozen } from "@qbrix/ui/next/offline";
+import { DiffChip } from "@qbrix/ui/components/change";
+import { ActorRef, LoopRef, MetricRef, OptionPill } from "@qbrix/ui/components/entity";
+import { LiveNumber, LivePulse } from "@qbrix/ui/components/live-number";
+import { frozenAt, useFrozen } from "@qbrix/ui/components/offline";
 import type { Fact } from "@/lib/header/fact";
 import { advance, counter, initialItem, itemMeta, pickItem, step, type ItemState } from "@/lib/header/item";
 import { frozenEyebrow, type EyebrowToken, type Pulse, type StatusRow } from "@/lib/header/status";

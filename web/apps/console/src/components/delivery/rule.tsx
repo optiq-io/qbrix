@@ -1,4 +1,4 @@
-import { StagedTag } from "@qbrix/ui/next/staged";
+import { StagedTag } from "@qbrix/ui/components/staged";
 import { cn } from "@qbrix/ui/lib/utils";
 
 /** one of delivery's rules, numbered and read top to bottom; the last is what everyone else gets */

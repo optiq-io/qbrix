@@ -1,4 +1,4 @@
-import { Button } from "@qbrix/ui/next/button";
+import { Button } from "@qbrix/ui/components/button";
 import type { AutonomyLevel, ConnectionRequest, User } from "@/lib/api/types";
 import { consentList, LEVEL_LABEL } from "@/lib/connection/level";
 import { AuthorizeFrame, AuthorizeTitle } from "./frame";

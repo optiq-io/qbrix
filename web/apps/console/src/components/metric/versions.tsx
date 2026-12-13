@@ -1,4 +1,4 @@
-import { RailLine, TimeRail, type RailEntry } from "@qbrix/ui/next/time-rail";
+import { RailLine, TimeRail, type RailEntry } from "@qbrix/ui/components/time-rail";
 import { cn } from "@qbrix/ui/lib/utils";
 import type { VersionEntry } from "@/lib/metric/page";
 import { Part } from "./part";

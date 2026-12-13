@@ -1,6 +1,6 @@
 "use client";
 
-import { StateBadge } from "@qbrix/ui/next/state";
+import { StateBadge } from "@qbrix/ui/components/state";
 import { Facts, Piece } from "@/components/header/header";
 import { alertTokens } from "@/lib/alert/alert";
 import { alertFacts } from "@/lib/alert/fact";

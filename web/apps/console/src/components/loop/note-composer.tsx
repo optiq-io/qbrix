@@ -2,8 +2,8 @@
 
 import { useState } from "react";
 import { useMutation, useQueryClient, type InfiniteData } from "@tanstack/react-query";
-import { Button } from "@qbrix/ui/next/button";
-import { TextArea } from "@qbrix/ui/next/field";
+import { Button } from "@qbrix/ui/components/button";
+import { TextArea } from "@qbrix/ui/components/field";
 import { loops } from "@/lib/api/loops";
 import { queryKeys } from "@/lib/api/query-keys";
 import type { LoopHistoryPage } from "@/lib/api/types";

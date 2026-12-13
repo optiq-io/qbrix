@@ -1,5 +1,5 @@
 import { format, isSameDay } from "date-fns";
-import type { Signal } from "@qbrix/ui/next/health";
+import type { Signal } from "@qbrix/ui/components/health";
 import type { ChangeEntry, DecisionErrorEvidence, Loop, LoopResults } from "@/lib/api/types";
 import type { FactValue } from "@/lib/header/fact";
 

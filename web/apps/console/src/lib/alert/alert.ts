@@ -1,6 +1,6 @@
 import { format, isSameDay } from "date-fns";
-import type { Actor } from "@qbrix/ui/next/entity";
-import type { SharePin } from "@qbrix/ui/next/share-chart";
+import type { Actor } from "@qbrix/ui/components/entity";
+import type { SharePin } from "@qbrix/ui/components/share-chart";
 import { routes } from "../../config/routes";
 import type {
   Alert,

@@ -1,5 +1,5 @@
-import type { ChangeDiff } from "@qbrix/ui/next/change";
-import type { Actor } from "@qbrix/ui/next/entity";
+import type { ChangeDiff } from "@qbrix/ui/components/change";
+import type { Actor } from "@qbrix/ui/components/entity";
 
 export type Token =
   | { kind: "text"; text: string }

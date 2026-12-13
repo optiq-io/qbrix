@@ -1,5 +1,5 @@
-import { ObjectPage } from "@qbrix/ui/next/object-page";
-import { SkeletonBlock, SkeletonHeader, SkeletonRail, SkeletonText } from "@qbrix/ui/next/skeleton";
+import { ObjectPage } from "@qbrix/ui/components/object-page";
+import { SkeletonBlock, SkeletonHeader, SkeletonRail, SkeletonText } from "@qbrix/ui/components/skeleton";
 import { routes } from "@/config/routes";
 
 export function LoopLoading() {

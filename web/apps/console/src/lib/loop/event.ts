@@ -1,8 +1,8 @@
 import { format, isSameDay } from "date-fns";
-import type { ChangeData, ChangeDiff, ChangeTarget } from "@qbrix/ui/next/change";
-import { actorName, type Actor } from "@qbrix/ui/next/entity";
-import type { SharePin } from "@qbrix/ui/next/share-chart";
-import type { RailEntry } from "@qbrix/ui/next/time-rail";
+import type { ChangeData, ChangeDiff, ChangeTarget } from "@qbrix/ui/components/change";
+import { actorName, type Actor } from "@qbrix/ui/components/entity";
+import type { SharePin } from "@qbrix/ui/components/share-chart";
+import type { RailEntry } from "@qbrix/ui/components/time-rail";
 import { routes } from "../../config/routes";
 import type { AutonomyLevel, ChangeActorMark, ChangeEntry, LoopMilestone } from "@/lib/api/types";
 import { kindLabel, levelWord } from "../connection/level";

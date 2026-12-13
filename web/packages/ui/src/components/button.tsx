@@ -1,63 +1,62 @@
 import { cn } from "../lib/utils";
 
-// board `01 · Components`. the radius is deliberately not uniform: primary and
-// secondary are pills (r18 on h36), ghost and icon are r7. hover states are not
-// drawn anywhere in the design — these are the minimum a control needs to feel
-// live, and the full interaction set is still owed.
-
-type ButtonVariant = "primary" | "secondary" | "ghost";
-
-const VARIANT: Record<ButtonVariant, string> = {
-  primary:
-    "h-9 rounded-full bg-accent px-[18px] text-[14.5px] font-semibold text-bg hover:bg-accent/90",
-  secondary:
-    "h-9 rounded-full border border-border-strong bg-bg-panel px-4 text-[14.5px] font-medium text-text-secondary hover:bg-bg-hover hover:text-text-primary",
-  ghost:
-    "h-9 rounded-[7px] px-3 text-[13.5px] font-medium text-text-dim hover:bg-bg-hover hover:text-text-secondary",
-};
-
-/** the same shape, for the cases where the control has to be an anchor: a
- *  creation action that navigates is a link, not a button, and should behave
- *  like one (middle-click, copy address, prefetch). */
-export function buttonClass(variant: ButtonVariant = "primary", className?: string) {
-  return cn(BASE, VARIANT[variant], className);
-}
+export type ButtonVariant = "primary" | "secondary" | "quiet" | "danger";
+export type ButtonSize = "sm" | "md" | "lg";
 
 const BASE =
-  "inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap transition-colors disabled:pointer-events-none disabled:opacity-50";
+  "inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-n-control font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-n-ink disabled:pointer-events-none disabled:opacity-50";
 
-interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
+const VARIANT: Record<ButtonVariant, string> = {
+  primary: "bg-n-ink text-n-on-ink hover:opacity-90",
+  secondary: "border border-n-line bg-n-surface text-n-text-1 hover:bg-n-fill-1",
+  quiet: "text-n-text-3 hover:text-n-text-1",
+  danger: "text-n-no-fg hover:bg-n-no-bg",
+};
+
+const SIZE: Record<ButtonSize, string> = {
+  sm: "n-meta h-6 px-2",
+  md: "n-body h-8 px-3",
+  lg: "text-[15px] leading-[1.3] h-11 px-4",
+};
+
+export function buttonClass(
+  variant: ButtonVariant = "primary",
+  size: ButtonSize = "md",
+  className?: string,
+) {
+  return cn(BASE, VARIANT[variant], SIZE[size], className);
+}
+
+export interface ButtonProps extends React.ComponentProps<"button"> {
   variant?: ButtonVariant;
+  size?: ButtonSize;
+  /** false for a person who can't make this change: the control is absent, never disabled */
+  canEdit?: boolean;
 }
 
 export function Button({
   variant = "primary",
+  size = "md",
+  canEdit = true,
   className,
   type = "button",
   ...props
 }: ButtonProps) {
-  return (
-    <button
-      type={type}
-      className={cn(BASE, VARIANT[variant], className)}
-      {...props}
-    />
-  );
+  if (!canEdit) return null;
+  return <button type={type} className={buttonClass(variant, size, className)} {...props} />;
 }
 
-// square control for a bare glyph — the icon is passed as a child so the caller
-// picks its own lucide import and size.
 export function IconButton({
   className,
   type = "button",
   ...props
-}: React.ButtonHTMLAttributes<HTMLButtonElement>) {
+}: React.ComponentProps<"button"> & { "aria-label": string }) {
   return (
     <button
       type={type}
       className={cn(
         BASE,
-        "size-8 rounded-[7px] border border-border bg-bg-panel text-text-dim hover:bg-bg-hover hover:text-text-secondary",
+        "size-[30px] text-n-text-2 hover:bg-n-fill-1 hover:text-n-text-1 aria-expanded:bg-n-fill-1",
         className,
       )}
       {...props}

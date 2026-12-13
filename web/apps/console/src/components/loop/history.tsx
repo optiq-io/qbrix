@@ -1,6 +1,6 @@
-import { Change, HISTORY_LINE_INSET } from "@qbrix/ui/next/change";
-import { MentionRow } from "@qbrix/ui/next/github";
-import { RailLine, TimeRail, type RailEntry } from "@qbrix/ui/next/time-rail";
+import { Change, HISTORY_LINE_INSET } from "@qbrix/ui/components/change";
+import { MentionRow } from "@qbrix/ui/components/github";
+import { RailLine, TimeRail, type RailEntry } from "@qbrix/ui/components/time-rail";
 import type { ChangeEntry, HistoryEntry, LoopCycle, MentionEntry } from "@/lib/api/types";
 import { toChangeData, toRailEntry } from "@/lib/loop/event";
 import { nowLine } from "@/lib/loop/fact";

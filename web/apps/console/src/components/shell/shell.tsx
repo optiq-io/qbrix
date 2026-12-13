@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { NextRoot } from "@qbrix/ui/next/root";
+import { ConsoleRoot } from "@qbrix/ui/components/root";
 import { cn } from "@qbrix/ui/lib/utils";
 import { AuthGuard } from "@/lib/auth/guard";
 import { LargerScreenPage } from "./larger-screen";
@@ -16,7 +16,7 @@ export function ConsoleShell({ children }: { children: React.ReactNode }) {
   const onPhone = phoneAllowed(pathname);
 
   return (
-    <NextRoot>
+    <ConsoleRoot>
       <AuthGuard fallback={<ShellLoading />}>
         <Sidebar />
         <Palette />
@@ -26,7 +26,7 @@ export function ConsoleShell({ children }: { children: React.ReactNode }) {
           <Reachability>{children}</Reachability>
         </main>
       </AuthGuard>
-    </NextRoot>
+    </ConsoleRoot>
   );
 }
 

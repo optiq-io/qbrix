@@ -7,12 +7,11 @@
     "test": "vitest run"
   },
   "exports": {
+    "./components/share": "./src/components/share.ts",
+    "./components/copy": "./src/components/copy.ts",
+    "./components/popover": "./src/components/popover.ts",
+    "./components/phone": "./src/components/phone.ts",
     "./components/*": "./src/components/*.tsx",
-    "./next/share": "./src/next/share.ts",
-    "./next/copy": "./src/next/copy.ts",
-    "./next/popover": "./src/next/popover.ts",
-    "./next/phone": "./src/next/phone.ts",
-    "./next/*": "./src/next/*.tsx",
     "./styles/globals.css": "./src/styles/globals.css",
     "./lib/*": "./src/lib/*.ts",
     "./fonts": "./src/fonts.ts"

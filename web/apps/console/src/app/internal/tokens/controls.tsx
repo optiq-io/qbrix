@@ -2,14 +2,14 @@
 
 import { useState } from "react";
 import { useToast } from "@qbrix/ui/components/toast";
-import { Button, type ButtonVariant } from "@qbrix/ui/next/button";
-import { Dialog } from "@qbrix/ui/next/dialog";
-import { MonoField, TextArea, TextField } from "@qbrix/ui/next/field";
-import { HoverCard } from "@qbrix/ui/next/hover-card";
-import { Menu } from "@qbrix/ui/next/menu";
-import { Picker } from "@qbrix/ui/next/picker";
-import { Segmented } from "@qbrix/ui/next/segmented";
-import { ActionBar, Sheet } from "@qbrix/ui/next/sheet";
+import { Button, type ButtonVariant } from "@qbrix/ui/components/button";
+import { Dialog } from "@qbrix/ui/components/dialog";
+import { MonoField, TextArea, TextField } from "@qbrix/ui/components/field";
+import { HoverCard } from "@qbrix/ui/components/hover-card";
+import { Menu } from "@qbrix/ui/components/menu";
+import { Picker } from "@qbrix/ui/components/picker";
+import { Segmented } from "@qbrix/ui/components/segmented";
+import { ActionBar, Sheet } from "@qbrix/ui/components/sheet";
 
 const VARIANTS: [ButtonVariant, string][] = [
   ["primary", "Create draft"],

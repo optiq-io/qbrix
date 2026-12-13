@@ -1,7 +1,7 @@
 "use client";
 
 import { Monitor, Moon, Sun } from "lucide-react";
-import { Segmented } from "@qbrix/ui/next/segmented";
+import { Segmented } from "@qbrix/ui/components/segmented";
 import { useTheme, type Theme } from "@qbrix/ui/lib/theme";
 
 export const THEME_OPTIONS: { value: Theme; label: string; icon: React.ReactNode }[] = [

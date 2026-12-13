@@ -1,5 +1,5 @@
-import { ObjectPage } from "@qbrix/ui/next/object-page";
-import { SkeletonBlock, SkeletonHeader, SkeletonList, SkeletonRail } from "@qbrix/ui/next/skeleton";
+import { ObjectPage } from "@qbrix/ui/components/object-page";
+import { SkeletonBlock, SkeletonHeader, SkeletonList, SkeletonRail } from "@qbrix/ui/components/skeleton";
 import { routes } from "@/config/routes";
 
 const COLUMNS = [{ lines: [140, 260, 160] }, { width: 252, lines: [120] }];

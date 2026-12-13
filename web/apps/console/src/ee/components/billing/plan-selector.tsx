@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Check, Loader2 } from "lucide-react";
-import { QbrixBrick } from "@qbrix/ui/components/logo";
+import { QbrixBrick } from "@/ee/components/legacy/logo";
 import { cn } from "@qbrix/ui/lib/utils";
 import { useCreateCheckoutSession } from "@/ee/lib/billing/hooks";
 import { useAuth } from "@/lib/auth/context";

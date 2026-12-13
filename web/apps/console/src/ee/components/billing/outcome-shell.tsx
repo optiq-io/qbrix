@@ -1,4 +1,4 @@
-import type { Tone } from "@/components/auth/transactional-card";
+import type { Tone } from "@/ee/components/legacy/transactional-card";
 
 // board `APP · Billing outcome`. the radial bloom behind the card is the one
 // sanctioned exception to the no-coloured-glow rule, and it exists only here —

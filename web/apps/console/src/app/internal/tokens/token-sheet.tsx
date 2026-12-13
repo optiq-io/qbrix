@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useTheme, type Theme } from "@qbrix/ui/lib/theme";
-import { NextRoot } from "@qbrix/ui/next/root";
+import { ConsoleRoot } from "@qbrix/ui/components/root";
 import { Controls } from "./controls";
 import { HeaderSheet } from "./header";
 import { Modules } from "./modules";
@@ -122,12 +122,12 @@ export function TokenSheet() {
   const version = useSchemeVersion(theme);
 
   return (
-    <NextRoot>
+    <ConsoleRoot>
       <div className="mx-auto flex max-w-4xl flex-col gap-8 px-6 py-12">
         <header className="flex items-center justify-between">
           <div>
             <h1 className="n-lead">Tokens</h1>
-            <p className="n-support text-n-text-2">The next console&apos;s roles, type and shape, in the current theme.</p>
+            <p className="n-support text-n-text-2">The console&apos;s roles, type and shape, in the current theme.</p>
           </div>
           <div className="flex gap-1 rounded-n-control bg-n-fill-2 p-1">
             {THEMES.map((option) => (
@@ -258,6 +258,6 @@ export function TokenSheet() {
           </div>
         </Section>
       </div>
-    </NextRoot>
+    </ConsoleRoot>
   );
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { Button } from "@qbrix/ui/next/button";
+import { Button } from "@qbrix/ui/components/button";
 
 /** an irreversible action's confirmation, in place under what it acts on */
 export function Danger({

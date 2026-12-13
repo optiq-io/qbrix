@@ -3,11 +3,11 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Circle, CircleDot, Pencil, Plus, Undo2, X } from "lucide-react";
-import { Button, IconButton } from "@qbrix/ui/next/button";
-import { ActorRef } from "@qbrix/ui/next/entity";
-import { MonoField, TextArea, TextField } from "@qbrix/ui/next/field";
-import { Picker } from "@qbrix/ui/next/picker";
-import { StagedTag } from "@qbrix/ui/next/staged";
+import { Button, IconButton } from "@qbrix/ui/components/button";
+import { ActorRef } from "@qbrix/ui/components/entity";
+import { MonoField, TextArea, TextField } from "@qbrix/ui/components/field";
+import { Picker } from "@qbrix/ui/components/picker";
+import { StagedTag } from "@qbrix/ui/components/staged";
 import { cn } from "@qbrix/ui/lib/utils";
 import { Fact, Section } from "@/components/loop-form/section";
 import { CreateMetricDialog } from "@/components/metric/create-metric-dialog";

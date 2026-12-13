@@ -1,159 +1,111 @@
 "use client";
 
-import Link from "next/link";
 import { useState } from "react";
-import { Lock, EyeOff, Eye, Loader2, CircleCheck, TriangleAlert } from "lucide-react";
-import { Button } from "@qbrix/ui/components/button";
-import { InlineBanner } from "@qbrix/ui/components/inline-banner";
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import { TriangleAlert } from "lucide-react";
+import { Button, buttonClass } from "@qbrix/ui/components/button";
+import { TextField } from "@qbrix/ui/components/field";
+import { Notice } from "@qbrix/ui/components/notice";
 import { auth } from "@/lib/api/auth";
+import { ApiError } from "@/lib/api/types";
 import { resolveApiError } from "@/lib/api/handle-error";
-import { Field, fieldInput } from "./field";
-import { TransactionalCard } from "./transactional-card";
+import { countdown } from "./copy";
+import { AuthBody, AuthTitle } from "./page";
+import { TooManyTries } from "./too-many-tries";
+import { useHost } from "./use-host";
 import { useRetryAfter } from "./use-retry-after";
 
-interface ResetPasswordFormProps {
-  token: string | null;
-}
-
-export function ResetPasswordForm({ token }: ResetPasswordFormProps) {
-  const [newPassword, setNewPassword] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
-  const [showNew, setShowNew] = useState(false);
-  const [showConfirm, setShowConfirm] = useState(false);
-  const [error, setError] = useState("");
-  const [success, setSuccess] = useState(false);
-  const [loading, setLoading] = useState(false);
-
+/** shared by the emailed link and the link an admin makes */
+export function ResetPasswordForm() {
+  const router = useRouter();
+  const token = useSearchParams().get("token");
+  const host = useHost();
   const limit = useRetryAfter();
 
-  async function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    setError("");
+  const [password, setPassword] = useState("");
+  const [again, setAgain] = useState("");
+  const [mismatch, setMismatch] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [broken, setBroken] = useState(!token);
+  const [error, setError] = useState<string | null>(null);
 
-    if (newPassword !== confirmPassword) {
-      setError("passwords do not match");
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    if (password !== again) {
+      setMismatch(true);
       return;
     }
-
+    setError(null);
     setLoading(true);
     try {
-      await auth.resetPassword(token!, newPassword);
-      setSuccess(true);
-    } catch (err: unknown) {
+      await auth.resetPassword(token!, password);
+      router.replace("/login?reset=true");
+    } catch (err) {
       if (limit.capture(err)) return;
-      setError(resolveApiError(err, "failed to reset password").message);
+      // a used, replaced or expired token all answer 400, by design
+      if (err instanceof ApiError && err.status === 400) setBroken(true);
+      else setError(resolveApiError(err, "Setting the password didn't work.").message);
     } finally {
       setLoading(false);
     }
   }
 
-  if (!token) {
+  if (broken) {
     return (
-      <TransactionalCard
-        icon={TriangleAlert}
-        tone="danger"
-        title="Invalid link"
-        body="This reset link is missing its token. Request a new one and we'll send a fresh link to the same address."
-      >
-        <Link href="/forgot-password" className="w-full">
-          <Button className="h-12 w-full text-[15.5px]">
-            Request a new link
-          </Button>
-        </Link>
-        <Link href="/login" className="w-full">
-          <Button variant="secondary" className="h-12 w-full text-[15.5px]">
+      <>
+        <AuthTitle title="This link doesn't work any more">
+          Reset links work once, for a short time. Ask for a new one.
+        </AuthTitle>
+        <AuthBody>
+          <Link href="/forgot-password" className={buttonClass("primary", "lg", "w-full")}>
+            Get a new link
+          </Link>
+          <Link href="/login" className={buttonClass("secondary", "lg", "w-full")}>
             Back to sign in
-          </Button>
-        </Link>
-      </TransactionalCard>
-    );
-  }
-
-  if (success) {
-    return (
-      <TransactionalCard
-        icon={CircleCheck}
-        tone="positive"
-        title="Password updated"
-        body="Your password has been reset. You can sign in with it now."
-      >
-        <Link href="/login" className="w-full">
-          <Button className="h-12 w-full text-[15.5px]">Sign in</Button>
-        </Link>
-      </TransactionalCard>
+          </Link>
+        </AuthBody>
+      </>
     );
   }
 
   return (
-    <form onSubmit={handleSubmit} className="flex flex-col">
-      <h1 className="text-[36px] font-medium leading-[1.1] tracking-[-0.039em] text-text-primary">
-        Set a new password
-      </h1>
-      <p className="mt-2.5 text-[16px] leading-[1.5] text-text-dim">
-        Choose something you don&apos;t use anywhere else.
-      </p>
-
-      {(limit.blocked || error) && (
-        <div className="mt-8">
-          <InlineBanner tone="danger" size="sm">
-            {limit.blocked
-              ? `Too many attempts — try again in ${limit.remaining}s.`
-              : error}
-          </InlineBanner>
-        </div>
-      )}
-
-      <div className="mt-8 flex flex-col gap-[18px]">
-        <Field label="New password" icon={Lock}>
-          <input
-            type={showNew ? "text" : "password"}
+    <>
+      <AuthTitle title="Choose a new password">for {host}. You&apos;ll sign in with it next.</AuthTitle>
+      <form onSubmit={submit}>
+        <AuthBody>
+          {limit.blocked ? <TooManyTries /> : error && <Notice tone="no" icon={TriangleAlert} title={error} />}
+          <TextField
+            label="New password"
+            type="password"
+            autoComplete="new-password"
             required
             minLength={8}
-            autoComplete="new-password"
-            value={newPassword}
-            onChange={(e) => setNewPassword(e.target.value)}
-            placeholder="min 8 characters"
-            className={fieldInput}
+            autoFocus
+            hint="At least 8 characters."
+            value={password}
+            onChange={(e) => {
+              setPassword(e.target.value);
+              setMismatch(false);
+            }}
           />
-          <button
-            type="button"
-            onClick={() => setShowNew(!showNew)}
-            aria-label={showNew ? "Hide password" : "Show password"}
-            className="text-text-faint transition-colors hover:text-text-secondary"
-          >
-            {showNew ? <Eye size={15} /> : <EyeOff size={15} />}
-          </button>
-        </Field>
-
-        <Field label="Confirm password" icon={Lock}>
-          <input
-            type={showConfirm ? "text" : "password"}
+          <TextField
+            label="Again"
+            type="password"
+            autoComplete="new-password"
             required
-            autoComplete="new-password"
-            value={confirmPassword}
-            onChange={(e) => setConfirmPassword(e.target.value)}
-            placeholder="repeat it"
-            className={fieldInput}
+            value={again}
+            error={mismatch ? "The passwords don't match." : undefined}
+            onChange={(e) => {
+              setAgain(e.target.value);
+              setMismatch(false);
+            }}
           />
-          <button
-            type="button"
-            onClick={() => setShowConfirm(!showConfirm)}
-            aria-label={showConfirm ? "Hide password" : "Show password"}
-            className="text-text-faint transition-colors hover:text-text-secondary"
-          >
-            {showConfirm ? <Eye size={15} /> : <EyeOff size={15} />}
-          </button>
-        </Field>
-      </div>
-
-      <Button
-        type="submit"
-        disabled={loading || limit.blocked}
-        className="mt-5 h-[50px] w-full text-[15.5px]"
-      >
-        {loading && <Loader2 size={15} className="animate-spin" />}
-        Reset password
-      </Button>
-    </form>
+          <Button type="submit" size="lg" className="mt-1 w-full" disabled={loading || limit.blocked}>
+            {limit.blocked ? `Try again in ${countdown(limit.remaining)}` : "Set password"}
+          </Button>
+        </AuthBody>
+      </form>
+    </>
   );
 }
