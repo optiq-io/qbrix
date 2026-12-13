@@ -120,6 +120,14 @@ export const errorRegistry: Record<string, ErrorEntry> = {
     title: "You can't change your own role or status",
     hint: "Another admin can change it for you.",
   },
+  RESET_LINK_UNAVAILABLE: {
+    title: "This install sends email",
+    description: () => "People reset their own password from the sign-in page.",
+  },
+  MEMBER_DEACTIVATED: {
+    title: "This person is deactivated",
+    description: () => "Reactivate them first, then make a reset link.",
+  },
   LAST_ADMIN: {
     title: "You're the workspace's only admin",
     description: () =>

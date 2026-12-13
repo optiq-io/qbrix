@@ -84,7 +84,7 @@ qbrix sends three kinds of email: account verification, password reset and invit
 
 Set `EMAIL_FROM` to an address your relay is allowed to send from, such as `qbrix <noreply@example.com>`.
 
-With no provider, qbrix verifies new accounts automatically, because a verification link that can't be delivered would only lock people out. Reset and invite links are written to the API's log instead (`docker compose logs proxy`). A provider you name but don't configure stops the API at startup rather than failing later.
+With no provider, qbrix verifies new accounts automatically, because a verification link that can't be delivered would only lock people out. An admin sends the links themselves: an invite's link is shown when it's made, and someone who forgets their password gets a reset link from an admin, made from the members page. A provider you name but don't configure stops the API at startup rather than failing later.
 
 <Callout type="tip">
 To see the emails without a real relay, run [Mailpit](https://mailpit.axllent.org) next to qbrix on the `qbrix_default` network and set `SMTP_HOST=mailpit`, `SMTP_PORT=1025` and `SMTP_STARTTLS=false`.

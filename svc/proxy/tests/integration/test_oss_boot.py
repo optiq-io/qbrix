@@ -41,6 +41,7 @@ ROUTES = frozenset(
         "/api/auth/roles",
         "/api/auth/users",
         "/api/auth/users/stats",
+        "/api/auth/users/{user_id}/reset-link",
         "/api/auth/users/{user_id}/role",
         "/api/auth/users/{user_id}/status",
         "/api/auth/verify-email",

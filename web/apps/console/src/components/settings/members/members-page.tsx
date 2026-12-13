@@ -15,6 +15,7 @@ import { auth } from "@/lib/api/auth";
 import type { Invite, User } from "@/lib/api/types";
 import { useApiErrorToast } from "@/lib/api/use-api-error-toast";
 import { useAuth } from "@/lib/auth/context";
+import { useDeployment } from "@/lib/deployment";
 import { useEntitlements } from "@/lib/entitlements";
 import {
   FILTERS,
@@ -34,6 +35,7 @@ import { Danger } from "../danger";
 import { usePendingInvites, useRefreshMembers, useRoster } from "../member-data";
 import { SettingsTitle } from "../settings-frame";
 import { InviteLine, InviteMade, type Made } from "./invite-line";
+import { ResetLinkMade, type ResetMade } from "./reset-link";
 import { RoleMenu } from "./role-menu";
 
 type Ask = "deactivate" | "resend" | "revoke";
@@ -64,6 +66,7 @@ export function MembersPage() {
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState<Open>(null);
   const [made, setMade] = useState<Made | null>(null);
+  const [reset, setReset] = useState<ResetMade | null>(null);
 
   const loaded = people.data && (!admin || invites.data);
   const entries = loaded ? roster(people.data!, admin ? invites.data! : [], now) : [];
@@ -126,6 +129,7 @@ export function MembersPage() {
             />
           )}
           {made && <InviteMade made={made} onDone={() => setMade(null)} />}
+          {reset && <ResetLinkMade made={reset} onDone={() => setReset(null)} />}
 
           <Roster
             entries={shown}
@@ -140,6 +144,7 @@ export function MembersPage() {
               setMade(one);
               setOpen(null);
             }}
+            onReset={setReset}
           />
 
           {shown.length === 0 && query.trim() ? (
@@ -177,6 +182,7 @@ function Roster({
   open,
   setOpen,
   onResent,
+  onReset,
 }: {
   entries: RosterEntry[];
   people: User[];
@@ -187,6 +193,7 @@ function Roster({
   open: Open;
   setOpen: (open: Open) => void;
   onResent: (made: Made) => void;
+  onReset: (made: ResetMade) => void;
 }) {
   const columns = admin ? ADMIN_COLUMNS : COLUMNS;
   const asked = (id: string): Ask | null => (open && open.kind !== "invite" && open.id === id ? open.kind : null);
@@ -225,6 +232,7 @@ function Roster({
             asked={asked(entry.user.id)}
             setOpen={setOpen}
             onClose={close}
+            onReset={onReset}
           />
         ),
       )}
@@ -258,6 +266,7 @@ function PersonRow({
   asked,
   setOpen,
   onClose,
+  onReset,
 }: {
   user: User;
   self: boolean;
@@ -267,8 +276,10 @@ function PersonRow({
   asked: Ask | null;
   setOpen: (open: Open) => void;
   onClose: () => void;
+  onReset: (made: ResetMade) => void;
 }) {
   const { hasRBAC } = useEntitlements();
+  const { emailEnabled } = useDeployment();
   const refresh = useRefreshMembers();
   const toast = useToast();
   const showError = useApiErrorToast();
@@ -288,6 +299,15 @@ function PersonRow({
     },
     onError: (error) => showError(error),
     onSettled: () => refresh(),
+  });
+  const resetLink = useMutation({
+    mutationFn: () => auth.makeResetLink(user.id),
+    gcTime: 0,
+    onSuccess: (link) => {
+      onReset({ who, link });
+      resetLink.reset();
+    },
+    onError: (error) => showError(error),
   });
 
   const tags = [self && "You", !user.is_active && "Deactivated"].filter((tag): tag is string => !!tag);
@@ -325,7 +345,10 @@ function PersonRow({
               (user.is_active ? (
                 <Menu
                   label={`More actions for ${who}`}
-                  items={[{ label: "Deactivate", tone: "danger", onSelect: () => setOpen({ kind: "deactivate", id: user.id }) }]}
+                  items={[
+                    { label: "Make a reset link", canEdit: !emailEnabled, onSelect: () => resetLink.mutate() },
+                    { label: "Deactivate", tone: "danger", onSelect: () => setOpen({ kind: "deactivate", id: user.id }) },
+                  ]}
                 />
               ) : (
                 <Button

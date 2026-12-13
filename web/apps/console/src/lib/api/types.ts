@@ -98,6 +98,12 @@ export interface Invite {
   created_at: number;
 }
 
+/** a password reset link an admin sends a person themselves; the API gives it once */
+export interface ResetLink {
+  reset_url: string;
+  expires_at: number;
+}
+
 export interface InviteCreateRequest {
   email: string;
   role?: "admin" | "member" | "viewer";

@@ -15,6 +15,8 @@ from proxysvc.core.error import InvalidIdentityError
 from proxysvc.core.error import InviteLimitError
 from proxysvc.core.error import InvitePendingError
 from proxysvc.core.error import LastAdminError
+from proxysvc.core.error import MemberDeactivatedError
+from proxysvc.core.error import ResetLinkUnavailableError
 from proxysvc.core.error import SeatLimitError
 from proxysvc.core.error import SignupClosedError
 from proxysvc.mod.auth import operator
@@ -38,6 +40,8 @@ from proxysvc.transport.http.exception import NotFoundException
 from proxysvc.transport.http.exception import UserNotFoundException
 from proxysvc.transport.http.exception import OwnMembershipException
 from proxysvc.transport.http.exception import LastAdminException
+from proxysvc.transport.http.exception import MemberDeactivatedException
+from proxysvc.transport.http.exception import ResetLinkUnavailableException
 from proxysvc.transport.http.exception import EmailChangeUnavailableException
 from proxysvc.transport.http.exception import IncorrectPasswordException
 from proxysvc.transport.http.exception import AlreadyMemberException
@@ -679,6 +683,35 @@ async def update_user_status(
     except Exception as e:
         logger.error(f"user status update error: {str(e)}")
         raise InternalServerException("failed to update user status")
+
+
+class ResetLinkResponse(BaseModel):
+    reset_url: str
+    expires_at: float
+
+
+@router.post(
+    "/users/{user_id}/reset-link",
+    status_code=status.HTTP_201_CREATED,
+    response_model=ResetLinkResponse,
+)
+async def make_reset_link(user_id: str, admin_user=Depends(require_admin_user)):
+    """a one-time password reset link for a person, which the admin sends them
+    on an install that sends no email. admin only."""
+    if user_id == admin_user.id:
+        raise OwnMembershipException("change your own password in your profile")
+
+    try:
+        link = await operator.auth_operator.make_reset_link(
+            user_id, tenant_id=admin_user.tenant_id, admin_id=admin_user.id
+        )
+    except ResetLinkUnavailableError:
+        raise ResetLinkUnavailableException()
+    except MemberDeactivatedError:
+        raise MemberDeactivatedException()
+    if link is None:
+        raise UserNotFoundException(f"user not found: {user_id}")
+    return ResetLinkResponse(**link)
 
 
 @router.get(

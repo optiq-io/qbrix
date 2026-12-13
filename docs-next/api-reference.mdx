@@ -255,6 +255,7 @@ The lists of people, under `/api/auth`, take `limit` (100 by default) and `offse
 | `GET` | `/api/auth/users/stats` | admin | [Members per role](#members) |
 | `PUT` | `/api/auth/users/{user_id}/role` | admin | [Change a member's role](#members) |
 | `PATCH` | `/api/auth/users/{user_id}/status` | admin | [Deactivate or reactivate a member](#members) |
+| `POST` | `/api/auth/users/{user_id}/reset-link` | admin | [A password reset link to send a member](#members) |
 | `GET` | `/api/auth/workspace/invites` | admin | [List invites](#invites) |
 | `POST` | `/api/auth/workspace/invites` | admin | [Invite someone](#invites) |
 | `POST` | `/api/auth/workspace/invites/{invite_id}/resend` | admin | [Send an invite again](#invites) |
@@ -517,10 +518,16 @@ Send `{"role": "member"}`: `admin`, `member` or `viewer`. A new role applies at 
 
 Send `{"is_active": false}`. A deactivated member can't sign in, and their connections stop working.
 
+<Endpoint method="POST" path="/api/auth/users/{user_id}/reset-link" description="A password reset link to send a member yourself, on an install that sends no email" />
+
+The response, `201 Created`, carries `reset_url` and `expires_at` (seconds since the epoch). The link opens the console's page for choosing a new password. It works once, for 24 hours, and a newer link for the same member ends the older one. It isn't returned again, and the API's log records who made it, never the link.
+
 | Status | Code | When |
 |---|---|---|
-| `400` | `OWN_MEMBERSHIP_UNCHANGEABLE` | Changing your own role or status. A workspace always keeps an admin. |
+| `400` | `OWN_MEMBERSHIP_UNCHANGEABLE` | Changing your own role or status, or making a reset link for yourself. A workspace always keeps an admin. |
 | `404` | `USER_NOT_FOUND` | No member of the workspace has that id |
+| `409` | `MEMBER_DEACTIVATED` | A reset link for a deactivated member |
+| `409` | `RESET_LINK_UNAVAILABLE` | A reset link on an install that sends email: members reset their own password |
 
 ### Invites
 

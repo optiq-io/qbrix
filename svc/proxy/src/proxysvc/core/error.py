@@ -17,6 +17,14 @@ class LastAdminError(BaseAPIError):
     """raised when deleting the account of a workspace's only active admin."""
 
 
+class ResetLinkUnavailableError(BaseAPIError):
+    """raised when an admin makes a reset link on an install that sends email."""
+
+
+class MemberDeactivatedError(BaseAPIError):
+    """raised when making a reset link for a deactivated person."""
+
+
 class IncorrectPasswordError(BaseAPIError):
     """raised when a signed-in person confirms an action with the wrong password."""
 
