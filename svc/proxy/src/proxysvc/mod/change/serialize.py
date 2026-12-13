@@ -111,11 +111,21 @@ def snapshot(value: Any) -> Any:
 
 
 def who_made(change: Change, people: People) -> dict:
+    """an agent's change reads as its owner's, whose name this gives."""
     by_qbrix = change.actor_kind == "qbrix"
     return {
         "kind": change.actor_kind,
         "user_id": None if by_qbrix else change.actor_user_id,
         "name": None if by_qbrix else people.name(change.actor_user_id),
+    }
+
+
+def agent_of(change: Change, people: People) -> dict | None:
+    if not change.agent_id:
+        return None
+    return {
+        "id": change.agent_id,
+        "name": people.agent_name(change.agent_id, change.client_name or ""),
     }
 
 
@@ -125,7 +135,8 @@ def history_entry(
     """a change as history reads it: what, when, who and through what, why.
 
     a connection acts for its person, so it reads as that person via the
-    client; a change by qbrix has no person.
+    client; an agent acts for its owner, so it reads as the owner with the
+    agent beside; a change by qbrix has no person.
     """
     return {
         "id": change.id,
@@ -139,6 +150,7 @@ def history_entry(
             if change.connection_id
             else None
         ),
+        "agent": agent_of(change, people),
         "reason": change.reason,
         "evidence": change.evidence,
         "note": change.after["text"] if change.kind == NOTE else None,
@@ -177,6 +189,7 @@ def change_to_dict(change: Change) -> dict:
             "kind": change.actor_kind,
             "user_id": change.actor_user_id,
             "connection_id": change.connection_id,
+            "agent_id": change.agent_id,
             "client_name": change.client_name,
             "api_key_id": change.api_key_id,
         },

@@ -40,6 +40,7 @@ from proxysvc.mod.loop.track import LoopTrackService
 from proxysvc.mod.loop.track import TrackEvent
 from proxysvc.mod.inbox.service import InboxService
 from proxysvc.mod.webhook.service import WebhookService
+from proxysvc.mod.agent.service import AgentService
 from proxysvc.mod.key.service import KeyAnnouncer
 from proxysvc.mod.key.service import KeyService
 from proxysvc.core.invalidation import LocalKeyInvalidation
@@ -96,6 +97,7 @@ class ProxyService:
         self._webhook_service: WebhookService | None = None
         self._github_service: GitHubService | None = None
         self._key_service: KeyService | None = None
+        self._agent_service: AgentService | None = None
         self._cimd: CIMDFetcher | None = None
         self._entitlements: Entitlements | None = None
 
@@ -211,6 +213,7 @@ class ProxyService:
         self._key_service = KeyService(
             entitlements=self._entitlements, announcer=self._key_announcer
         )
+        self._agent_service = AgentService()
 
     @property
     def entitlements(self) -> Entitlements:
@@ -253,6 +256,12 @@ class ProxyService:
         if self._key_service is None:
             raise RuntimeError("proxy service not started")
         return self._key_service
+
+    @property
+    def agents(self) -> AgentService:
+        if self._agent_service is None:
+            raise RuntimeError("proxy service not started")
+        return self._agent_service
 
     @property
     def github(self) -> GitHubService:

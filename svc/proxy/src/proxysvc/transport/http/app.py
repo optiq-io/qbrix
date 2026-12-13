@@ -7,6 +7,7 @@ from fastapi.responses import JSONResponse
 
 from qbrixlog import get_logger
 
+from proxysvc.transport.http.router.agent import router as agent_router
 from proxysvc.transport.http.router.alert import router as alert_router
 from proxysvc.transport.http.router.auth import router as auth_router
 from proxysvc.transport.http.router.change import router as change_router
@@ -194,6 +195,7 @@ for router in (
     inbox_router,
     webhook_router,
     key_router,
+    agent_router,
     github_router,
 ):
     app.include_router(router, prefix="/api/v1")

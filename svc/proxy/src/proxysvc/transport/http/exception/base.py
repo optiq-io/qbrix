@@ -530,6 +530,34 @@ class InvalidKeyLabelException(UnprocessableEntityException):
     code = "INVALID_KEY_LABEL"
 
 
+class AgentNotFoundException(NotFoundException):
+    """the workspace has no agent with that id."""
+
+    detail = "agent not found"
+    code = "AGENT_NOT_FOUND"
+
+
+class InvalidAgentNameException(UnprocessableEntityException):
+    """an agent name the rule refuses."""
+
+    detail = "invalid agent name"
+    code = "INVALID_AGENT_NAME"
+
+
+class AgentNameTakenException(ConflictException):
+    """another agent in the workspace has that name."""
+
+    detail = "an agent with that name exists"
+    code = "AGENT_NAME_TAKEN"
+
+
+class InvalidAgentOwnerException(UnprocessableEntityException):
+    """an owner who isn't an active member of the workspace."""
+
+    detail = "the owner must be an active member of the workspace"
+    code = "INVALID_AGENT_OWNER"
+
+
 class GitHubNotConnectedException(NotFoundException):
     """the workspace has no github app."""
 

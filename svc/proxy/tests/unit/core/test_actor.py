@@ -48,3 +48,26 @@ class TestGetActor:
 
         assert actor.user_id == "dev-user"
         assert actor.api_key_id == ""
+
+
+class TestAgentActor:
+    def test_acts_as_its_owner_under_its_own_name(self):
+        actor = Actor.agent(
+            "owner-1", agent_id="agent-1", agent_name="optiq", request_id="req-1"
+        )
+
+        assert actor.kind == "agent"
+        assert actor.user_id == "owner-1"
+        assert actor.agent_id == "agent-1"
+        assert actor.client_name == "optiq"
+        assert actor.request_id == "req-1"
+        assert actor.connection_id == ""
+        assert actor.api_key_id == ""
+        assert actor.approval is None
+
+    def test_the_other_kinds_have_no_agent(self):
+        assert Actor.member("u-1").agent_id == ""
+        assert (
+            Actor.connection("u-1", connection_id="c", client_name="x").agent_id == ""
+        )
+        assert Actor.qbrix().agent_id == ""

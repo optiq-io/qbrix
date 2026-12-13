@@ -52,6 +52,7 @@ class LoopReadService:
                 session,
                 tenant_id,
                 [loop.owner_user_id] + ([change.actor_user_id] if change else []),
+                [change.agent_id or ""] if change else [],
             )
             return {
                 **loop_to_dict(loop, people),
@@ -99,6 +100,7 @@ class LoopReadService:
                 tenant_id,
                 [loop.owner_user_id for loop in loops]
                 + [change.actor_user_id for change in latest.values()],
+                [change.agent_id or "" for change in latest.values()],
             )
             items = [
                 {

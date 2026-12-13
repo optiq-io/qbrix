@@ -1482,7 +1482,7 @@ def register(
 
     async def changes_list(
         who: Annotated[
-            Optional[list[Literal["member", "connection", "qbrix"]]],
+            Optional[list[Literal["member", "connection", "agent", "qbrix"]]],
             Field(
                 description="Only changes by people (member), "
                 "through a connected client (connection), or by qbrix."

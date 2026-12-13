@@ -320,6 +320,8 @@ class Change(Base):
     undoes_id: Mapped[str | None] = mapped_column(
         String(32), ForeignKey("changes.id"), nullable=True
     )
+    # no foreign key: history outlives everything, and agents are never deleted
+    agent_id: Mapped[str | None] = mapped_column(String(32), nullable=True)
     level: Mapped[str | None] = mapped_column(String(8), nullable=True)
     proposal: Mapped[dict | None] = mapped_column(
         JSON(none_as_null=True), nullable=True
@@ -338,6 +340,73 @@ class Change(Base):
     )
 
     tenant: Mapped["Tenant"] = relationship("Tenant", back_populates="changes")
+
+
+class Agent(Base):
+    """a named actor with one owner, who is a member of the workspace. it
+    acts with its owner's role. removing it sets removed_at and keeps the row,
+    so history keeps its name."""
+
+    __tablename__ = "agents"
+    __table_args__ = (
+        Index(
+            "uq_agents_tenant_id_name",
+            "tenant_id",
+            "name",
+            unique=True,
+            postgresql_where=text("removed_at IS NULL"),
+            sqlite_where=text("removed_at IS NULL"),
+        ),
+    )
+
+    id: Mapped[str] = mapped_column(
+        String(32), primary_key=True, default=lambda: uuid4().hex
+    )
+    tenant_id: Mapped[str] = mapped_column(
+        String(32), ForeignKey("tenants.id"), nullable=False
+    )
+    name: Mapped[str] = mapped_column(String(64), nullable=False)
+    description: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    owner_id: Mapped[str] = mapped_column(
+        String(32), ForeignKey("users.id"), nullable=False
+    )
+    created_by_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(timezone.utc)
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(timezone.utc)
+    )
+    removed_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+
+
+class AgentEvent(Base):
+    """what an admin did to an agent, and when: the settings record. not a
+    change, and not undoable."""
+
+    __tablename__ = "agent_events"
+    __table_args__ = (
+        Index("ix_agent_events_tenant_id_agent_id_at", "tenant_id", "agent_id", "at"),
+    )
+
+    id: Mapped[str] = mapped_column(
+        String(32), primary_key=True, default=lambda: uuid4().hex
+    )
+    tenant_id: Mapped[str] = mapped_column(
+        String(32), ForeignKey("tenants.id"), nullable=False
+    )
+    agent_id: Mapped[str] = mapped_column(
+        String(32), ForeignKey("agents.id"), nullable=False
+    )
+    # created, renamed, described, owner_changed or removed
+    what: Mapped[str] = mapped_column(String(32), nullable=False)
+    by_user_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(timezone.utc)
+    )
+    detail: Mapped[dict | None] = mapped_column(JSON(none_as_null=True), nullable=True)
 
 
 class Alert(Base):

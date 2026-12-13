@@ -331,6 +331,7 @@ class TestPiecesAndDiff:
                     "kind": "connection",
                     "name": "Claude Code",
                     "on_behalf_of": rename["who"]["name"],
+                    "owner": None,
                     "via": None,
                 },
                 "text": None,
@@ -596,7 +597,7 @@ class TestCounts:
 
         assert counts["total"] == 6
         assert counts["undone"] == 0
-        assert counts["who"] == {"member": 2, "connection": 3, "qbrix": 1}
+        assert counts["who"] == {"member": 2, "connection": 3, "agent": 0, "qbrix": 1}
         assert counts["clients"] == [
             {"name": "Claude Code", "count": 2},
             {"name": "Cursor", "count": 1},
@@ -611,7 +612,7 @@ class TestCounts:
 
         assert people["total"] == 2
         assert people["clients"] == []
-        assert people["who"] == {"member": 2, "connection": 1, "qbrix": 0}
+        assert people["who"] == {"member": 2, "connection": 1, "agent": 0, "qbrix": 0}
 
     async def test_total_agrees_with_the_unfolded_list(self, api, wired_app):
         loop = await _loop(api)

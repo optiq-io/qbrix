@@ -117,7 +117,10 @@ class SummaryService:
             )
             rows = await repo.count_workspace(since)
             people = await People.load(
-                session, tenant_id, [change.actor_user_id for change in changes]
+                session,
+                tenant_id,
+                [change.actor_user_id for change in changes],
+                [change.agent_id or "" for change in changes],
             )
 
         summaries, then, reached = await asyncio.gather(

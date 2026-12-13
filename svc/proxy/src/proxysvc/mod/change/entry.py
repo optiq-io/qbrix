@@ -52,7 +52,7 @@ def counts(
 ) -> dict:
     """totals from count_workspace's rows. who narrows everything but the
     breakdown by who, which offers the other choices while one is selected."""
-    by_who = {"member": 0, "connection": 0, "qbrix": 0}
+    by_who = {"member": 0, "connection": 0, "agent": 0, "qbrix": 0}
     by_client: Counter[str] = Counter()
     total = undone = 0
     for actor_kind, client_name, status, count in rows:
@@ -113,6 +113,7 @@ def _burst_key(change: Change) -> tuple:
         change.actor_kind,
         change.actor_user_id,
         change.connection_id,
+        change.agent_id,
     )
 
 
@@ -285,6 +286,12 @@ def _target(change: Change, targets: Mapping[tuple[str, str], TargetName]) -> di
 def _actor_piece(change: Change, people: People) -> dict:
     if change.actor_kind == "qbrix":
         actor = {"kind": "qbrix"}
+    elif change.agent_id:
+        actor = {
+            "kind": "agent",
+            "name": people.agent_name(change.agent_id, change.client_name or ""),
+            "owner": people.name(change.actor_user_id),
+        }
     elif change.connection_id:
         actor = {
             "kind": "connection",
