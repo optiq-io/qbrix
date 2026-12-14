@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Target } from "lucide-react";
+import { NavIcon } from "@qbrix/ui/components/nav-icon";
 import { cn } from "@qbrix/ui/lib/utils";
 import type { MenuItem } from "@qbrix/ui/components/menu";
 import { StateDot, type State } from "@qbrix/ui/components/state";
@@ -71,9 +71,9 @@ export function PinnedList({ pins, pathname }: { pins: Pin[]; pathname: string |
                     active && "bg-n-fill-2 font-medium text-n-text-1 hover:bg-n-fill-2",
                   )}
                 >
-                  <span aria-hidden className="flex size-[15px] shrink-0 items-center justify-center">
+                  <span aria-hidden className="flex size-4 shrink-0 items-center justify-center">
                     {pin.kind === "metric" ? (
-                      <Target size={15} className="text-n-text-2" />
+                      <NavIcon glyph="metrics" selected={active} />
                     ) : (
                       state && <StateDot state={state} className="size-[7px]" />
                     )}

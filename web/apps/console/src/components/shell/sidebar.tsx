@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
-import { Search } from "lucide-react";
+import { NavIcon } from "@qbrix/ui/components/nav-icon";
 import { cn } from "@qbrix/ui/lib/utils";
 import { inbox } from "@/lib/api/inbox";
 import { queryKeys } from "@/lib/api/query-keys";
@@ -48,7 +48,7 @@ export function Sidebar() {
                 active && "bg-n-fill-2 font-medium text-n-text-1 hover:bg-n-fill-2",
               )}
             >
-              <item.icon size={15} className="shrink-0 text-n-text-2" />
+              <NavIcon glyph={item.glyph} selected={active} className="shrink-0" />
               {item.label}
               {item.waiting && waiting > 0 && (
                 <span aria-label={`${waiting} waiting on you`} className="n-label ml-auto font-normal tabular-nums text-n-new-fg">
@@ -77,7 +77,7 @@ function SearchField() {
       onClick={openPalette}
       className="flex items-center gap-2 rounded-n-control border border-n-line px-2 py-1.5 text-left text-n-text-3"
     >
-      <Search size={14} className="shrink-0" />
+      <NavIcon glyph="search" className="shrink-0 text-n-text-2" />
       <span className="flex-1 n-body">Search or do</span>
       <span className="n-label font-normal">⌘K</span>
     </button>
