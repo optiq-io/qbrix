@@ -1,11 +1,10 @@
-import { History, Inbox, Repeat, Target } from "lucide-react";
-import type { LucideIcon } from "lucide-react";
+import type { NavGlyph } from "@qbrix/ui/components/nav-icon";
 import { routes } from "@/config/routes";
 
 export type NavItem = {
   label: string;
   href: string;
-  icon: LucideIcon;
+  glyph: Exclude<NavGlyph, "search">;
   onPhone: string;
   waiting?: boolean;
 };
@@ -13,10 +12,10 @@ export type NavItem = {
 const LOOP_PREFIX = routes.loop("");
 
 export const navItems: NavItem[] = [
-  { label: "Inbox", href: routes.inbox, icon: Inbox, onPhone: "", waiting: true },
-  { label: "Loops", href: routes.home, icon: Repeat, onPhone: "Loops open on a larger screen" },
-  { label: "Metrics", href: routes.metrics, icon: Target, onPhone: "Metrics open on a larger screen" },
-  { label: "Changes", href: routes.changes, icon: History, onPhone: "Changes open on a larger screen" },
+  { label: "Inbox", href: routes.inbox, glyph: "inbox", onPhone: "", waiting: true },
+  { label: "Loops", href: routes.home, glyph: "loops", onPhone: "Loops open on a larger screen" },
+  { label: "Metrics", href: routes.metrics, glyph: "metrics", onPhone: "Metrics open on a larger screen" },
+  { label: "Changes", href: routes.changes, glyph: "changes", onPhone: "Changes open on a larger screen" },
 ];
 
 export function largerScreenTitle(pathname: string | null): string {

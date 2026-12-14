@@ -11,6 +11,7 @@ import {
   FileText,
   Gauge,
   History,
+  Inbox,
   Layers,
   Link2,
   LogOut,
@@ -21,6 +22,7 @@ import {
   Play,
   Plus,
   RefreshCw,
+  Repeat,
   Rocket,
   RotateCcw,
   Route,
@@ -48,7 +50,7 @@ import { LOOP_STATE, stateLine } from "@/lib/loop/status";
 import { metricFacts, scopeFromPath, search } from "@/lib/palette";
 import { settingsHref, visibleSections, workspaceSettingsHome, yourSettingsHome } from "@/components/settings/section";
 import { useOpenRequest } from "./command";
-import { navItems } from "./nav";
+import { navItems, type NavItem } from "./nav";
 import { usePin } from "./pinned";
 
 type Entry = {
@@ -71,6 +73,13 @@ type Group = { heading: string; facts?: string; entries: Entry[] };
 
 /** inside a loop: from its own page (`tab`), or stepped into from a search (`from`) */
 type Scope = { key: string; name: string; tab: LoopTab | null; from: string | null };
+
+const PLACE_ICON: Record<NavItem["glyph"], LucideIcon> = {
+  inbox: Inbox,
+  loops: Repeat,
+  metrics: Target,
+  changes: History,
+};
 
 const ACTION_ICON: Record<StagedAction, LucideIcon> = {
   launch: Rocket,
@@ -225,7 +234,7 @@ export function Palette() {
     }
 
     const places: Entry[] = [
-      ...navItems.map((item) => ({ id: `go:${item.href}`, label: item.label, icon: item.icon, run: go(item.href) })),
+      ...navItems.map((item) => ({ id: `go:${item.href}`, label: item.label, icon: PLACE_ICON[item.glyph], run: go(item.href) })),
       { id: "go:workspace-settings", label: "Workspace settings", icon: Settings, keys: "G W", run: go(workspaceSettingsHome) },
       { id: "go:your-settings", label: "Your settings", icon: UserCog, keys: "G Y", run: go(yourSettingsHome) },
     ];
