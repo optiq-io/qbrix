@@ -1,5 +1,9 @@
-import { TokenSheet } from "./token-sheet";
+import { notFound } from "next/navigation";
 
-export default function TokensPage() {
-  return <TokenSheet />;
+export default async function TokensPage() {
+  if (process.env.NODE_ENV === "development") {
+    const { TokenSheet } = await import("./token-sheet");
+    return <TokenSheet />;
+  }
+  notFound();
 }
