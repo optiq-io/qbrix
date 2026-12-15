@@ -48,8 +48,8 @@ These are the facts most likely to silently drift. Verify the doc's number again
 
 | # | Fact in docs | Doc location | Source of truth (anchor) |
 |---|--------------|--------------|--------------------------|
-| D1 | Self-host has no usage limits (no selection, experiment, seat or API-key caps); billing exists only on managed hosting | `roles-and-limits.mdx` intro; `console-workspace.mdx` "Billing"; `self-hosting.mdx` intro | `svc/proxy/src/proxysvc/core/entitlements.py` → `UnlimitedEntitlements` |
-| D2 | RBAC scope matrix; "Admin 19 / Member 18 / Viewer 7 scopes" | `roles-and-limits.mdx` "Roles & permissions"; `console-workspace.mdx` Roles table | `scope.py` → `ROLE_SCOPES` |
+| D1 | Self-host has no usage limits (no selection, experiment, seat or API-key caps); billing exists only on managed hosting | `roles-and-limits.mdx` intro; `self-hosting.mdx` intro | `svc/proxy/src/proxysvc/core/entitlements.py` → `UnlimitedEntitlements` |
+| D2 | RBAC scope matrix; "Admin 19 / Member 18 / Viewer 7 scopes" | `roles-and-limits.mdx` roles table; `console.mdx` "Settings" | `scope.py` → `ROLE_SCOPES` |
 | D3 | Agent cache 300s TTL / 100 entries; param cache 60s TTL / 1000 entries | `architecture.mdx` "Timings" table (surfaced as user-facing windows: 60s params / 5 min config), `feedback-and-rewards.mdx` (60s) | `svc/motor/src/motorsvc/config.py` + `svc/motor/src/motorsvc/cache.py` (CLAUDE.md: `MOTOR_AGENT_CACHE_*`, `MOTOR_PARAM_CACHE_*`) |
 | D4 | Gate cache L1 30s TTL / 1000 entries, L2 Redis 300s | `architecture.mdx` "Timings" row "Feature gate change → up to 30s" (worst case = another replica's L1 TTL; a write pushes L2 immediately and only invalidates local L1) | proxy gate cache (`svc/proxy/src/proxysvc/core/cache/`, `mod/gate/`); CLAUDE.md `PROXY_GATE_CACHE_MAXSIZE/_TTL`, `PROXY_GATE_REDIS_TTL` |
 | D5 | Cortex batch 256, 100ms timeout, 4 workers, 10s flush | **no longer asserted in docs** (deliberately internal as of the 2026-07 de-internalisation) — docs say only "trained in batches, per experiment". Do not reintroduce the numbers. | `svc/cortex/src/cortexsvc/config.py` + `dispatcher.py` (CLAUDE.md `CORTEX_BATCH_SIZE`, `_BATCH_TIMEOUT_MS`, `_NUM_WORKERS`, `_FLUSH_INTERVAL_SEC`) |
@@ -57,8 +57,8 @@ These are the facts most likely to silently drift. Verify the doc's number again
 | D7 | Rate-limit counters expire after 120s; apply only to `select`/`feedback` | `architecture.mdx` "Rate limits protect the hot path only", `roles-and-limits.mdx` | proxy rate limiter (`svc/proxy/src/proxysvc/mod/agent/` or `core/`); `scope.py` `ABUSE_RATE_LIMIT_PER_MINUTE` (=6000) |
 | D8 | Param update propagates **within 60 seconds** | `feedback-and-rewards.mdx` callout; `architecture.mdx` "Timings" | bounded by param cache TTL (D3, 60s). Corrected 2026-07 from the old "~30 seconds" claim, which was below the actual TTL. |
 | D9 | Event Log retention = **flat 90 days**, uniform across tiers | `console-event-log.mdx` | `lib/store/qbrixstore/clickhouse/migrations.py` → `create_tables(ttl_days=90)` applies one `event_date + INTERVAL 90 DAY` TTL to all event tables. **Confirmed 2026-07**: no per-tier retention in code, and `qbrix-iac` sets no ClickHouse TTL. Do not reintroduce a per-tier table without a real source. |
-| D10 | Invite link expiry — **72 hours** | `console-workspace.mdx` | `svc/proxy/src/proxysvc/mod/auth/service.py` → `expires_at = datetime.now(timezone.utc) + timedelta(hours=72)`. **Corrected 2026-08**: both the doc and this row previously said 7 days. The `Invite.expires_at` column stores whatever the issuer computed — it is not the source of the window. |
-| D11 | API key prefix `optiq_` | `getting-started.mdx`, `python-sdk.mdx`, `javascript-sdk.mdx`, `console-workspace.mdx`, `api-reference.mdx` | `svc/proxy/src/proxysvc/mod/auth/service.py` → `_api_key_prefix = "optiq_"` |
+| D10 | Invite link expiry — **72 hours**; invites per workspace per day | `roles-and-limits.mdx` limits table; `console.mdx` "Settings" (members) | `svc/proxy/src/proxysvc/mod/auth/service.py` → `expires_at = datetime.now(timezone.utc) + timedelta(hours=72)`. **Corrected 2026-08**: both the doc and this row previously said 7 days. The `Invite.expires_at` column stores whatever the issuer computed — it is not the source of the window. |
+| D11 | API key prefix `optiq_` | `python-sdk.mdx`, `javascript-sdk.mdx`, `sdks.mdx`, `metrics-and-outcomes.mdx`, `api-reference.mdx` | `svc/proxy/src/proxysvc/mod/auth/service.py` → `_api_key_prefix = "optiq_"` |
 | D12 | Base URL is the install's address (`http://localhost:8000` on the Compose quickstart); API prefix `/api/v1`; env var `QBRIX_BASE_URL` | `api-reference.mdx`, `getting-started.mdx`, `self-hosting.mdx`, SDK pages | `docker-compose.yml` gateway port (`QBRIX_PORT`); proxy router mount prefix (`transport/http/`) |
 
 > D1/D2 reality (verified 2026-07): `PLAN_LIMITS` has **five** tiers
@@ -126,10 +126,9 @@ ClickHouse, gRPC and Kubernetes must not reappear here. Service topology lives i
 - Every `<Endpoint method path>` must exist with that method+path, and no developer-facing endpoint should be undocumented. Source: `svc/proxy/src/proxysvc/transport/http/router/{pool,experiment,agent,gate,policy}.py` (+ `runtime.py`). Note `POST /experiments/{id}/reset` requires `experiment:write` and 409s when running (scope in `scope.py` `ENDPOINT_SCOPES`).
 - Header is `X-API-Key`; keys inherit creator's role → `mod/auth/`.
 
-### `console-experiments.mdx` · `console-event-log.mdx` · `console-workspace.mdx`
-- These describe **console UI**; source of truth = `web/apps/console/src/app/`:
-  `experiments/`, `developers/event-log/`, `settings/` (Profile/API Keys/Workspace/Billing tabs), `invite/`.
-- `console-workspace.mdx`: plan table = D1; invite expiry = D10; `optiq_` = D11; roles = D2.
+### `console.mdx`
+- This describes **console UI**; source of truth = `web/apps/console/src/app/` (the inbox, loops, metrics, changes, `settings/`, `invite/`).
+- `console.mdx`: members and invites = D10; roles = D2.
 
 **Console UI controls — the highest-drift surface in the docs, and the easiest to miss.** These are
 navigation instructions: the reader is looking at them to find a control on their own screen. A
@@ -184,7 +183,7 @@ If a change set touches any of these, re-verify the listed docs:
 | Changed source | Re-check docs |
 |----------------|---------------|
 | `lib/core/qbrixcore/policy/**` (new/removed policy, param/default/reward-type change) | `policies.mdx`, `auto-policy.mdx`, `feedback-and-rewards.mdx` |
-| `svc/proxy/src/proxysvc/mod/auth/scope.py` (`ROLE_SCOPES`) | `roles-and-limits.mdx`, `console-workspace.mdx` |
+| `svc/proxy/src/proxysvc/mod/auth/scope.py` (`ROLE_SCOPES`) | `roles-and-limits.mdx`, `console.mdx` |
 | `svc/proxy/src/proxysvc/transport/http/router/**` (endpoints) | `api-reference.mdx`, `getting-started.mdx` |
 | `svc/proxy/src/proxysvc/mod/gate/**` (`rule.py` operators, resolution) | `feature-gates.mdx` |
 | `svc/motor/**/config.py`, `cache.py` (cache TTLs/sizes) | `architecture.mdx`, `feedback-and-rewards.mdx` |

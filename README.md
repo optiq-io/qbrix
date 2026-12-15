@@ -6,7 +6,7 @@
 </p>
 
 <p align="center">
-  <strong>The open-source decision engine. Your best variant, on every request.</strong>
+  <strong>The open-source decision engine. It decides on every request, and learns from what happens next.</strong>
 </p>
 
 <p align="center">
@@ -16,30 +16,40 @@
 
 ---
 
-qbrix is the open-source decision engine. You give it the variants, it picks one per
-request, you report the outcome, and it moves traffic toward the variants that
-perform, using multi-armed bandit policies. Use it where an A/B test would make you
-wait for a winner: headlines, recommendations, pricing, onboarding flows, ranking.
+qbrix decides product choices on every request and learns from what happens next.
+You give it a place in your product where more than one thing could be shown: a
+headline, a price, a ranking, a model. That place is a **loop**. qbrix picks an
+option for every request and keeps learning which serves people best, for as long
+as that choice exists in your product. There is no finished state and no winner to
+call: a loop keeps deciding as people and your product change.
 
-Selection and learning are separate paths. Selection is a stateless, low-latency
-service that scales horizontally; learning consumes feedback from a stream and
-updates the model in the background, so training never slows a decision down.
+You run it yourself, and you and your agents set it up together. Claude Code, Cursor
+or any MCP client works with qbrix the way you do in the console, and every change
+any of you makes is recorded, with who made it and why.
+
+Deciding and learning run apart. `select` answers from what each loop has learned so
+far, without waiting on anything else; every decision and outcome goes to a ledger,
+and qbrix learns from it in the background.
 
 ## Features
 
-- **19 policies**: Thompson sampling, UCB, KL-UCB, MOSS, epsilon-greedy, EXP3, FPL,
-  contextual LinUCB / LinTS / GLM-UCB / logistic TS, and a meta-bandit that picks
-  among them.
-- **Contextual experiments**: declare a context schema and qbrix encodes named
-  properties server-side.
-- **Feature gates**: percentage rollouts and targeting rules in front of any
-  experiment.
-- **A console** for pools, experiments, gates, API keys and your team, with roles
-  (admin, member, viewer).
-- **Analytics**: per-experiment insights and a live event log, backed by
-  ClickHouse.
-- **REST and gRPC** APIs, with [Python](https://github.com/optiq-io/qbrix-python) and
-  [TypeScript](https://github.com/optiq-io/qbrix-js) SDKs.
+- **Loops**: options with the config your app renders, who a loop decides for, and
+  its fallback, from draft to live, paused, committed and retired.
+- **Metrics and outcomes**: report a result with `track` wherever it happens, or
+  with `outcome` for the decision you hold. Windows, late outcomes and retries are
+  handled for you.
+- **Engines**: Spinoza by default, Leibniz when a loop learns from context, Buridan
+  for an even split. You pick one by name and set nothing else.
+- **Agents as teammates**: a built-in MCP server. Your client signs in once and acts
+  for you, and you choose what it may change on its own and what it asks you first.
+- **A console**: your inbox, every loop with its share of decisions and lift, every
+  change with undo, alerts when a loop needs a look, and roles (admin, member,
+  viewer).
+- **A ledger** of every decision and outcome in ClickHouse, which loops learn from
+  and results are read from.
+- **SDKs** for [Python](https://github.com/optiq-io/qbrix-python) and
+  [JavaScript](https://github.com/optiq-io/qbrix-js) that return your offline option
+  and never throw when qbrix can't be reached.
 
 ## Quick start
 
@@ -52,59 +62,61 @@ docker compose up -d
 ```
 
 Open <http://localhost:8000> and register. The first account creates the workspace
-and becomes its admin; after that, people join by invite. Create an API key under
-**Settings → API keys**, then run an experiment from Python:
+and becomes its admin; after that, people join by invite.
+
+Then connect your agent. In Claude Code, from your project:
 
 ```bash
-pip install "qbrix[http]"
-export QBRIX_BASE_URL=http://localhost:8000
-export QBRIX_API_KEY=optiq_...
+claude mcp add --transport http qbrix http://localhost:8000/mcp
 ```
+
+Run `/mcp`, sign in, and ask it to set up a loop, or start the `start-loop` prompt:
+it proposes the options, creates the loop as a draft, and opens a pull request that
+wires it into your code. Your app asks for decisions with a key, created under
+**Settings → Keys**:
 
 ```python
-import qbrix
+import os
 
-pool = qbrix.pool.create(
-    name="homepage-buttons",
-    arms=[{"name": "blue"}, {"name": "green"}, {"name": "red"}],
-)
-exp = qbrix.experiment.create(
-    name="button-color", pool_id=pool.id, policy="BetaTSPolicy"
-)
+from qbrix import Qbrix
 
-result = qbrix.agent.select(experiment_id=exp.id, context={"id": "user-123"})
-print(result.arm.name)
+client = Qbrix(api_key=os.environ["QBRIX_API_KEY"], base_url="http://localhost:8000")
 
-# once you know whether it worked
-qbrix.agent.feedback(request_id=result.request_id, reward=1.0)
+decision = client.select("checkout-headline", context={"unit": user_id})
+headline = decision.option.config["headline"]
+
+# where the result happens
+client.track("purchase", 1, decisions=decision.request_id, id=f"order-{order_id}")
 ```
 
-`.env.example` documents every compose setting: port, email (SMTP), signup mode
-and logging.
+Launch the loop from your agent or the console, and it starts deciding.
+[Getting started](https://qbrix.io/docs/getting-started) walks the whole way.
 
 ### Kubernetes
 
 ```bash
 curl -fsSL -o values.yaml https://raw.githubusercontent.com/optiq-io/qbrix/main/helm/qbrix/examples/values-selfhost.yaml
-# set your host (qbrix.example.com) in values.yaml, then
+# set your host and TLS in values.yaml, then
 helm install qbrix oci://ghcr.io/optiq-io/charts/qbrix -f values.yaml
 ```
 
 See [`helm/README.md`](helm/README.md) for routing, secrets, external databases
-and upgrades.
+and upgrades, and [self-hosting](https://qbrix.io/docs/self-hosting) for HTTPS,
+email and backups.
 
 ## Architecture
 
 | Service | Role |
 |---------|------|
-| **proxy** | REST and gRPC API, auth, experiments, pools, gates; publishes feedback |
-| **motor** | selection: reads model parameters from Redis and picks an arm |
-| **cortex** | learning: consumes feedback from Redis Streams and trains |
-| **trace** | analytics: writes the event streams to ClickHouse |
+| **proxy** | REST and gRPC API, auth, loops, metrics and changes, the MCP server; publishes decisions and outcomes |
+| **motor** | deciding: reads what each loop has learned from Redis and picks an option |
+| **cortex** | learning: seals decisions from the ledger and trains each loop |
+| **trace** | the ledger: writes decisions and outcomes from Redis Streams to ClickHouse |
 | **console** | the web app |
 
-Postgres holds experiments, pools and users; Redis holds model parameters and the
-event streams; ClickHouse holds the event history.
+Postgres holds loops, metrics, changes and users; Redis holds what loops have
+learned and the event streams; ClickHouse holds the ledger. See
+[how qbrix works](https://qbrix.io/docs/architecture).
 
 ## Editions
 

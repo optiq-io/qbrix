@@ -7,11 +7,7 @@
 // anchors are github-slugger slugs of heading text, which is what rehype-slug
 // assigns.
 //
-//   check-docs.mjs [dir] [fallback-dir...]
-//
-// only the first dir is checked. fallback dirs are read to resolve its links, so
-// docs-next/ can link to pages that stay in docs/; a page in the checked dir
-// shadows one with the same slug in a fallback.
+//   check-docs.mjs [dir]
 
 import { readdirSync, readFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
@@ -22,9 +18,7 @@ import matter from "gray-matter";
 import remarkGfm from "remark-gfm";
 
 const here = dirname(fileURLToPath(import.meta.url));
-const [docsDir, ...fallbackDirs] = (
-  process.argv.length > 2 ? process.argv.slice(2) : [join(here, "..", "..", "docs")]
-).map((dir) => resolve(dir));
+const docsDir = resolve(process.argv[2] ?? join(here, "..", "..", "docs"));
 
 function text(node) {
   if (typeof node.value === "string" && node.type !== "mdxjsEsm") return node.value;
@@ -55,7 +49,6 @@ function collect(page) {
 
 const errors = [];
 const pages = new Map();
-const fallbackPages = new Map();
 
 async function load(dir, into, report) {
   for (const file of readdirSync(dir).filter((f) => f.endsWith(".mdx")).sort()) {
@@ -94,9 +87,6 @@ async function read(dir, file, report) {
 }
 
 await load(docsDir, pages, (error) => errors.push(error));
-for (const dir of fallbackDirs) await load(dir, fallbackPages, () => {});
-
-const searched = [docsDir, ...fallbackDirs].map((dir) => basename(dir) + "/").join(" or ");
 
 for (const [slug, page] of pages) {
   for (const { url, line } of page.links) {
@@ -108,8 +98,8 @@ for (const [slug, page] of pages) {
       if (!match) continue;
       target = match[1];
     }
-    const targetPage = pages.get(target) ?? fallbackPages.get(target);
-    if (!targetPage) errors.push(`${where}: link to ${url}: no ${target}.mdx in ${searched}`);
+    const targetPage = pages.get(target);
+    if (!targetPage) errors.push(`${where}: link to ${url}: no ${target}.mdx in ${basename(docsDir)}/`);
     else if (anchor && !targetPage.anchors.has(anchor)) {
       errors.push(`${where}: link to ${url}: no heading #${anchor} in ${target}.mdx`);
     }

@@ -17,7 +17,6 @@ from proxysvc.mod.docs.page import parse_page
 logger = get_logger(__name__)
 
 DOCS_URL = "https://qbrix.io/docs"
-NEXT_FOLDER = "docs-next"
 DOCS_FOLDER = "docs"
 # about 5K tokens, at four characters a token
 ANSWER_CAP_CHARS = 20_000
@@ -29,29 +28,6 @@ _TOKEN = re.compile(r"[a-z0-9_]+")
 _STOPWORDS = frozenset(
     "a an and are as at be by can do does for from how i in is it its of on or "
     "so that the this to what when where which with you your".split()
-)
-
-# pages of docs/ that teach the api next replaces: experiments, pools, gates,
-# policies, rewards, and the recipes built on them
-SUPERSEDED = frozenset(
-    {
-        "auto-policy",
-        "checkout-conversion",
-        "console-event-log",
-        "console-experiments",
-        "console-workspace",
-        "contexts",
-        "feature-gates",
-        "feature-rollouts",
-        "feedback-and-rewards",
-        "llm-routing",
-        "personalization-by-segment",
-        "policies",
-        "pools-and-experiments",
-        "pricing-and-discounts",
-        "recommendations-and-ranking",
-        "use-cases",
-    }
 )
 
 
@@ -106,11 +82,7 @@ def _capped(sections: list[Section]) -> tuple[tuple[Section, ...], bool]:
 
 
 class DocsIndex:
-    """the install's docs as heading sections, searched in memory.
-
-    docs-next replaces a page of docs with the same slug, and the pages next
-    supersedes are left out, so an agent never reads the api it replaced.
-    """
+    """the install's docs as heading sections, searched in memory."""
 
     def __init__(self, pages: list[Page]):
         self._pages = {page.slug: page for page in pages}
@@ -136,18 +108,10 @@ class DocsIndex:
 
     @classmethod
     def load(cls, root: Path) -> DocsIndex:
-        pages: dict[str, Page] = {}
-        for folder in (NEXT_FOLDER, DOCS_FOLDER):
-            files = sorted((root / folder).glob("*.mdx"))
-            if not files:
-                raise RuntimeError(f"no docs pages in {root / folder}")
-            for source in files:
-                if source.stem in pages:
-                    continue
-                if folder == DOCS_FOLDER and source.stem in SUPERSEDED:
-                    continue
-                pages[source.stem] = parse_page(source)
-        return cls(list(pages.values()))
+        files = sorted((root / DOCS_FOLDER).glob("*.mdx"))
+        if not files:
+            raise RuntimeError(f"no docs pages in {root / DOCS_FOLDER}")
+        return cls([parse_page(source) for source in files])
 
     @property
     def pages(self) -> list[Page]:

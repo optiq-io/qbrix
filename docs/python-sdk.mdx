@@ -1,178 +1,153 @@
 ---
 title: Python SDK
-description: Typed sync and async Python client for pool, experiment, and agent management.
-order: 10
+description: Typed sync and async Python clients to ask a loop for a decision and report what happened.
+order: 12
 ---
 
-# Python SDK
+The Python SDK asks a [loop](/docs/loops) for a decision and reports what happened, from your server, your jobs and your pipelines. It has a sync and an async client with the same calls. See [SDKs](/docs/sdks) for which call to use where.
 
-Typed sync and async clients for pool/experiment/gate management and the agent select/feedback loop.
-
-## Installation
+## Install
 
 ```bash
 pip install "qbrix[http]"
 ```
 
-Requires Python 3.10+.
+It needs Python 3.10 or later. `qbrix[grpc]` adds the gRPC transport, and `qbrix[all]` both; see [transports](#transports).
 
-## Module-level usage
-
-Set your credentials as environment variables and call resources directly — no client instantiation needed:
-
-```bash
-export QBRIX_API_KEY="optiq_xxx"
-export QBRIX_BASE_URL="http://localhost:8000"
-```
-
-```python
-import qbrix
-
-pool = qbrix.pool.create(
-    name="homepage-buttons",
-    arms=[{"name": "blue"}, {"name": "green"}, {"name": "red"}],
-)
-
-exp = qbrix.experiment.create(
-    name="button-color-test",
-    pool_id=pool.id,
-    policy="BetaTSPolicy",
-)
-
-result = qbrix.agent.select(
-    experiment_id=exp.id,
-    context={"id": "user-123", "metadata": {"country": "US"}},
-)
-
-qbrix.agent.feedback(request_id=result.request_id, reward=1.0)
-```
-
-## Explicit client
-
-For full control over configuration or lifecycle, instantiate the client directly:
+## The client
 
 ```python
 from qbrix import Qbrix
 
-with Qbrix(api_key="optiq_xxx", base_url="http://localhost:8000") as client:
-    pool = client.pool.create(
-        name="homepage-buttons",
-        arms=[{"name": "blue"}, {"name": "green"}, {"name": "red"}],
-    )
-    result = client.agent.select(
-        experiment_id="exp-uuid",
-        context={"id": "user-123"},
-    )
-    client.agent.feedback(request_id=result.request_id, reward=1.0)
+client = Qbrix(api_key="optiq_...", base_url="https://qbrix.example.com")
 ```
 
+Arguments win over environment variables, which win over the defaults:
+
+| Argument | Environment variable | Default | What it is |
+|---|---|---|---|
+| `api_key` | `QBRIX_API_KEY` | none | A key from **Settings**, **Keys** |
+| `base_url` | `QBRIX_BASE_URL` | `http://localhost:8000` | Your install's origin, without `/api` |
+| `transport` | `QBRIX_TRANSPORT` | from `base_url` | `http` or `grpc` |
+| `timeout` | `QBRIX_TIMEOUT` | `5.0` | Seconds before a call gives up |
+| `max_retries` | `QBRIX_MAX_RETRIES` | `0` | Retries on a `429` or a `5xx`, or gRPC's `UNAVAILABLE` |
+
+`Qbrix()` with no arguments reads all of them from the environment. Close the client with `client.close()`, or use it as a context manager.
+
+## select
+
+```python
+decision = client.select(
+    "checkout-headline",
+    context={"unit": user_id, "properties": {"device": "mobile", "plan": "pro"}},
+    settings={
+        "offline": {"key": "control", "config": {"headline": "Buy now"}},
+        "timeout": 0.3,
+    },
+)
+
+decision.option.config   # what to render
+decision.request_id      # carry it to where the result happens
+decision.reason          # "live", "committed", "draft", ... or "offline"
+```
+
+`select(loop, context, settings=None)` takes the loop's key or id.
+
+- **`context`** holds the `unit` the decision is for, required and checked before any call, and `properties`: what your app knows about the request. Every property is recorded with the decision; the loop's [context](/docs/loops#what-a-loop-learns-from) says which ones its engine learns from.
+- **`settings`** keeps the call within your request's budget. `offline` is the option returned when qbrix can't be reached. `timeout` and `max_retries` override the client's for this call only.
+- It returns a `Decision`: the `option` (`key`, `name`, `config`), the `request_id` when the decision can learn, and the [reason](/docs/sdks#reasons).
+
+`select` never raises because qbrix is down: it returns your `offline` option with the reason `offline` and no `request_id`, or `option=None` when you gave none. It still raises for a missing unit, a bad key (`AuthenticationError`) or an unknown loop (`NotFoundError`).
+
+## track
+
+```python
+client.track("purchase", 1, decisions=order.metadata.get("qbrix_decisions"), id=order.id)
+```
+
+`track(metric, value, *, decisions=None, unit=None, id=None, at=None)` reports a result for a metric, and qbrix credits the decisions it belongs to.
+
+- **`decisions`** is a decisions token: a decision's `request_id`, or what the JavaScript SDK's `decisions()` returned in the browser. The event credits exactly the decisions in it made for loops that improve the metric. Treat it as opaque.
+- **`unit`** is for events that never passed through anything holding decisions. qbrix credits the unit's most recent open decision in each loop that improves the metric, about a minute after the event arrives.
+- **`id`** makes the event count once. Use something the result already has, such as the order's id. Without one, the SDK mints one per call and keeps it across that call's retries.
+- **`at`** is a `datetime` for when it happened. Without one, qbrix uses the time it receives the event.
+
+It returns a `Tracked` with the `id`, the `at`, and `credited`: how many decisions the event credited, or `None` when it waits to be matched by its unit. With neither decisions nor a unit, `track` sends nothing and returns `None`, so a webhook whose order carried no token needs no special case.
+
+```python
+client.track("revenue", 49, unit=customer_id, at=renewed_at, id=f"renewal-{invoice_id}")
+```
+
+### Many events: track_many
+
+For a job or a pipeline, send events in batches:
+
+```python
+from qbrix import TrackEvent
+
+results = client.track_many(
+    TrackEvent(metric="revenue", value=r.amount, unit=r.customer, at=r.at, id=r.id)
+    for r in renewals
+)
+for result in results:
+    if result is not None and result.error is not None:
+        retry_later(result.id, result.error)
+```
+
+`track_many` takes `TrackEvent`s or dicts, sends them in requests of up to 500, and returns one `TrackResult` per event, in order: its `id`, `at`, `credited` and `error`. An event with neither decisions nor a unit isn't sent, and its result is `None`. One refused event never refuses the rest: its `error` is what `track` would have raised. A request that fails as a whole puts its error on each of its events, and the next request is still sent. Resend a failed event with the same `id`, and it counts once.
+
+## outcome
+
+```python
+client.outcome(decision.request_id, 1)
+```
+
+`outcome(request_id, value, *, id=None, at=None)` reports the result of one decision, in code that still holds its `request_id`. The value must fit the loop's [metric type](/docs/metrics-and-outcomes#metric-types): a conversion is 0 or 1. A `None` request_id sends nothing, so you can call it unconditionally. `id` and `at` work as they do for `track`. It returns an `Outcome` with its `id` and `at`.
+
 ## Async
+
+`AsyncQbrix` has the same calls, awaited:
 
 ```python
 from qbrix import AsyncQbrix
 
-async with AsyncQbrix(api_key="optiq_xxx") as client:
-    result = await client.agent.select(
-        experiment_id="exp-uuid",
-        context={"id": "user-456"},
-    )
-    await client.agent.feedback(request_id=result.request_id, reward=1.0)
+async with AsyncQbrix() as client:
+    decision = await client.select("checkout-headline", context={"unit": user_id})
+    await client.track("purchase", 1, decisions=decision.request_id, id=order_id)
 ```
 
-## Configuration
+## Errors
 
-Constructor kwargs take priority over environment variables, which take priority over defaults.
-
-| Env Var | Default | Description |
-|---------|---------|-------------|
-| `QBRIX_API_KEY` | `None` | API key |
-| `QBRIX_BASE_URL` | `http://localhost:8000` | Address of your qbrix install, without `/api`. The default is the Compose quickstart's gateway |
-| `QBRIX_TIMEOUT` | `5.0` | Request timeout (seconds) |
-| `QBRIX_MAX_RETRIES` | `0` | Retry count on 429/5xx |
-
-`timeout` and `max_retries` can also be overridden per call on every resource method — useful for a hot-path call like `agent.select()` that needs a tighter budget than the rest of the client:
+Everything the SDK raises is a `QbrixError`. An answer qbrix refused is a `QbrixAPIError`, with the `status`, a stable `code` and a `detail` that says what was wrong:
 
 ```python
-result = qbrix.agent.select(
-    experiment_id=exp.id,
-    context={"id": "user-1"},
-    timeout=0.3,
-    max_retries=0,
-)
-```
-
-## Feature gates
-
-Attach a feature gate to control rollout before the policy kicks in:
-
-```python
-import qbrix
-
-qbrix.gate.create(
-    experiment_id=exp.id,
-    enabled=True,
-    rollout_percentage=80.0,
-    default_arm_id=pool.arms[0].id,
-    rules=[
-        {"key": "plan", "operator": "==", "value": "enterprise", "arm_id": pool.arms[1].id},
-    ],
-)
-
-result = qbrix.agent.select(
-    experiment_id=exp.id,
-    context={"id": "user-789", "metadata": {"plan": "enterprise"}},
-)
-print(result.is_default)  # True — gate matched
-```
-
-`gate.update` writes only the arguments you pass, so widening a rollout leaves the default arm, the rules and the schedule as they are:
-
-```python
-qbrix.gate.update(exp.id, rollout_percentage=100.0)
-```
-
-Pass `None` to clear a field (`default_arm_id=None`) and `rules=[]` to remove every rule — omitting an argument and passing `None` mean different things.
-
-## Handling outages
-
-`agent.select()` sits on your request path — give it a tight per-call `timeout` and a `fallback` arm so it always resolves instead of hanging or raising when qbrix is unreachable:
-
-```python
-result = qbrix.agent.select(
-    experiment_id=exp.id,
-    context={"id": "user-1"},
-    timeout=0.3,
-    fallback={"id": pool.arms[0].id, "name": pool.arms[0].name, "index": pool.arms[0].index},
-)
-if result.is_fallback:
-    # proxy was unreachable/unhealthy — arm was resolved locally, no learning signal
-    ...
-qbrix.agent.feedback(result.request_id, reward=1.0)  # no-op when request_id is None
-```
-
-`fallback` only kicks in for availability failures (timeout, connection error, 429, 5xx) — a 4xx caller error still raises even with `fallback` set. See [Handling outages](/docs/handling-outages) for the full contract, including `is_fallback` vs `is_default` and why `feedback()` is always safe to call unconditionally.
-
-## Error handling
-
-```python
-import qbrix
-from qbrix import NotFoundError, RateLimitedError
+from qbrix import BadRequestError
+from qbrix import NotFoundError
 
 try:
-    exp = qbrix.experiment.get("nonexistent-id")
+    client.track("purchase", 2, decisions=token)
+except BadRequestError as e:
+    print(e.code, e.detail)   # INVALID_OUTCOME a conversion is 0 or 1, got 2
 except NotFoundError as e:
-    print(f"Not found: {e.detail}")
-except RateLimitedError as e:
-    print(f"Retry after {e.retry_after}s")
+    print(e.code)             # METRIC_NOT_FOUND
 ```
 
-## Resources
+| Error | When |
+|---|---|
+| `BadRequestError` | `400`: a value the metric doesn't allow (`INVALID_OUTCOME`), or a token with no valid decision (`INVALID_DECISIONS`) |
+| `AuthenticationError`, `ForbiddenError` | `401`, `403`: a missing or revoked key, or a route a key can't reach |
+| `NotFoundError` | `404`: an unknown loop (`LOOP_NOT_FOUND`) or metric (`METRIC_NOT_FOUND`) |
+| `RateLimitedError` | `429` |
+| `InternalServerError`, `BadGatewayError`, `ServiceUnavailableError`, `GatewayTimeoutError` | `5xx` |
+| `QbrixConnectionError`, `QbrixTimeoutError` | qbrix couldn't be reached, or didn't answer in time |
 
-| Resource | Methods |
-|----------|---------|
-| `pool` | `create`, `get`, `list`, `update`, `delete`, `list_experiments`, `iter_all` |
-| `experiment` | `create`, `get`, `list`, `update`, `reset`, `delete`, `iter_all` |
-| `gate` | `create`, `get`, `update`, `delete` |
-| `agent` | `select`, `feedback` |
+## Transports
 
-Async clients (`AsyncQbrix`) expose the same methods, with `aiter_all` in place of `iter_all`.
+The client speaks HTTP by default, which is what your install's gateway or ingress serves:
+
+```python
+client = Qbrix(base_url="https://qbrix.example.com")                   # HTTP
+client = Qbrix(transport="grpc", base_url="grpc://qbrix-proxy:50050")  # gRPC
+```
+
+gRPC needs a direct route to the API's gRPC port, `50050`, such as from a service in the same cluster; an install behind a gateway usually doesn't expose it. Over gRPC, `select` and `outcome` work, and `track` and `track_many` raise `NotImplementedError`: use HTTP for them. The transport is the `transport` argument, else `QBRIX_TRANSPORT`, else `grpc` for a `grpc://` or `grpcs://` address, else HTTP.

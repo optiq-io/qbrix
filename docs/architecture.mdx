@@ -1,92 +1,87 @@
 ---
 title: How qbrix works
-description: The two paths every request takes, what qbrix guarantees, and the timings you can design against.
-order: 3
+description: The services behind qbrix, how a decision becomes learning through the ledger, what qbrix guarantees, and how long changes take.
+order: 2
 ---
 
 # How qbrix works
 
-qbrix runs two paths that never block each other.
+qbrix runs two paths that never wait on each other. **Deciding** answers `select`: it picks an option for a request from what the loop has learned so far. **Learning** turns decisions and their outcomes into what the loop knows next. Deciding stays fast because it never waits for learning, and learning stays correct because it never has to fit inside a request.
 
-The **selection path** answers `select()` — it picks a variant and returns. The **learning path** consumes `feedback()` and updates what the policy knows. Selection stays fast because it never waits for learning, and learning stays thorough because it never has to fit inside a request.
+## The services
 
-Everything below is a contract you can design against: what happens on each path, what qbrix guarantees when things go wrong, and how long changes take to land.
+| Service | What it does |
+|---|---|
+| **API** (`proxy`) | Every request comes in here: the REST API, the MCP server your agents call, and the console's backend. It owns loops, metrics and changes in Postgres, and checks keys, sessions and connections |
+| **Selection** (`motor`) | Picks an option for each decision, from what the loop learned, held in memory |
+| **Analytics writer** (`trace`) | Writes every decision, outcome and milestone to the ledger in ClickHouse |
+| **Learning** (`cortex`) | Seals decisions from the ledger and teaches each loop what sealed |
+| **Console** | The web app, on the same address as the API |
 
-## The selection path
+They share three stores. **Postgres** holds workspaces, people, loops, metrics and every change. **Redis** holds what each loop has learned, and queues decisions and outcomes on their way to the ledger. **ClickHouse** holds the ledger. See [backups](/docs/self-hosting#backups) for what each one holds.
 
-<Flow caption="Your app never waits on training to get a decision.">
-  <Step label="Your app" detail="select()" />
-  <Step label="Gate" detail="rollout, schedule, rules" owned />
-  <Step label="Policy" detail="picks a variant" owned />
-  <Step label="Response" detail="variant + token" />
+## Deciding
+
+<Flow caption="select never waits for an outcome, the ledger or learning.">
+  <Step label="Your app" detail="select(loop, context)" />
+  <Step label="The loop" detail="state and delivery" owned />
+  <Step label="Its engine" detail="picks an option" owned />
+  <Step label="Decision" detail="option, request_id, reason" />
 </Flow>
 
-1. qbrix authenticates the request — API key or JWT.
-2. If the experiment has a feature gate, the gate evaluates rollout, schedule, and targeting rules.
-3. If the gate commits a variant, it returns immediately. The policy is never consulted.
-4. Otherwise the policy picks a variant from its current parameters.
-5. The response carries the variant plus a signed selection token.
+1. The API checks the key.
+2. It looks at the loop. A draft, a paused or retired loop, and a request outside its [delivery](/docs/loops#who-gets-what) get the fallback, and nothing else happens.
+3. Otherwise the selection service asks the loop's [engine](/docs/engines) to pick an option from what the loop has learned. That runs in memory: no database call and no lock.
+4. The answer carries the option, a signed `request_id` and a reason, and the decision is queued for the ledger.
 
-When parameters are warm, step 4 runs entirely in memory — no database call, no network hop, no lock. That's the whole reason selection is fast, and it's why selection latency doesn't move when your feedback volume does.
+Because step 3 only reads what was learned, the time `select` takes doesn't move with how many outcomes arrive.
 
-## The learning path
+## Outcomes
 
-<Flow caption="feedback() returns at step 2 — everything after it happens on qbrix's own time.">
-  <Step label="Your app" detail="feedback()" />
-  <Step label="Queued" detail="durably, then returns" owned />
-  <Step label="Trained" detail="in batches, per experiment" owned />
-  <Step label="Published" detail="new parameters" owned />
+Your app reports what happened with `track`, an event wherever the result happens, or with `outcome`, for one decision it holds. qbrix checks the signature on each `request_id`, queues the outcome for the ledger, and answers. Nothing waits for learning. See [metrics and outcomes](/docs/metrics-and-outcomes).
+
+The signed `request_id` is how an outcome finds its decision, so you store nothing between the two: carry the `request_id`, or the decisions token, to wherever the result happens, and send it back whenever it is known, within the metric's window.
+
+## The ledger
+
+Every decision and every outcome is written once to a ledger in ClickHouse. Loops learn from the ledger, and results are read from it, so what you see and what a loop learned never disagree.
+
+<Flow caption="Each step runs on its own time; select is never one of them.">
+  <Step label="Queued" detail="in Redis" owned />
+  <Step label="Written" detail="to the ledger, in batches" owned />
+  <Step label="Sealed" detail="when it can't change" owned />
+  <Step label="Learned" detail="by its loop" owned />
 </Flow>
 
-1. qbrix verifies the signed selection token from your `feedback()` call.
-2. The reward is queued.
-3. qbrix trains in batches, per experiment.
-4. Updated parameters are published.
-5. Selection picks them up on the next refresh.
+1. A decision is queued when `select` answers, and an outcome when qbrix accepts it.
+2. The analytics writer writes the queue to the ledger in batches.
+3. Every few seconds the learning service runs a sealing pass. It seals what can no longer change: a conversion at its first outcome, and every other decision when its metric's window closes, with what arrived, or the metric's value for no outcome. It records the sealed decisions in the ledger.
+4. Each loop learns from what sealed.
+5. Decisions use what it learned on their next refresh.
 
-`feedback()` returns as soon as the reward is queued — it does not wait for training. A slow-training experiment never delays another one, and it never delays selection.
+A pass never seals past the point the ledger is known to be complete, the time before which every decision and outcome has been written. If the analytics writer falls behind or stops, sealing waits for it and loses nothing, while decisions keep being answered. Each loop's learning records how far it has sealed in the same step, so a pass repeated after a crash never teaches a loop anything twice.
 
-<Callout type="tip">
-Feedback is asynchronous by design. Don't write client code that expects a reward to be reflected in the very next `select()` call — see [Timings](#timings) for the windows that actually apply.
-</Callout>
+When learning falls behind, the console's workspace menu says so, such as "Learning is 4 minutes behind". Once the ledger is more than `CORTEX_LEDGER_STALL_SEC` behind, the learning service also logs an error. When writing resumes, sealing catches up from where it stopped.
 
 ## Timings
 
-These are the only latency numbers that affect how you write your integration.
+| Change | Takes effect |
+|---|---|
+| An outcome, on the decisions after it | About a minute after it seals |
+| A change to a loop: launching, pausing, committing, its delivery, a new cycle | Within 30 seconds |
 
-| Change | Time to take effect |
-|--------|---------------------|
-| Feedback → updated policy parameters | Up to 60s |
-| Policy or experiment config change | Up to 5 min |
-| Feature gate change | Up to 30s |
-| New experiment or pool | Immediate |
-
-Parameter updates are eventually consistent. During the window, some requests may still be served by the previous parameters — which is correct behaviour for an adaptive system, not a defect. Learning is statistical; a handful of requests either side of a refresh changes nothing about where the policy converges.
+A conversion seals at its first outcome; any other outcome waits for its metric's window to close. During a refresh, some requests are still answered from what the loop knew before, which is correct for a loop that never stops learning: a handful of requests either side of a refresh changes nothing about where it settles. [Configuration](/docs/configuration#learning-speed-and-write-load) has the settings behind these numbers.
 
 ## Guarantees
 
-### No feedback is lost
+**An accepted outcome is not lost.** qbrix accepts an outcome only once it is queued in Redis; when Redis refuses it, `outcome` and `track` fail with a `503` and your app sends it again with the same `id`, which counts once. A decision is queued just after `select` answers, so `select` never waits on Redis, and a decision Redis refuses is not learned. The analytics writer acknowledges an entry only once it is in the ledger, and drains what it holds when it stops, so a restart picks up where it left off. The queue is bounded: a writer stopped for long enough loses the oldest entries. See [the ledger](/docs/self-hosting#the-ledger) on your install.
 
-Rewards are durably queued before `feedback()` returns. If training is interrupted mid-batch, in-flight rewards are recovered and reprocessed on restart. An unclean shutdown does not drop rewards.
+**Learning never counts twice.** A decision is sealed once, and a loop learns from it once, however many times a pass runs.
 
-### A broken gate never breaks a request
-
-If a feature gate fails to evaluate for any reason — malformed config, missing metadata, an unexpected error — it falls through to normal policy selection instead of failing the request. This is deliberate: for gate logic, qbrix chooses availability over correctness. A gate misconfiguration degrades targeting, never uptime.
-
-### Feedback correlation needs no session state
-
-Every selection response includes an HMAC-signed token encoding the experiment, the chosen variant, and the request context. When feedback arrives, qbrix verifies and decodes that token to correlate the two.
-
-This means you don't need to store anything between `select()` and `feedback()`. The token is the correlation. Pass it through your queue, your webhook, or your job runner, and send it back whenever the outcome is known — minutes or hours later is fine.
-
-### Rate limits protect the hot path only
-
-A flat per-principal abuse guard applies to `/api/v1/agent/select` and `/api/v1/agent/feedback`. Management endpoints — pools, experiments, gates — are not rate-limited.
-
-See [Roles & limits](/docs/roles-and-limits).
+**A failure in qbrix never breaks your page.** When qbrix can't answer, the SDKs return your app's own offline option and never throw. See [the SDKs](/docs/sdks).
 
 ## Next steps
 
-- [Feedback & rewards](/docs/feedback-and-rewards) — the reward types and how to send them
-- [Feature gates](/docs/feature-gates) — rollouts, targeting, and schedules
-- [Policies](/docs/policies) — the algorithms behind every decision
+- [Self-hosting](/docs/self-hosting): run qbrix, and keep the ledger safe
+- [Configuration](/docs/configuration): every setting each service reads
+- [Metrics and outcomes](/docs/metrics-and-outcomes): `track`, `outcome` and the window

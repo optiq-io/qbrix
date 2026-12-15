@@ -204,7 +204,7 @@ class TestDocsAreRequired:
         )
 
         assert result.returncode != 0
-        assert f"no docs pages in {tmp_path / 'docs-next'}" in result.stderr
+        assert f"no docs pages in {tmp_path / 'docs'}" in result.stderr
 
 
 class TestClickhouseIsRequired:
