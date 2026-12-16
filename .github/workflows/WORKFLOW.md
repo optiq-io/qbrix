@@ -30,6 +30,11 @@ until the same image is set in `helm/qbrix/values.yaml`.
 
 ## Workflows
 
+`main` merges through a merge queue. `ci.yml`, `pr-title.yml` and `build.yml` also
+run on `merge_group`, so every required check answers for the queue's commit: the
+PR rebuilt on top of everything queued ahead of it. Two PRs that each pass alone
+cannot land a broken `main` together.
+
 ### `ci.yml` — Pull Request Checks
 
 **`test`** — the reusable `_test.yml` suite (below).
@@ -123,6 +128,10 @@ carry the tag's version as both `version` and `appVersion`, then pushes
 release commit; the check fails the release if one was missed, because a
 subchart's image tag defaults to its `appVersion`.
 
+In the merge queue `detect` skips the path filter, so nothing builds and only
+`gate` answers: the PR already built and scanned its images, and the push to
+`main` builds them again.
+
 **`gate`** — always-run aggregation job. Mark **this** as the required status
 check in branch protection; skipped matrix jobs (nothing changed) won't wedge
 the rules.
@@ -177,7 +186,27 @@ the line in the release notes. This check fails a title that is not a
 [conventional commit](https://www.conventionalcommits.org/): `type(scope): subject`,
 with `type` one of `feat`, `fix`, `perf`, `refactor`, `docs`, `test`, `build`,
 `ci`, `chore`, `revert` or `style`, and `!` after the type or scope for a breaking
-change. It reruns when the title is edited.
+change. It reruns when the title is edited. In the merge queue it passes without
+checking, since the queue commits the title it already checked on the PR.
+
+### `review.yml` — Review Lane
+
+Labels every PR with its lane. `needs-review` means a maintainer reads it and
+merges it by hand; `auto` means it may merge on its own once CI passes, through
+auto-merge. `bin/review-lane` decides: a PR needs review if it changes a path in
+`.github/review-paths` (schema, auth, the cloud edition, selection and learning,
+the public API, how it ships) or more than 400 lines outside tests, comes from a
+fork, is a Dependabot update or is a release. Run it locally on any PR:
+
+```bash
+gh api --paginate repos/optiq-io/qbrix/pulls/<n>/files --jq '.[]' | bin/review-lane
+```
+
+`needs-review` is sticky: a later push never lowers it, and anyone may add it by
+hand. A push to a `needs-review` PR switches its auto-merge off, so a diff nobody
+has read never merges on an earlier approval. It runs on `pull_request_target`, so
+it can label a fork's PR, and never checks the PR out: the script and the path
+list come from the base branch, so a PR cannot change its own lane.
 
 ### `scan.yml` — Image Scan
 

@@ -111,6 +111,9 @@ design choices.
   a `!` after the type or scope marks a breaking change.
 - Describe what changed and why, and how you verified it.
 - CI must be green.
+- A bot labels it `needs-review` or `auto` from the paths it changes (see
+  [`.github/review-paths`](.github/review-paths)). Every PR from a fork needs a
+  maintainer's review.
 
 ## Releases
 
