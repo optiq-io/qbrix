@@ -86,13 +86,13 @@ async def make_service(redis_server, clickhouse, monkeypatch):
         svc = TraceService(settings)
         await svc.start()
         started.append(svc)
+        await asyncio.wait_for(svc.wait_ready(), timeout=5)
         return svc
 
     yield _make
 
     for svc in started:
-        if svc._workers:
-            await svc.stop()
+        await svc.stop()
 
 
 @pytest_asyncio.fixture

@@ -104,6 +104,9 @@ low-latency while parameter updates are eventually consistent.
 - Consumes every stream and writes it to ClickHouse: `qbrix:selection` (decisions)
   to `selection_events` and `qbrix:event` (outcomes) to `metric_events`, the
   ledger the sealer reads, and `qbrix:milestone` to `milestones`, which has no TTL.
+- Its `start()` never waits for ClickHouse: it retries the connection and the
+  table migrations with backoff in the background, and no worker reads a stream
+  until the tables exist.
 - Scales horizontally: writes are append-only, and the `trace` consumer group
   delivers each entry to one replica. `TRACE_CONSUMER_NAME` must differ per replica.
 - Batches live in memory until flushed, and once every other group has acked an
