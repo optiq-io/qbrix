@@ -1,0 +1,57 @@
+# paths whose changes a maintainer reviews before they merge. a pr touching any
+# of them is labelled `needs-review` and never merges on its own; every other pr
+# is labelled `auto`. read by bin/review-lane from the base branch, so a pr cannot
+# take its own paths off this list.
+#
+# one pattern per line, relative to the repo root. a trailing / matches
+# everything under that directory; otherwise * and ? are shell globs, and *
+# crosses directories.
+
+# schema
+lib/store/qbrixstore/migrations/
+lib/store/qbrixstore/postgres/models.py
+
+# auth, tenancy and secrets
+svc/proxy/src/proxysvc/mod/auth/
+svc/proxy/src/proxysvc/mod/key/
+svc/proxy/src/proxysvc/mod/oauth/
+svc/proxy/src/proxysvc/transport/http/auth/
+svc/proxy/src/proxysvc/transport/grpc/auth/
+svc/proxy/src/proxysvc/core/actor.py
+svc/proxy/src/proxysvc/core/principal.py
+svc/proxy/src/proxysvc/core/secretbox.py
+svc/proxy/src/proxysvc/core/signing.py
+
+# the cloud edition and its seam
+ee/
+*/ee/*
+*/(ee)/*
+svc/proxy/src/proxysvc/edition.py
+svc/proxy/src/proxysvc/core/entitlements.py
+web/apps/console/src/lib/edition.ts
+bin/ee-paths.txt
+
+# selection, learning and what flows between services
+lib/core/qbrixcore/
+svc/motor/src/
+svc/cortex/src/
+svc/trace/src/
+lib/store/qbrixstore/event/
+lib/store/qbrixstore/stream/
+proto/
+lib/proto/
+
+# the public api
+svc/proxy/src/proxysvc/transport/http/router/
+svc/proxy/src/proxysvc/transport/grpc/
+svc/proxy/src/proxysvc/transport/mcp/
+
+# how it ships and installs
+helm/
+docker-compose.yml
+bin/selfhost-init
+*Dockerfile
+.github/
+pyproject.toml
+*/pyproject.toml
+*/package.json

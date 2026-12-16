@@ -9,6 +9,7 @@ on:
     tags: ['v*']
   pull_request:
     branches: [main]
+  merge_group:
 
 env:
   AWS_REGION: eu-central-1
@@ -35,7 +36,9 @@ jobs:
 
       - name: Filter changed paths
         id: filter
-        if: github.ref_type != 'tag'
+        # in the merge queue only gate has to answer: the pr already built and
+        # scanned its images, and main's push builds them again
+        if: github.ref_type != 'tag' && github.event_name != 'merge_group'
         uses: dorny/paths-filter@0e4a8c6effa4802afeda77dc8d303f8176d7dfad # v3.0.4
         with:
           filters: |

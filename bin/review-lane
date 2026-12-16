@@ -1,0 +1,93 @@
+#!/usr/bin/env python3
+"""
+decide whether a pr needs a maintainer's review or may merge on its own.
+
+reads the pr's changed files from stdin, one json object per line, as
+`gh api --paginate repos/optiq-io/qbrix/pulls/<n>/files --jq '.[]'` prints them.
+prints the lane, `needs-review` or `auto`, then one line per reason.
+
+  gh api --paginate repos/optiq-io/qbrix/pulls/243/files --jq '.[]' | bin/review-lane
+"""
+
+from __future__ import annotations
+
+import argparse
+import fnmatch
+import json
+import sys
+from pathlib import Path
+
+MAX_CHANGED_LINES = 400
+
+TEST_PATTERNS = (
+    "*/tests/*",
+    "*.test.ts",
+    "*.test.tsx",
+)
+
+
+def read_patterns(path: Path) -> list[str]:
+    patterns = []
+    for line in path.read_text().splitlines():
+        line = line.strip()
+        if line and not line.startswith("#"):
+            patterns.append(line)
+    return patterns
+
+
+def matches(filename: str, pattern: str) -> bool:
+    if pattern.endswith("/"):
+        return filename.startswith(pattern)
+    return fnmatch.fnmatchcase(filename, pattern)
+
+
+def is_test(filename: str) -> bool:
+    return any(fnmatch.fnmatchcase(filename, p) for p in TEST_PATTERNS)
+
+
+def decide(files: list[dict], patterns: list[str]) -> list[str]:
+    reasons = []
+    for f in files:
+        names = [f["filename"]]
+        if f.get("previous_filename"):
+            names.append(f["previous_filename"])
+        for name in names:
+            hit = next((p for p in patterns if matches(name, p)), None)
+            if hit:
+                reasons.append(f"{name} (matches {hit})")
+                break
+
+    changed = sum(
+        f.get("additions", 0) + f.get("deletions", 0)
+        for f in files
+        if not is_test(f["filename"])
+    )
+    if changed > MAX_CHANGED_LINES:
+        reasons.append(
+            f"{changed} changed lines outside tests (over {MAX_CHANGED_LINES})"
+        )
+    return reasons
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--paths", type=Path, default=Path(".github/review-paths"))
+    parser.add_argument(
+        "--reason",
+        action="append",
+        default=[],
+        help="a reason to review whatever the files are; repeatable",
+    )
+    args = parser.parse_args()
+
+    files = [json.loads(line) for line in sys.stdin if line.strip()]
+    reasons = args.reason + decide(files, read_patterns(args.paths))
+
+    print("needs-review" if reasons else "auto")
+    for reason in reasons:
+        print(reason)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

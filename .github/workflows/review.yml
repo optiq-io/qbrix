@@ -1,0 +1,74 @@
+name: Review lane
+
+# pull_request_target, so the token can label a fork's pr too. it never checks
+# out the pr: the lane comes from the base branch's bin/review-lane and
+# .github/review-paths, and the file list the api returns.
+on:
+  pull_request_target:
+    types: [opened, reopened, synchronize, labeled]
+
+permissions: {}
+
+concurrency:
+  group: review-lane-${{ github.event.pull_request.number }}
+
+jobs:
+  lane:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write
+
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Label the pr with its lane
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          ACTION: ${{ github.event.action }}
+          ADDED_LABEL: ${{ github.event.label.name }}
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          FROM_FORK: ${{ github.event.pull_request.head.repo.full_name != github.repository }}
+        run: |
+          set -euo pipefail
+
+          if [ "$ACTION" = "labeled" ] && [ "$ADDED_LABEL" != "needs-review" ]; then
+            exit 0
+          fi
+
+          forced=()
+          [ "$FROM_FORK" = "true" ] && forced+=(--reason "opened from a fork")
+          [ "$AUTHOR" = "dependabot[bot]" ] && forced+=(--reason "a dependency update")
+          case "$HEAD_REF" in release-please--*) forced+=(--reason "a release") ;; esac
+
+          gh api --paginate "repos/$REPO/pulls/$PR/files" --jq '.[]' |
+            bin/review-lane "${forced[@]}" > lane.txt
+          lane=$(head -n 1 lane.txt)
+
+          # once a pr needs review it keeps needing it, whoever added the label
+          labels=$(gh pr view "$PR" --repo "$REPO" --json labels --jq '.labels[].name')
+          if grep -qx needs-review <<< "$labels"; then
+            lane=needs-review
+          fi
+
+          if [ "$lane" = "needs-review" ]; then
+            gh pr edit "$PR" --repo "$REPO" --add-label needs-review --remove-label auto
+            # a push after auto-merge was switched on is a diff nobody has read
+            if [ "$(gh pr view "$PR" --repo "$REPO" --json autoMergeRequest --jq '.autoMergeRequest != null')" = "true" ]; then
+              gh pr merge "$PR" --repo "$REPO" --disable-auto
+            fi
+          else
+            gh pr edit "$PR" --repo "$REPO" --add-label auto
+          fi
+
+          {
+            echo "## Lane: \`$lane\`"
+            echo ""
+            tail -n +2 lane.txt | sed 's/^/- /'
+          } >> "$GITHUB_STEP_SUMMARY"
