@@ -124,6 +124,20 @@ class GitHubClient:
                 return names
             page += 1
 
+    async def hook_url(self, app_token: str) -> str | None:
+        """where github sends the app's events now."""
+        response = await self._call("GET", "/app/hook/config", token=app_token)
+        if response.status_code != 200:
+            raise _unexpected(response)
+        return response.json().get("url")
+
+    async def set_hook_url(self, app_token: str, url: str) -> None:
+        response = await self._call(
+            "PATCH", "/app/hook/config", token=app_token, json={"url": url}
+        )
+        if response.status_code != 200:
+            raise _unexpected(response)
+
     async def delete_installation(self, app_token: str, installation_id: int) -> None:
         """remove the installation. one already gone, or an app github no
         longer knows, counts as removed."""
@@ -140,6 +154,7 @@ class GitHubClient:
         *,
         token: str | None = None,
         params: dict | None = None,
+        json: dict | None = None,
     ) -> httpx.Response:
         headers = {
             "accept": "application/vnd.github+json",
@@ -157,7 +172,7 @@ class GitHubClient:
                 trust_env=False,
             ) as client:
                 return await client.request(
-                    method, path, headers=headers, params=params
+                    method, path, headers=headers, params=params, json=json
                 )
         except httpx.HTTPError as e:
             raise GitHubUnavailableError(f"github didn't answer: {e}") from e

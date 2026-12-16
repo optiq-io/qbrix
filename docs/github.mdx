@@ -82,6 +82,10 @@ Settings · GitHub says so instead of failing quietly:
 
 As soon as an event arrives, the warning goes away.
 
+### When the address changes
+
+GitHub keeps sending events to the address the app was created with. When `PROXY_PUBLIC_URL` changes, for a new hostname or a tunnel that started again, Settings · GitHub says where GitHub still sends them. An admin selects **Point GitHub here**, and qbrix updates the app's webhook address on GitHub to the install's current address. Nothing else changes: the app, its installation and its repositories stay as they are.
+
 ### Trying it on a local install
 
 A tunnel gives a local install a public `https` address. With [cloudflared](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/) installed, open a quick tunnel to your install's port, `QBRIX_PORT` in `.env` (8000 unless you changed it). It needs no Cloudflare account:
@@ -98,7 +102,7 @@ docker compose up -d
 
 GitHub sends its events to `PROXY_PUBLIC_URL`, which is `CONSOLE_URL` unless you set it yourself.
 
-**A quick tunnel is for trying linking out.** Its address changes every time it starts, and it can drop within hours. An app created through one stops receiving events when the tunnel closes, and GitHub keeps sending them to the old address, so disconnect it before you stop. To keep linking working, give the install an address that stays: a [named tunnel](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/get-started/) or your own hostname. See [your address](/docs/self-hosting#your-address).
+**A quick tunnel is for trying linking out.** Its address changes every time it starts, and it can drop within hours. An app created through one stops receiving events when the tunnel closes. After a new tunnel starts, set its address again and use **Point GitHub here**. To keep linking working, give the install an address that stays: a [named tunnel](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/get-started/) or your own hostname. See [your address](/docs/self-hosting#your-address).
 
 ## Disconnecting
 

@@ -48,10 +48,16 @@ export function shape(found: GitHub): Shape {
   return found.install_url ? "half-installed" : "not-connected";
 }
 
-export type Reach = { kind: "reached" } | { kind: "waiting" } | { kind: "unreachable"; note: string } | { kind: "silent" };
+export type Reach =
+  | { kind: "reached" }
+  | { kind: "waiting" }
+  | { kind: "moved"; note: string }
+  | { kind: "unreachable"; note: string }
+  | { kind: "silent" };
 
 /** what the page says about GitHub reaching the install. before connecting, only a warning is worth a line */
 export function reach(found: GitHub): Reach {
+  if (found.sends_to) return { kind: "moved", note: found.reach_note ?? `GitHub sends events to ${found.sends_to}.` };
   if (found.reachable === false) return { kind: "unreachable", note: found.reach_note ?? "GitHub can't reach this install." };
   if (!found.connected) return { kind: "silent" };
   return found.reachable ? { kind: "reached" } : { kind: "waiting" };

@@ -13,6 +13,11 @@ export const github = {
     });
   },
 
+  /** points the app's events at this install's address as it is now */
+  async follow(): Promise<GitHub> {
+    return apiFetch<GitHub>("/v1/github/webhook", { method: "POST" });
+  },
+
   async disconnect(): Promise<GitHubDisconnected> {
     return apiFetch<GitHubDisconnected>("/v1/github", { method: "DELETE" });
   },

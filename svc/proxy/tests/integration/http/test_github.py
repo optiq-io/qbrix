@@ -95,6 +95,7 @@ class _GitHub:
         self.installations: dict[int, int] = {}
         self.repositories = ["acme/shop", "acme/site"]
         self.deleted: list[int] = []
+        self.hooks: dict[int, str] = {}
         self.requests: list[httpx.Request] = []
         self.down = False
         self._ids = itertools.count(100)
@@ -159,6 +160,10 @@ class _GitHub:
             app_id = self._app(request)
             if app_id is None:
                 return httpx.Response(401)
+            if path == "/app/hook/config":
+                if request.method == "PATCH":
+                    self.hooks[app_id] = json.loads(request.content)["url"]
+                return httpx.Response(200, json={"url": self.hooks.get(app_id)})
             installation_id = int(path.split("/")[3])
             if self.installations.get(installation_id) != app_id:
                 return httpx.Response(404)
@@ -567,6 +572,7 @@ class TestRead:
             "repositories": [],
             "reachable": None,
             "reach_note": None,
+            "sends_to": None,
             "manage_url": None,
             "install_url": None,
         }
@@ -712,6 +718,76 @@ class TestDisconnect:
         assert resp.json()["code"] == "GITHUB_NOT_CONNECTED"
 
 
+class TestFollow:
+    async def _moved(self, api, github: _GitHub) -> GitHubApp:
+        await _connected(api, github)
+        stored = await _stored()
+        github.hooks[stored.app_id] = (
+            f"https://old.example.com/api/v1/github/events/{stored.events_token}"
+        )
+        return stored
+
+    async def test_events_sent_elsewhere_say_where(self, api, github):
+        await self._moved(api, github)
+
+        read = await _read(api)
+
+        assert read["sends_to"] == "old.example.com"
+        assert read["reachable"] is False
+        assert "old.example.com" in read["reach_note"]
+        assert "qbrix.example.com" in read["reach_note"]
+
+    async def test_events_sent_here_say_nothing(self, api, github):
+        await _connected(api, github)
+        stored = await _stored()
+        github.hooks[stored.app_id] = (
+            f"{ORIGIN}/api/v1/github/events/{stored.events_token}"
+        )
+
+        read = await _read(api)
+
+        assert read["sends_to"] is None
+        assert read["reachable"] is None
+
+    async def test_github_down_leaves_it_unknown(self, api, github):
+        await self._moved(api, github)
+        github.down = True
+
+        read = await _read(api)
+
+        assert read["sends_to"] is None
+        assert read["repositories"] is None
+
+    async def test_follow_points_github_here(self, api, github):
+        stored = await self._moved(api, github)
+
+        resp = await api.post("/api/v1/github/webhook")
+
+        assert resp.status_code == 200, resp.text
+        assert resp.json()["sends_to"] is None
+        assert github.hooks[stored.app_id] == (
+            f"{ORIGIN}/api/v1/github/events/{stored.events_token}"
+        )
+        assert (await _read(api))["sends_to"] is None
+
+    async def test_github_down_changes_nothing(self, api, github):
+        stored = await self._moved(api, github)
+        before = github.hooks[stored.app_id]
+        github.down = True
+
+        resp = await api.post("/api/v1/github/webhook")
+
+        assert resp.status_code == 503
+        assert resp.json()["code"] == "GITHUB_UNAVAILABLE"
+        assert github.hooks[stored.app_id] == before
+
+    async def test_nothing_to_follow(self, api):
+        resp = await api.post("/api/v1/github/webhook")
+
+        assert resp.status_code == 404
+        assert resp.json()["code"] == "GITHUB_NOT_CONNECTED"
+
+
 class TestWorkspaces:
     async def test_each_workspace_sees_only_its_own_app(self, wired_app, api, github):
         await _connected(api, github)
@@ -737,11 +813,12 @@ class TestRoles:
             writes = [
                 await api.post("/api/v1/github/connect", json={}),
                 await api.delete("/api/v1/github"),
+                await api.post("/api/v1/github/webhook"),
             ]
 
         assert read["owner"] == "ada"
         assert read["install_url"] is None
-        assert [w.status_code for w in writes] == [403, 403]
+        assert [w.status_code for w in writes] == [403, 403, 403]
 
     async def test_an_api_key_is_refused(self, wired_app, api):
         overrides = wired_app.app.dependency_overrides
@@ -750,11 +827,12 @@ class TestRoles:
             writes = [
                 await api.post("/api/v1/github/connect", json={}),
                 await api.delete("/api/v1/github"),
+                await api.post("/api/v1/github/webhook"),
             ]
         finally:
             del overrides[get_actor]
 
-        assert [w.status_code for w in writes] == [403, 403]
+        assert [w.status_code for w in writes] == [403, 403, 403]
 
     async def test_a_connections_token_is_refused(self, wired_app, api, monkeypatch):
         issued = await wired_app.svc.connections.open(
@@ -775,11 +853,12 @@ class TestRoles:
             writes = [
                 await api.post("/api/v1/github/connect", json={}, headers=headers),
                 await api.delete("/api/v1/github", headers=headers),
+                await api.post("/api/v1/github/webhook", headers=headers),
             ]
         finally:
             app.dependency_overrides.update(saved)
 
-        assert [w.status_code for w in writes] == [401, 401]
+        assert [w.status_code for w in writes] == [401, 401, 401]
 
     async def test_the_callbacks_and_events_need_no_session(
         self, wired_app, api, github, monkeypatch
@@ -807,6 +886,7 @@ class TestRoles:
 class TestNotAChange:
     async def test_connecting_and_disconnecting_record_no_change(self, api, github):
         await _connected(api, github)
+        await api.post("/api/v1/github/webhook")
         await api.delete("/api/v1/github")
 
         async with get_session() as session:

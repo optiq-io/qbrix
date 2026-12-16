@@ -944,6 +944,8 @@ export interface GitHub {
   repositories: GitHubRepository[] | null;
   reachable: boolean | null;
   reach_note?: string;
+  /** the host GitHub sends events to when it isn't this install's address, as after the public address changed */
+  sends_to?: string | null;
   manage_url?: string;
   /** admins only, while the app exists on GitHub but isn't installed */
   install_url?: string;

@@ -72,6 +72,7 @@ ROUTES = frozenset(
         "/api/v1/github/created",
         "/api/v1/github/events/{events_token}",
         "/api/v1/github/installed",
+        "/api/v1/github/webhook",
         "/api/v1/inbox",
         "/api/v1/inbox/count",
         "/api/v1/keys",
