@@ -1,5 +1,7 @@
 import os
+import time
 from pathlib import Path
+from types import SimpleNamespace
 
 # the suite runs as the cloud edition unless the caller picks otherwise, so
 # `PROXY_EE_ENABLED=false pytest` exercises the oss edition. set before
@@ -35,3 +37,19 @@ class RecordingSender:
 @pytest.fixture
 def recording_sender() -> RecordingSender:
     return RecordingSender()
+
+
+@pytest.fixture
+def pinned_limiter_clock(monkeypatch) -> float:
+    """hold the auth service's clock still for the whole test.
+
+    its limiters count per fixed minute, so a test that loops up to a
+    per-minute limit would otherwise start a fresh count whenever the loop
+    crosses a minute boundary. pinned halfway into a window, so the
+    Retry-After it reports is deterministic too.
+    """
+    import proxysvc.mod.auth.service as service_module
+
+    now = float(int(time.time()) // 60 * 60 + 30)
+    monkeypatch.setattr(service_module, "time", SimpleNamespace(time=lambda: now))
+    return now

@@ -1250,7 +1250,7 @@ class TestResetLink:
         assert sorted(results) == [False, True]
 
     async def test_reset_password_is_still_rate_limited(
-        self, no_email_client: AsyncClient, app_with_db
+        self, no_email_client: AsyncClient, app_with_db, pinned_limiter_clock
     ):
         from proxysvc.transport.http.auth import constant
 
