@@ -38,7 +38,6 @@ from collections.abc import AsyncIterator
 from datetime import datetime
 from datetime import timezone
 from contextlib import asynccontextmanager
-from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
@@ -444,7 +443,6 @@ class TestProtocol:
         assert transport.served == {0, 1}
 
 
-DOCS = Path(__file__).resolve().parents[5] / "docs"
 REQUEST_PATH = {"select", "outcome", "track"}
 FORBIDDEN = (
     "bandit",
@@ -581,11 +579,6 @@ class TestInstructionsAndPrompts:
         assert "State only what a tool returned." in text
         assert "undo" in text
         assert "recovered" in text
-
-    def test_the_docs_quote_them_as_sent(self):
-        page = (DOCS / "mcp-server.mdx").read_text()
-
-        assert f"```text\n{INSTRUCTIONS}```" in page
 
 
 class _RoundRobin(httpx2.AsyncBaseTransport):

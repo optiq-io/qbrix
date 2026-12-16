@@ -4,8 +4,6 @@ description: Every route a qbrix install serves, who may call it, and the errors
 order: 15
 ---
 
-# API reference
-
 Everything in qbrix has an HTTP route. Your app needs only three of them: `select`, `outcome` and `track`, which the [SDKs](/docs/sdks) wrap. People and scripts can use the rest to do what the console does, and agents do it through the [MCP server](/docs/mcp-server).
 
 The base URL is your install's address, such as `https://qbrix.example.com`, and every path below starts with `/api`. This page lists every route, says who may call it, and documents what all routes share. Where another page documents a route in full, the tables link there.
@@ -237,7 +235,7 @@ The lists of people, under `/api/auth`, take `limit` (100 by default) and `offse
 | `POST` | `/api/v1/github/connect` | admin | [Start connecting GitHub](#github) |
 | `DELETE` | `/api/v1/github` | admin | [Disconnect GitHub](#github) |
 
-### You, the workspace and members
+### People and the workspace
 
 | Method | Path | Who | What |
 |---|---|---|---|

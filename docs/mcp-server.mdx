@@ -32,6 +32,7 @@ The first time the client calls qbrix, it opens your browser to sign in and appr
 | `loop_get` | One loop, led by what needs a look: each open [alert](/docs/alerts) with its value, such as how many decisions were made since the last outcome against how often one usually arrives, and then the alerts that recovered in the last 7 days. Then its purpose, options, metric, owner, [who it decides for](/docs/loops#who-gets-what) and what everyone else gets, [what it learns from](/docs/loops#what-a-loop-learns-from), state and current cycle, its latest change, this connection's level for each change to the loop (act on its own, act and notify, or ask first), the loop's most recent declined changes with their reasons, how to [mention the loop](/docs/github#mentioning-a-loop) in the pull requests it opens, and how to wire it by where `select` runs: on a server, in Python or JavaScript, `select` and then `track` with the decision's token wherever the result happens; in the browser, `track` from the remembered decision. `outcome` is the alternative when the result happens in the code that called `select`. Both SDKs are pinned to an exact version. A draft whose pull request [merged](/docs/github#ready-to-launch) names that pull request. A paused loop says who paused it, when and why: for a [safety pause](/docs/alerts), the share of calls that failed and over how long. |
 | `loop_results` | A cycle's results: share of decisions per option, lift over an even split, decisions waiting to seal, and health, led by the loop's open alerts. |
 | `loop_preview` | What `select` would return for a unit and its properties, recording nothing: the reason and the option, the part of the delivery that left the request out, or, while the engine decides, the loop's share over the last day. See [previewing a request](/docs/loops#previewing-a-request). |
+| `engines_list` | The engines this install ships, the default first, with what each suits and needs. See [engines](/docs/engines#listing-engines). |
 | `metrics_list` | The workspace's metrics, with their type and window, and the loops that use each. |
 | `changes_list` | Every change in the workspace, newest first: who made it and through which client, what it touched, each field before and after, why, and whether it can be undone. Waiting and declined changes are included, with who answered, where and why. Filter by who, kind, loop, metric and whether it can be undone. |
 | `change_get` | One change by its id, with its status: applied, undone, waiting for approval, or declined, with who answered, where and why. |
@@ -68,7 +69,7 @@ Asking for decisions and reporting outcomes never happen over MCP. They belong t
 
 ## Changes
 
-Every change tool takes a `reason`, a sentence on why. It is recorded in the loop's history beside who made the change and through which client, for example "Mustafa via Claude Code".
+Every change tool takes a `reason`, a sentence on why. It is recorded in the loop's history beside who made the change and through which client, for example "Ana via Claude Code".
 
 A change applies within your role and the connection's [autonomy](/docs/connections-and-autonomy#changes-that-ask-first), and its result says what happened:
 
@@ -76,7 +77,7 @@ A change applies within your role and the connection's [autonomy](/docs/connecti
 - `change`: its id, its kind, whether it can be undone, and its link in the console
 - the loop or metric as it is now: changed, or unchanged while the change waits
 
-A change that asks first is put to you in your client, when the client can ask you through MCP: you approve it with one click, or decline it, with a reason if you like, without leaving the chat. The question goes to your screen, not to the model, so the agent can't answer it for you. The result then says `applied` or `declined`, and history records that you answered in that client, for example "approved by Mustafa in Claude Code". Your client's own decline button declines the change too, without a reason. If you close the question, or the client can't ask, the change keeps waiting with its link, and you answer it in your inbox in qbrix.
+A change that asks first is put to you in your client, when the client can ask you through MCP: you approve it with one click, or decline it, with a reason if you like, without leaving the chat. The question goes to your screen, not to the model, so the agent can't answer it for you. The result then says `applied` or `declined`, and history records that you answered in that client, for example "approved by Ana in Claude Code". Your client's own decline button declines the change too, without a reason. If you close the question, or the client can't ask, the change keeps waiting with its link, and you answer it in your inbox in qbrix.
 
 A waiting change applies nothing until you approve it. The agent checks on it with `change_get`, which says whether it is still waiting and, once answered, who answered, where and why. A loop's history lists its declined changes with their reasons, so an agent reads them before proposing the same change again. Only one change of each kind waits on a loop at a time; asking again names the one already waiting.
 
@@ -98,36 +99,7 @@ Prompts are workflows you start yourself. Most clients show them as slash comman
 
 ## What qbrix tells your client
 
-When a client connects, qbrix sends it these instructions, which most clients pass to their model. A client on the 2026-07-28 revision of MCP receives them from `server/discover`, an older one from `initialize`.
-
-```text
-qbrix runs loops. A loop makes one product choice live: each request gets one of its options, and outcomes teach it which serves people best.
-
-Words: a loop has options; each request gets a decision; an outcome, or a tracked event, on its metric teaches it. A cycle runs the loop's options and engine; a new one learns afresh. Every write is a change.
-
-Changes
-- Every change takes a reason, recorded in history.
-- `loop_get` says what this connection may do on its own. Launching, retiring and anything that starts a cycle usually ask first: say so when proposing, and check with `change_get`.
-- When a change is refused, say why and propose the alternative. Never make a different change in its place, least of all one that can't be undone.
-- Before proposing a change, read the loop's declined changes in `loop_get`; respect any date or condition a reason names, and offer a reminder in the person's own tools rather than proposing it again.
-
-Reading
-- `workspace_summary` covers the workspace since a date; `loop_get`, `loop_results` and `loop_history` one loop.
-- Speak in share of decisions and lift over an even split. qbrix ranks no option; nor should you.
-- A change shows in a loop's share a window or two later, once outcomes seal. Look for a shift there, put it beside the change with both times, and say "likely" at most, never "because".
-- Over a period, name the warnings that opened or recovered, and any undo.
-- State only what a tool returned.
-- Give the console link for the loop and each change you name, as returned, never in a table.
-
-Code
-- `docs_search` answers how to write `select` and `track`, or `outcome`; `loop_get` gives one loop's calls.
-- Put qbrix:<key> in a pull request's title or description, or qbrix/<key> in its branch, so it shows in the loop's history.
-- When a pull request changes how the code sends a metric, record it with `metric_update`, naming the pull request: same if it measures the same thing, new if not (a new cycle on every loop using it).
-- Declare context after wiring it: send the properties with `select`, deploy, then `context_update`.
-- Never call `select`, `outcome` or `track` from a chat: it would teach the loop what no user did. `loop_preview` shows what `select` returns.
-
-The person can start `start-loop`, `explain-loop` and `weekly-review`.
-```
+When a client connects, qbrix sends it short instructions, which most clients pass to their model. They name qbrix's words, ask the agent to give every change a reason and to check what its connection may do before proposing one, to report share of decisions and lift without ranking options, to link the console rather than build links, and never to call `select`, `outcome` or `track` from a chat. A client on the 2026-07-28 revision of MCP receives them from `server/discover`, an older one from `initialize`.
 
 ## When qbrix refuses
 
