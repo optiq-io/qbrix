@@ -18,7 +18,7 @@ Replace `https://qbrix.example.com` with your install's address.
 | Codex | `codex mcp add qbrix --url https://qbrix.example.com/mcp`, then `codex mcp login qbrix` to sign in |
 | Cursor | In `~/.cursor/mcp.json`: `{"mcpServers": {"qbrix": {"url": "https://qbrix.example.com/mcp"}}}` |
 | VS Code | `code --add-mcp '{"name": "qbrix", "type": "http", "url": "https://qbrix.example.com/mcp"}'` |
-| Claude Desktop | Settings, Connectors, Add custom connector, with the URL `https://qbrix.example.com/mcp` |
+| Claude Desktop | Settings, Connectors, Add custom connector, with the URL `https://qbrix.example.com/mcp`. Claude connects to it from Anthropic's cloud, so the address must be public HTTPS; an install on `localhost` or a private network can't be added this way. |
 
 Any other client that speaks MCP over HTTP with OAuth works the same way: give it the `/mcp` address.
 

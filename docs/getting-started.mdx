@@ -21,6 +21,8 @@ docker compose up -d
 
 `bin/selfhost-init` writes `.env` with the secrets qbrix needs. Compose pulls the images, runs the database migrations, and serves the console, the API and the MCP server together on [http://localhost:8000](http://localhost:8000).
 
+If you have run qbrix on this machine before, run `docker compose pull` before `docker compose up -d`. Compose otherwise reuses the older images it already has.
+
 <Callout type="info">
 **On Kubernetes,** install the Helm chart instead, with your host in its values and TLS on the ingress, and follow [self-hosting](/docs/self-hosting) for the details. Signing a client in needs HTTPS everywhere except `localhost`, so use `https://` and your host wherever this guide says `http://localhost:8000`. Every other step is the same.
 
@@ -51,13 +53,13 @@ Add qbrix's [MCP server](/docs/mcp-server) to your client. In Claude Code, from 
 claude mcp add --transport http qbrix http://localhost:8000/mcp
 ```
 
-Add `--scope user` to have it in every project. Then run `/mcp` in Claude Code, choose qbrix, and sign in. Codex, Cursor, VS Code, Claude Desktop and other clients take the same address; see [connecting a client](/docs/mcp-server#connecting-a-client).
+Add `--scope user` to have it in every project. Then run `/mcp` in Claude Code, choose qbrix, and sign in. Codex, Cursor, VS Code and other clients take the same address; see [connecting a client](/docs/mcp-server#connecting-a-client). Claude Desktop's custom connectors reach qbrix from Anthropic's cloud, not from your machine, so they need a public HTTPS address and can't use `localhost`.
 
 When your client signs in, or the first time it calls qbrix, it opens your browser. Sign in, check the levels it starts with, and approve. Your client is now a [connection](/docs/connections-and-autonomy) acting for you: it reads what you can read, and makes the changes your role allows. Out of the box it creates drafts and metrics on its own, and asks you first before it launches a loop, starts a cycle or retires one.
 
 ## Create a key for your app
 
-Your app asks for decisions with a key. In the console, open **Settings**, then **Keys**, and create one, naming the app and the environment it runs in. Copy the secret: it is shown once.
+Your app asks for decisions with a key. In the console, open the workspace menu at the top left, then **Keys**, and create one, naming the app and the environment it runs in. Copy the secret: it is shown once.
 
 Put it in your app's environment as `QBRIX_API_KEY`. A key can only ask for decisions and report outcomes, so it is safe in a browser too.
 
