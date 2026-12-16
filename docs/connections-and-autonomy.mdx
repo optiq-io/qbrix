@@ -10,8 +10,8 @@ Every change in qbrix has a person behind it. People act in the console, or thro
 
 | Actor | What it is | How it signs in | Shown in history as |
 |---|---|---|---|
-| **Member** | A person in the workspace, with a role: admin, member or viewer | The console | Mustafa |
-| **Connection** | A client acting for one member | OAuth, started from the client | Mustafa via Claude Code |
+| **Member** | A person in the workspace, with a role: admin, member or viewer | The console | Ana |
+| **Connection** | A client acting for one member | OAuth, started from the client | Ana via Claude Code |
 | **Key** | What an app uses to ask for decisions and report outcomes | A key in the SDK | Not in history: a key can't make changes |
 
 A connection can never do more than its person. What it may do is the person's role, checked on every call, so a viewer's connection can only read, and changing someone's role changes what their connections may do from their next call.
@@ -26,11 +26,11 @@ For each kind of change, a connection has one of three levels:
 
 A new connection asks first to launch a loop, start a cycle or retire a loop, because these put something new in front of users or can't be fully undone. It creates drafts, metrics and notes on its own, and tells you for everything else. Undoing a change runs at the level of the change it undoes. Reads have no level.
 
-You set each of your connections' levels, kind by kind, in the console under **Your connections**: open the connection, pick a level for each kind you want to change, and apply. Your edits apply together as one change, "Mustafa changed the levels of Claude Code", which appears in Changes and can be undone. **Return to defaults** puts every kind back. Only you change your connections' levels, and never over MCP. The same read and write are `GET` and `PUT /api/v1/connections/{id}/levels`.
+You set each of your connections' levels, kind by kind, in the console under **Your connections**: open the connection, pick a level for each kind you want to change, and apply. Your edits apply together as one change, "Ana changed the levels of Claude Code", which appears in Changes and can be undone. **Return to defaults** puts every kind back. Only you change your connections' levels, and never over MCP. The same read and write are `GET` and `PUT /api/v1/connections/{id}/levels`.
 
 A change that asks first is stored, waiting, with the client's reason and what it would change, and nothing applies. You answer it in your client, when it can ask you through [MCP](/docs/mcp-server#changes), or in your inbox in qbrix. Only you answer your connections' changes, and only if your role could make the change yourself:
 
-- **Approve:** the change applies, and history records that you approved it and where, for example "approved by Mustafa in Claude Code" or "approved by Mustafa in qbrix". You can also let the connection act and tell you for that kind from now on; that is recorded as a change of its own.
+- **Approve:** the change applies, and history records that you approved it and where, for example "approved by Ana in Claude Code" or "approved by Ana in qbrix". You can also let the connection act and tell you for that kind from now on; that is recorded as a change of its own.
 - **Decline:** the change stays in history with your reason, if you give one. Agents read a loop's declined changes before proposing again.
 
 Your inbox holds what your connections asked for, oldest first, each with what it would change and how often that connection asked for the same kind lately and you approved; the changes your connections made and told you about in the last seven days, with undo, beside the [alerts](/docs/alerts) that recovered in those days, marked recovered; and every open alert, a loop qbrix paused or a warning such as outcomes that stopped arriving, which every member of the workspace sees. Nothing waits on a viewer, so a viewer's inbox holds alerts and their recoveries only. Nobody else sees your waiting changes, admins included. The count beside Inbox in the navigation is what waits on you. The same read is `GET /api/v1/inbox`, and the count is `GET /api/v1/inbox/count`.
@@ -73,6 +73,6 @@ Signing a client in uses OAuth 2.1, which requires HTTPS everywhere except `loca
 
 A client describes itself at a URL on the public internet, which qbrix fetches when the client signs in. An install that can't reach the internet still works: the client registers itself instead.
 
-Asking in your client relies on the API's secret box key, `PROXY_SECRET_BOX_KEY` (`SECRET_BOX_KEY` in the Docker Compose `.env`). `bin/selfhost-init` and the Helm chart generate it; an install from before this release adds a long random value by hand, and the API won't start without one. Never change it once set.
+Asking in your client relies on the API's secret box key, `PROXY_SECRET_BOX_KEY` (`SECRET_BOX_KEY` in the Docker Compose `.env`). `bin/selfhost-init` and the Helm chart generate it; an install that doesn't have one yet needs a long random value added by hand, and the API won't start without one. Never change it once set.
 
 To change a connection's limits, set `PROXY_MCP_CALLS_PER_MINUTE` (default `120`) and `PROXY_MCP_CHANGES_PER_MINUTE` (default `30`). Both must be at least `1`, and the API won't start otherwise. The cap on changes only binds below the cap on calls. With the Helm chart, pass them through `proxy.extraEnv`.
