@@ -3,12 +3,13 @@ name: documentation-update
 description: >
   Keep qbrix's public documentation (docs/*.mdx, rendered at qbrix.io/docs by the marketing site in ../qbrix-www) in sync with
   the code it describes. Runs in two modes. CHECK mode: audit the docs against their sources of
-  truth — policy catalog, API endpoints, plan/RBAC tables, cache/batch numbers, gate operators,
+  truth — API routes and error codes, roles and limits, loop and delivery rules, engines, metric
+  and outcome limits, alert thresholds and timings, MCP tools, console labels, configuration,
   SDK signatures — and report what has drifted. UPDATE mode: propose the exact doc edits for the
   drift and apply them on approval. Trigger when: (1) the user asks to check / audit / verify the
-  docs are up to date; (2) the user asks to update or fix the docs; (3) after a change to policies,
-  endpoints, plan tiers/limits, RBAC scopes, cache/batch config, gate rules, event/retention, or
-  the SDKs, to confirm the docs still hold. For a broad cross-repo change sweep use change-impact;
+  docs are up to date; (2) the user asks to update or fix the docs; (3) after a change to routes,
+  roles or limits, loops, delivery, engines, metrics, alerts, MCP tools, the console's words,
+  settings, retention, or the SDKs, to confirm the docs still hold. For a broad cross-repo change sweep use change-impact;
   for legal pages use legal-audit/legal-impact.
 ---
 
@@ -35,37 +36,41 @@ Two modes. Infer from the request; if ambiguous, ask.
 ## Step 1 — Structural checks (always)
 
 From `fact-map.md` "Structural invariants":
-- **S1/S2** — reconcile `../qbrix-www/apps/www/src/config/docs.ts` slugs against the `docs/*.mdx` files.
-  A configured slug with no file breaks the sidebar; an unlisted file is unreachable.
+- **S1/S2** — reconcile `docSections` and `retiredDocs` in `../qbrix-www/apps/www/src/config/docs.ts`
+  (read from `origin/main` after a fetch; the local checkout is often behind) against the
+  `docs/*.mdx` files. A configured slug with no file breaks the sidebar; an unlisted file is
+  unreachable; a retired slug with a page again shadows nothing and should go.
 - **S3/S4** are automated: `cd web && pnpm check-docs` also compiles every page and checks its
   frontmatter. Run it first; the notes below are for reading its output.
 - **S3** — every `](/docs/<slug>)` internal link resolves to a real doc (`grep -ro '](/docs/[a-z-]*' docs`).
-- **S4** — every `#anchor` link resolves to a real heading slug in the target doc. Remember
-  `rehype-slug` derives ids from heading **text** (`### BetaTSPolicy` → `#betatspolicy`), so
-  descriptive anchors like `#beta-thompson-sampling` are broken. (Known offender: `use-cases.mdx`.)
-- **S5** — a doc only uses MDX components defined in `components/docs/mdx-components.tsx`.
+- **S4** — every `#anchor` link resolves to a real heading slug in the target doc. Ids come from
+  heading **text** (`## Who gets what` → `#who-gets-what`), so a descriptive anchor that isn't a
+  heading is broken.
+- **S5** — a doc only uses MDX components exported in `components/docs/mdx-components.tsx`.
+- **S6** — frontmatter `order` runs 0–18 with no gap or repeat, in the sidebar's order.
 
 ## Step 2 — Verify each fact
 
 Walk the fact-map. For each fact, open **both** the doc claim and its **source of truth** at the
 grep anchor (not line numbers — they drift), and confirm they agree. Prioritise the high-drift
-table (D1–D12) and the policy catalog:
+table (D1–D18), then the lists that must be complete in both directions:
 
-- **D1 plan tiers / D2 RBAC scopes** — read `svc/proxy/src/proxysvc/mod/auth/scope.py`
-  (`PLAN_LIMITS`, `TIER_ORDER`, `ROLE_SCOPES`). Every plan table and scope count must match. (These
-  are currently drifted — the docs show 3–4 tiers, the code has 5.)
-- **Policy catalog** — for every policy in `policies.mdx`, confirm the class exists in
-  `lib/core/qbrixcore/policy/` and its documented params (name/type/default/required), reward
-  type(s), and category match the class's `PolicyParam` metadata / `reward_types` / `category`.
-  No documented policy missing from the registry; no registered policy missing from the docs.
-- **Endpoints** — every `<Endpoint>` in `api-reference.mdx` exists in
-  `svc/proxy/src/proxysvc/transport/http/router/*.py`; no developer endpoint undocumented.
-- **Cache / batch numbers (D3–D8)** — motor `config.py`/`cache.py`, cortex `config.py`/`dispatcher.py`.
-- **Gate operators** — the operator tables vs `svc/proxy/src/proxysvc/mod/gate/model/rule.py`.
-- **SDK facts** — read `../qbrix-python` and `../qbrix-js` when present (package name/version, min
-  runtime, resource→method tables, config defaults, error classes). Flag findings as **external**:
-  they live outside this repo, so the doc is right/wrong relative to a separately-versioned package.
-  If a sibling repo is absent, mark those facts ⚠️ external-unverified.
+- **Routes** — every `<Endpoint>` in `api-reference.mdx` exists with that method in
+  `svc/proxy/src/proxysvc/transport/http/router/*.py`, and every mounted developer route is
+  documented (the frozen table in `svc/proxy/tests/integration/test_oss_boot.py` lists them all).
+- **MCP tools** — the tools table in `mcp-server.mdx` against the `server.add_tool` list in
+  `svc/proxy/src/proxysvc/transport/mcp/tool.py`; prompts and the verbatim instructions block too.
+- **Error codes** — every code a page lists exists in `transport/http/exception/base.py` with
+  that status.
+- **Settings** — every variable in `configuration.mdx` against the settings classes, and every
+  setting a self-hoster can use against the page.
+- **Words copied verbatim** — the engines' `suits`/`learns_from`/`needs`, console labels, alert
+  and webhook text: compare character for character.
+- **Engines** — never let a page name the algorithm behind an engine.
+- **SDK facts** — read `../qbrix-python` and `../qbrix-js` at their latest published tag (`git
+  describe --tags --abbrev=0 origin/main` after a fetch), not the checked-out branch: package
+  name, min runtime, method signatures, config defaults, error classes. Flag findings as
+  **external**. If a sibling repo is absent, mark those facts ⚠️ external-unverified.
 
 ## Step 3 — Report
 
@@ -76,10 +81,9 @@ Output a status table over the facts you checked (group by doc). One row per fac
 
 | Doc | Fact | Status | Note |
 |-----|------|--------|------|
-| features.mdx | D1 plan tiers | ❌ drifted | doc: Free/Pro/Enterprise (3); scope.py PLAN_LIMITS: free/starter/growth/scale/enterprise (5) |
-| use-cases.mdx | S4 policy anchors | ❌ broken | #beta-thompson-sampling → real slug is #betatspolicy |
-| policies.mdx | GLMUCB alpha default | ✅ in sync | 1.5 matches class |
-| python-sdk.mdx | config defaults | ⚠️ external | verify vs ../qbrix-python/qbrix/_config.py |
+| mcp-server.mdx | Tools table | ❌ drifted | `engines_list` is registered in tool.py, missing from the table |
+| loops.mdx | Delivery limits | ✅ in sync | 20 conditions, 100 `in` values match delivery.py |
+| python-sdk.mdx | Retry statuses | ⚠️ external | doc: 429 or 5xx; qbrix-python v0.4.0 `retry_on`: 429, 502, 503, 504 |
 ```
 
 Statuses: ✅ in sync · ❌ drifted (doc now inaccurate) · ⚠️ external (outside this repo — SDK repos)
@@ -111,6 +115,7 @@ On approval, apply the edits with `Edit`. Then:
   MDX component only surfaces in the site build: if `../qbrix-www` is checked out, build it there
   (`pnpm build`, which reads `../qbrix/docs`).
 - Summarise what changed, what was left for the user (judgment calls, external/SDK items), and any
-  follow-up (e.g. reconcile `growth`/`scale` tier names with the pricing page and Stripe).
+  follow-up.
+- When a source moves or a page gains a checkable fact, update `fact-map.md` in the same change.
 
 Do not commit or open a PR unless asked — report the edits and let the user drive that.
