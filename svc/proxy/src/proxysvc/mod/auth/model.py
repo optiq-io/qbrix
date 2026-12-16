@@ -2,8 +2,10 @@ import time
 import uuid
 from enum import Enum
 from typing import Optional, Dict, Any
-from pydantic import BaseModel, Field, EmailStr
+from pydantic import BaseModel
+from pydantic import Field
 
+from proxysvc.core.address import EmailAddress
 from proxysvc.mod.auth.scope import ABUSE_RATE_LIMIT_PER_MINUTE
 
 
@@ -23,7 +25,7 @@ class Role(str, Enum):
 
 class User(BaseModel):
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
-    email: EmailStr
+    email: EmailAddress
     password_hash: str
     name: Optional[str] = None
     plan_tier: PlanTier = PlanTier.FREE

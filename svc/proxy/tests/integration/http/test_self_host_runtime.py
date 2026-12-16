@@ -194,3 +194,31 @@ class TestAutoVerify:
         )
         assert login.status_code == 403
         assert len(sender.sent) == 1
+
+
+class TestPrivateNetworkAddresses:
+    async def test_a_directory_on_a_local_domain_registers_and_signs_in(
+        self, public_client, monkeypatch
+    ):
+        _signup_mode(monkeypatch, "open")
+        service = _op_module.auth_operator._service
+        monkeypatch.setattr(service, "_email", EmailService(NullSender()))
+
+        registered = await _register(public_client, "admin@corp.local")
+        assert registered.status_code == 201
+        assert registered.json()["email"] == "admin@corp.local"
+
+        login = await public_client.post(
+            "/api/auth/login",
+            json={"email": "admin@corp.local", "password": "password123"},
+        )
+        assert login.status_code == 200
+
+    async def test_an_address_that_can_never_receive_mail_is_refused_plainly(
+        self, public_client, monkeypatch
+    ):
+        _signup_mode(monkeypatch, "open")
+
+        refused = await _register(public_client, "admin@box.localhost")
+        assert refused.status_code == 422
+        assert "qbrix can't use addresses at .localhost" in refused.text
