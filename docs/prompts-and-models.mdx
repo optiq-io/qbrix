@@ -8,7 +8,7 @@ This guide builds a loop that chooses, on every support question, which model an
 
 ## Before you start
 
-- A running qbrix install. The examples use `http://localhost:8000`; use your own address, such as `https://qbrix.example.com`.
+- A running qbrix install. The examples use `http://localhost:8000`; use your own address, such as `https://qbrix.yourcompany.com`.
 - A key for your app, from **Settings**, **Keys**, in `QBRIX_API_KEY`, and `QBRIX_BASE_URL` set to your install's address.
 - A sign-in token in `QBRIX_TOKEN`, to create the metric and the loop. A key only reaches `select`, `outcome` and `track`. See [signing in and keys](/docs/api-reference#signing-in-and-keys).
 - The [Python SDK](/docs/python-sdk) (`pip install "qbrix[http]"`) or the [JavaScript SDK](/docs/javascript-sdk) (`npm install @optiqio/qbrix`) on the server that calls your model.

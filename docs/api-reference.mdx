@@ -6,12 +6,12 @@ order: 15
 
 Everything in qbrix has an HTTP route. Your app needs only three of them: `select`, `outcome` and `track`, which the [SDKs](/docs/sdks) wrap. People and scripts can use the rest to do what the console does, and agents do it through the [MCP server](/docs/mcp-server).
 
-The base URL is your install's address, such as `https://qbrix.example.com`, and every path below starts with `/api`. This page lists every route, says who may call it, and documents what all routes share. Where another page documents a route in full, the tables link there.
+The base URL is your install's address, such as `https://qbrix.yourcompany.com`, and every path below starts with `/api`. This page lists every route, says who may call it, and documents what all routes share. Where another page documents a route in full, the tables link there.
 
 The examples use these variables:
 
 ```bash
-export QBRIX_BASE_URL="https://qbrix.example.com"
+export QBRIX_BASE_URL="https://qbrix.yourcompany.com"
 export QBRIX_API_KEY="your-api-key"
 export QBRIX_TOKEN="your-sign-in-token"
 ```
@@ -151,7 +151,7 @@ The lists of people, under `/api/auth`, take `limit` (100 by default) and `offse
 | `POST` | `/api/v1/outcome` | key, member | Report the outcome of one decision. [Report an outcome](/docs/metrics-and-outcomes#report-an-outcome) |
 | `POST` | `/api/v1/track` | key, member | Record an event for a metric, or up to 500. [Track an event](/docs/metrics-and-outcomes#track-an-event) |
 
-`select` also answers `429 USAGE_LIMIT_EXCEEDED` when a qbrix cloud workspace has used its plan's decisions for the period, and `500 SELECTION_FAILED` when no decision could be made; an SDK then serves your offline option ([when qbrix can't be reached](/docs/sdks#when-qbrix-cant-be-reached)).
+`select` also answers `500 SELECTION_FAILED` when no decision could be made; an SDK then serves your offline option ([when qbrix can't be reached](/docs/sdks#when-qbrix-cant-be-reached)).
 
 ### Loops
 
@@ -408,7 +408,6 @@ Response, `201 Created`:
 |---|---|---|
 | `422` | `INVALID_KEY_LABEL` | An app or environment that is empty or longer than 40 characters |
 | `404` | `KEY_NOT_FOUND` | No key in the workspace has that id |
-| `409` | `API_KEY_LIMIT_REACHED` | A qbrix cloud plan's key limit is reached |
 
 ## Connections
 
@@ -449,7 +448,7 @@ Send `{"url": "https://hooks.slack.com/services/..."}`. Adding it answers `201 C
 
 | Status | Code | When |
 |---|---|---|
-| `422` | `INVALID_WEBHOOK_URL` | An address that isn't `http` or `https`, is longer than 2048 characters, or carries a user and password. In qbrix cloud, one that isn't `https` on the public internet. |
+| `422` | `INVALID_WEBHOOK_URL` | An address that isn't `http` or `https`, is longer than 2048 characters, or carries a user and password. |
 | `404` | `WEBHOOK_NOT_FOUND` | No webhook is set |
 
 ## GitHub
@@ -474,7 +473,7 @@ Disconnecting answers with `app_settings_url`, where the GitHub owner deletes th
 
 ### You
 
-<Endpoint method="GET" path="/api/auth/profile" description="Your profile: id, email, name, role, and the workspace's limits and usage" />
+<Endpoint method="GET" path="/api/auth/profile" description="Your profile: id, email, name and role" />
 
 <Endpoint method="PATCH" path="/api/auth/profile" description="Change your name" />
 
@@ -543,7 +542,6 @@ Send `{"email": "joe@example.com", "role": "member"}`. The response, `201 Create
 |---|---|---|
 | `409` | `ALREADY_MEMBER` | The email belongs to a member already |
 | `409` | `INVITE_PENDING` | An invite to that email is waiting |
-| `409` | `SEAT_LIMIT_REACHED` | A qbrix cloud plan's seats are taken |
 | `429` | `INVITE_LIMIT_EXCEEDED` | The workspace sent 25 invites today. `Retry-After` says when it can send again. |
 | `404` | `NOT_FOUND` | No pending invite has that id |
 

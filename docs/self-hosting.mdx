@@ -24,7 +24,7 @@ cd qbrix
 ## Write the configuration
 
 ```bash
-bin/selfhost-init --url https://qbrix.example.com
+bin/selfhost-init --url https://qbrix.yourcompany.com
 ```
 
 This copies `.env.example` to `.env`, generates the four secrets qbrix needs, and sets the address people and agents reach qbrix at. Leave out `--url` to run on [http://localhost:8000](http://localhost:8000), and add `--port 9000` to serve on a port other than `8000`. See [your address](#your-address) before you choose one.
@@ -47,7 +47,7 @@ From here, [getting started](/docs/getting-started) connects your agent and laun
 
 ## Your address
 
-qbrix needs to know the address people and agents open, such as `https://qbrix.example.com`. Your agents sign in to it, and every link qbrix sends, in emails, alerts and its answers to agents, uses it. With Compose it is `CONSOLE_URL` in `.env`, which `bin/selfhost-init --url` writes.
+qbrix needs to know the address people and agents open, such as `https://qbrix.yourcompany.com`. Your agents sign in to it, and every link qbrix sends, in emails, alerts and its answers to agents, uses it. With Compose it is `CONSOLE_URL` in `.env`, which `bin/selfhost-init --url` writes.
 
 **Off localhost, it must be HTTPS.** Signing a client in needs HTTPS everywhere except `localhost`. The bundled gateway speaks plain HTTP on `QBRIX_PORT`, so put your own TLS terminator or load balancer in front of it. If that hop appends to `X-Forwarded-For`, set `TRUSTED_PROXY_HOPS=2` in `.env`, so sign-in rate limits key on each client rather than on your load balancer.
 
@@ -80,7 +80,7 @@ qbrix sends three kinds of email: account verification, password reset and invit
 | `resend` | [Resend](https://resend.com), with `RESEND_API_KEY` |
 | `none` | No email is sent |
 
-Set `EMAIL_FROM` to an address your relay is allowed to send from, such as `qbrix <noreply@example.com>`.
+Set `EMAIL_FROM` to an address your relay is allowed to send from, such as `qbrix <noreply@yourcompany.com>`.
 
 With no provider, qbrix verifies new accounts automatically, because a verification link that can't be delivered would only lock people out. An admin sends the links themselves: an invite's link is shown when it's made, and someone who forgets their password gets a reset link from an admin, made from the members page. A provider you name but don't configure stops the API at startup rather than failing later.
 
@@ -94,7 +94,7 @@ The chart runs the same images on Kubernetes 1.25+ with Helm 3.10+. You need an 
 
 ```bash
 curl -fsSL -o values.yaml https://raw.githubusercontent.com/optiq-io/qbrix/main/helm/qbrix/examples/values-selfhost.yaml
-# replace qbrix.example.com with your host, then
+# set your host in place of qbrix.example.com, then
 helm install qbrix oci://ghcr.io/optiq-io/charts/qbrix -f values.yaml
 ```
 
