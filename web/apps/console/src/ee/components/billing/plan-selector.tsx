@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Check, Loader2 } from "lucide-react";
-import { QbrixBrick } from "@/ee/components/legacy/logo";
+import { QbrixMark } from "@qbrix/ui/components/mark";
 import { cn } from "@qbrix/ui/lib/utils";
 import { useCreateCheckoutSession } from "@/ee/lib/billing/hooks";
 import { useAuth } from "@/lib/auth/context";
@@ -100,7 +100,7 @@ export function PlanSelector() {
         href="https://qbrix.io"
         className="flex items-center gap-2.5 transition-opacity hover:opacity-70"
       >
-        <QbrixBrick size={22} />
+        <QbrixMark size={22} className="text-text-primary" />
         <span className="font-heading text-[15px] font-semibold text-text-primary">
           qbrix
         </span>
