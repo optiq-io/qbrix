@@ -34,7 +34,7 @@ function Foot() {
   );
 }
 
-/** the dawn: a ground of three colours, two glows and the mark's ring and stem. decoration only */
+/** the dawn: a ground of three colours, two glows and the mark's orb and stem. decoration only */
 function Dawn({ className, children }: { className?: string; children?: React.ReactNode }) {
   return (
     <div
@@ -53,15 +53,15 @@ function Glows({ big = false }: { big?: boolean }) {
     <>
       <span aria-hidden className="absolute -top-40 left-[61%] -z-10 size-[640px] rounded-full bg-n-dawn-glow-1 opacity-70 blur-[140px]" />
       <span aria-hidden className="absolute top-[58%] -left-40 -z-10 h-[480px] w-[640px] rounded-full bg-n-dawn-glow-2 opacity-60 blur-[150px]" />
-      <span aria-hidden className="absolute -top-30 left-[58%] -z-10 size-[560px] rounded-full border-[52px] border-n-dawn-mark opacity-85" />
-      <span aria-hidden className="absolute -top-5 left-[calc(58%+508px)] -z-10 h-[700px] w-[52px] bg-n-dawn-mark opacity-85" />
+      <span aria-hidden className="absolute -top-30 left-[58%] -z-10 size-[560px] rounded-full bg-n-dawn-mark opacity-85" />
+      <span aria-hidden className="absolute -top-30 left-[calc(58%+560px)] -z-10 h-[693px] w-[107px] rounded-full bg-n-dawn-mark opacity-85" />
     </>
   ) : (
     <>
       <span aria-hidden className="absolute -top-30 left-[300px] -z-10 size-[520px] rounded-full bg-n-dawn-glow-1 opacity-70 blur-[120px]" />
       <span aria-hidden className="absolute top-[560px] -left-35 -z-10 h-[420px] w-[520px] rounded-full bg-n-dawn-glow-2 opacity-60 blur-[130px]" />
-      <span aria-hidden className="absolute -top-15 left-[290px] -z-10 size-[300px] rounded-full border-[30px] border-n-dawn-mark opacity-90" />
-      <span aria-hidden className="absolute -top-1.5 left-[560px] -z-10 h-[390px] w-[30px] bg-n-dawn-mark opacity-90" />
+      <span aria-hidden className="absolute -top-15 left-[250px] -z-10 size-[300px] rounded-full bg-n-dawn-mark opacity-90" />
+      <span aria-hidden className="absolute -top-15 left-[550px] -z-10 h-[371px] w-[57px] rounded-full bg-n-dawn-mark opacity-90" />
     </>
   );
 }
