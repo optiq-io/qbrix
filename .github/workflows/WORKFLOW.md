@@ -12,6 +12,7 @@ The test, lint and chart jobs need nothing. Only the jobs that publish do:
 | `RELEASE_APP_ID` | variable | `release.yml` |
 | `RELEASE_APP_PRIVATE_KEY` | secret | `release.yml` |
 | `CONSOLE_SENTRY_DSN` | variable | `build.yml` (console image) |
+| `ANTHROPIC_API_KEY` | secret | `security-review.yml` |
 
 The GHCR publish uses the workflow's own `GITHUB_TOKEN`.
 
@@ -209,6 +210,16 @@ blocks `pull_request_target` on public repositories) and checks out the base
 branch, so the script and the path list a PR is judged by are the ones on `main`.
 A fork's token cannot label, so a fork's PR stays unlabelled, and an unlabelled PR
 is one a maintainer reviews.
+
+### `security-review.yml` — Security Review
+
+Claude reads every PR's diff for vulnerabilities and comments on the lines it
+flags, on each push (`anthropics/claude-code-security-review`). It is advisory: it
+never fails the PR and is not a required check, and a finding on a `needs-review`
+PR is for the maintainer reading it. The reviewer reads the PR's code and is not
+hardened against prompt injection, so it skips forks, drafts, Dependabot and
+release PRs. Without the `ANTHROPIC_API_KEY` secret it skips itself with a
+notice.
 
 ### `scan.yml` — Image Scan
 
