@@ -22,12 +22,18 @@ class FakeClickHouse:
         self.ledger_ms: dict[str, list[int]] = {"selection": [], "metric": []}
         self.inserts: list[tuple[str, int]] = []
         self.fail_next = 0
+        self.refuse_connects = 0
+        self.connects = 0
         self.closed = False
         # create_tables() is handed this; the tests stub the call itself out
         self.client = object()
 
     def connect(self, create_database: bool = True) -> None:
-        pass
+        self.connects += 1
+        if self.refuse_connects > 0:
+            self.refuse_connects -= 1
+            raise ConnectionRefusedError("clickhouse is not up yet")
+        self.closed = False
 
     def _record(self, kind: str, events: Sequence) -> None:
         if self.fail_next > 0:

@@ -7,6 +7,7 @@ from typing import Callable
 from typing import Sequence
 
 from qbrixlog import get_logger
+from qbrixruntime.task import drain
 from qbrixstore.clickhouse.client import ClickHouseClient
 from qbrixstore.clickhouse.migrations import create_tables
 from qbrixstore.event import Event
@@ -27,6 +28,9 @@ from tracesvc.config import TraceSettings
 logger = get_logger(__name__)
 
 CONSUMER_GROUP = "trace"
+
+_BACKOFF_INITIAL_SEC = 0.5
+_BACKOFF_MAX_SEC = 30.0
 
 
 class TraceService:
@@ -52,6 +56,8 @@ class TraceService:
             }
         )
         self._running = False
+        self._ready = asyncio.Event()
+        self._bootstrap: asyncio.Task | None = None
 
     def _consumer(
         self, spec: StreamSpec, settings: RedisSettings
@@ -82,33 +88,28 @@ class TraceService:
         logger.info("%s consumer started: %s", spec.name, self._settings.consumer_name)
 
     async def start(self) -> None:
-        clickhouse_settings = ClickHouseSettings(
-            host=self._settings.clickhouse_host,
-            port=self._settings.clickhouse_port,
-            user=self._settings.clickhouse_user,
-            password=self._settings.clickhouse_password,
-            database=self._settings.clickhouse_database,
-        )
-        self._clickhouse = ClickHouseClient(clickhouse_settings)
-        self._clickhouse.connect()
-        logger.info(
-            "connected to clickhouse at %s:%s",
-            self._settings.clickhouse_host,
-            self._settings.clickhouse_port,
-        )
+        """begin consuming once clickhouse answers, without waiting for it.
 
-        create_tables(
-            self._clickhouse.client
-        )  # attention: ttl days need to be configurable, defaults to 90
-        logger.info("clickhouse tables initialized")
+        on a fresh install clickhouse is often the last thing up, so a start()
+        that needed it would crash-loop the pod until it was. the streams hold
+        every entry meanwhile, and no worker reads one before its table exists.
+        """
+        self._running = True
+        self._ready.clear()
+        self._bootstrap = asyncio.create_task(self._open(), name="trace-bootstrap")
 
+    async def wait_ready(self) -> None:
+        """until the ledger tables exist and every worker is consuming."""
+        await self._ready.wait()
+
+    async def _open(self) -> None:
+        await self._open_ledger()
         redis_settings = RedisSettings(
             host=self._settings.redis_host,
             port=self._settings.redis_port,
             password=self._settings.redis_password,
             db=self._settings.redis_db,
         )
-
         await self._start_worker(
             topology.SELECTION, redis_settings, self._handle_selection
         )
@@ -118,11 +119,63 @@ class TraceService:
         await self._start_worker(
             topology.MILESTONE, redis_settings, self._handle_milestone
         )
+        self._ready.set()
 
-        self._running = True
+    async def _open_ledger(self) -> None:
+        """connect and create the tables, retrying with backoff until both work."""
+        self._clickhouse = ClickHouseClient(
+            ClickHouseSettings(
+                host=self._settings.clickhouse_host,
+                port=self._settings.clickhouse_port,
+                user=self._settings.clickhouse_user,
+                password=self._settings.clickhouse_password,
+                database=self._settings.clickhouse_database,
+            )
+        )
+        address = f"{self._settings.clickhouse_host}:{self._settings.clickhouse_port}"
+        backoff = _BACKOFF_INITIAL_SEC
+        waiting_since: float | None = None
+        while True:
+            try:
+                await asyncio.to_thread(self._clickhouse.connect)
+                # attention: ttl days need to be configurable, defaults to 90
+                await asyncio.to_thread(create_tables, self._clickhouse.client)
+                break
+            except Exception as e:
+                # a half-open client would leak its pool on the next connect()
+                self._clickhouse.close()
+                if waiting_since is None:
+                    waiting_since = time.monotonic()
+                    logger.warning(
+                        "waiting for clickhouse at %s, retrying with backoff: %s",
+                        address,
+                        e,
+                    )
+                else:
+                    logger.debug(
+                        "clickhouse not ready, retrying in %.1fs: %s", backoff, e
+                    )
+                await asyncio.sleep(backoff)
+                backoff = min(backoff * 2, _BACKOFF_MAX_SEC)
+
+        if waiting_since is None:
+            logger.info("connected to clickhouse at %s", address)
+        else:
+            logger.info(
+                "connected to clickhouse at %s after %.0fs",
+                address,
+                time.monotonic() - waiting_since,
+            )
+        logger.info("clickhouse tables initialized")
 
     async def stop(self) -> None:
         self._running = False
+
+        # the bootstrap only suspends while waiting on clickhouse; the workers
+        # start without a suspension point, so a cancel never lands among them.
+        if self._bootstrap is not None:
+            await drain(self._bootstrap)
+            self._bootstrap = None
 
         # each worker drains its buffer through its handler before returning.
         # that drain is the only thing between buffered rows and losing them: they
@@ -237,6 +290,8 @@ class TraceService:
         return results
 
     async def health(self) -> bool:
+        if not self._ready.is_set():
+            return False
         try:
             return self._clickhouse.health_check()
         except Exception:  # noqa
