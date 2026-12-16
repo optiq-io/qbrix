@@ -1,13 +1,16 @@
 name: Docs
 
-# qbrix.io renders docs/ from this repo at build time, so a docs change on main
-# redeploys the site. push only, never pull_request: a fork must not reach the
-# app key.
+# qbrix.io renders docs/ and the changelog (this repo's releases) at build
+# time, so a docs change on main or a published or edited release redeploys the
+# site. push and release only, never pull_request: a fork must not reach the
+# app key. draft releases never fire these events.
 on:
   push:
     branches: [main]
     paths:
       - 'docs/**'
+  release:
+    types: [published, edited]
 
 permissions: {}
 
