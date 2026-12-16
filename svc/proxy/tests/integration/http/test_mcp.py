@@ -444,7 +444,7 @@ class TestProtocol:
         assert transport.served == {0, 1}
 
 
-DOCS_NEXT = Path(__file__).resolve().parents[5] / "docs-next"
+DOCS = Path(__file__).resolve().parents[5] / "docs"
 REQUEST_PATH = {"select", "outcome", "track"}
 FORBIDDEN = (
     "bandit",
@@ -583,7 +583,7 @@ class TestInstructionsAndPrompts:
         assert "recovered" in text
 
     def test_the_docs_quote_them_as_sent(self):
-        page = (DOCS_NEXT / "mcp-server.mdx").read_text()
+        page = (DOCS / "mcp-server.mdx").read_text()
 
         assert f"```text\n{INSTRUCTIONS}```" in page
 

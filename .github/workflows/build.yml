@@ -47,7 +47,6 @@ jobs:
             proxy:
               - 'svc/proxy/**'
               - 'docs/**'
-              - 'docs-next/**'
               - *python_shared
             motor:
               - 'svc/motor/**'

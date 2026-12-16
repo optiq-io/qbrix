@@ -1,7 +1,7 @@
 ---
 title: Alerts
 description: What qbrix tells you when a loop needs attention.
-order: 6
+order: 8
 ---
 
 qbrix watches every loop that is deciding, live or committed. When it can't answer for a loop reliably, it pauses the loop itself, a **safety pause**: everyone gets the fallback. When something looks wrong but serving is fine, such as outcomes that stopped arriving, it **warns** instead. Either is an **alert**, shown in the console and to agents, and sent to the [workspace webhook](#the-workspace-webhook) when one is set. qbrix never resumes a loop on its own.

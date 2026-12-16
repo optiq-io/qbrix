@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 import time
 from pathlib import Path
 
@@ -7,7 +8,6 @@ import pytest
 
 from proxysvc.config import ProxySettings
 from proxysvc.mod.docs.index import ANSWER_CAP_CHARS
-from proxysvc.mod.docs.index import SUPERSEDED
 from proxysvc.mod.docs.index import DocsIndex
 
 pytestmark = pytest.mark.unit
@@ -40,48 +40,31 @@ def _page(root: Path, folder: str, slug: str, title: str, body: str) -> None:
     )
 
 
-def test_a_next_page_replaces_the_page_with_its_slug(tmp_path: Path):
-    _page(tmp_path, "docs-next", "sdks", "SDKs next", "## Install\n\nnext words")
-    _page(tmp_path, "docs", "sdks", "SDKs", "## Install\n\nold words")
+def test_the_index_holds_every_page_of_docs(tmp_path: Path):
+    _page(tmp_path, "docs", "sdks", "SDKs", "## Install\n\npip install")
     _page(tmp_path, "docs", "self-hosting", "Self-hosting", "## Run\n\ncompose")
-    _page(tmp_path, "docs", "policies", "Policies", "## Policies\n\nold api")
 
     docs = DocsIndex.load(tmp_path)
 
     assert [page.slug for page in docs.pages] == ["sdks", "self-hosting"]
-    assert docs.page("sdks").sections[0].text == "next words"
-    assert docs.page("policies") is None
+    assert docs.page("sdks").sections[0].text == "pip install"
 
 
-@pytest.mark.parametrize("folder", ["docs", "docs-next"])
-def test_a_missing_folder_fails_at_load(tmp_path: Path, folder: str):
-    other = "docs" if folder == "docs-next" else "docs-next"
-    _page(tmp_path, other, "sdks", "SDKs", "words")
-
-    with pytest.raises(RuntimeError, match=f"no docs pages in .*{folder}$"):
+def test_a_missing_docs_folder_fails_at_load(tmp_path: Path):
+    with pytest.raises(RuntimeError, match=f"no docs pages in {tmp_path / 'docs'}$"):
         DocsIndex.load(tmp_path)
 
 
-def test_every_superseded_page_exists_in_docs():
-    assert SUPERSEDED <= {path.stem for path in (REPO / "docs").glob("*.mdx")}
-
-
-def test_no_superseded_page_has_a_next_page():
-    assert not SUPERSEDED & {path.stem for path in (REPO / "docs-next").glob("*.mdx")}
-
-
 @pytest.mark.parametrize("query", QUERIES)
-def test_no_answer_teaches_the_api_next_replaced(docs: DocsIndex, query: str):
-    assert not {s.slug for s in docs.search(query).sections} & SUPERSEDED
+def test_no_answer_teaches_the_api_loops_replaced(docs: DocsIndex, query: str):
+    for section in docs.search(query).sections:
+        assert not re.search(r"\b(pool|gate|experiment)s?\b", section.text, re.I)
 
 
-def test_record_an_outcome_finds_metrics_and_outcomes_from_docs_next(
-    docs: DocsIndex,
-):
+def test_record_an_outcome_finds_metrics_and_outcomes(docs: DocsIndex):
     answer = docs.search("record an outcome")
 
     assert answer.sections[0].slug == "metrics-and-outcomes"
-    assert (REPO / "docs-next" / "metrics-and-outcomes.mdx").exists()
 
 
 def test_a_page_comes_whole_with_its_outline(docs: DocsIndex):
@@ -133,7 +116,7 @@ def test_the_image_ships_the_docs_where_the_proxy_reads_them(tmp_path: Path):
         for parts in (l.split() for l in lines if l.startswith("COPY docs"))
     }
 
-    assert copies == {"docs": default / "docs", "docs-next": default / "docs-next"}
+    assert copies == {"docs": default / "docs"}
     for source, target in copies.items():
         (tmp_path / target.relative_to("/")).parent.mkdir(parents=True, exist_ok=True)
         (tmp_path / target.relative_to("/")).symlink_to(REPO / source)

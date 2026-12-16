@@ -42,7 +42,7 @@ tests, and the build.
 
 | Edition | What runs |
 |---|---|
-| `cloud` | the whole tree, then `pnpm check-docs` (every `docs/*.mdx` page compiles as MDX, carries the frontmatter the site reads, and every `/docs/...` link and anchor resolves), `pnpm check-docs:next` and `bin/check-docs-deploy` |
+| `cloud` | the whole tree, then `pnpm check-docs` (every `docs/*.mdx` page compiles as MDX, carries the frontmatter the site reads, and every `/docs/...` link and anchor resolves) |
 | `oss` | `bin/strip-ee` first, so every path in `bin/ee-paths.txt` is deleted |
 
 The console ships one image for both editions, and the edition arrives at runtime
