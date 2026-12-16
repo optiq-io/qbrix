@@ -1,0 +1,117 @@
+---
+title: A purchase in the browser
+description: Wire a loop whose decision is made in the browser and whose result is an order your server records, such as which offer a single-page shop shows.
+order: 13.2
+---
+
+This guide wires a loop into a single-page shop: the browser asks for the decision, the visitor browses and buys, and the order is confirmed on your server, by your checkout route or a payment webhook. Acme's shop shows one of three delivery promises on the product page, and the loop learns which one leads to orders.
+
+- **Where `select` runs:** in the browser, when the page renders.
+- **How the decision reaches the result:** the browser hands its decisions to your server with the order, as a decisions token, and your server tracks with it.
+- **The metric:** a conversion for whether an order happens, or a value for how much it brings in, with a window of a day or two.
+
+## Before you start
+
+- a running qbrix install, and its address, such as `https://qbrix.example.com`;
+- a loop, here `delivery-promise`, improving a metric named `purchase` (see [loops](/docs/loops) and [metrics and outcomes](/docs/metrics-and-outcomes));
+- an API key for the page and one for your server, from **Settings**, **Keys**;
+- the [JavaScript SDK](/docs/javascript-sdk) in the browser, and the [Python](/docs/python-sdk) or JavaScript SDK on your server.
+
+## The metric
+
+Choose by what the loop should improve:
+
+- **Whether an order happens:** a **conversion**, `purchase`. The decision is sealed at the first order, so the loop learns within seconds of it.
+- **How much an order brings in:** a **value**, `revenue`. Orders add up, and the decision is sealed when the window closes.
+
+The window is how long after seeing the page a visitor still buys because of it. For most shops that is a day or two; a longer window counts more slow buyers, and a value metric takes that long to seal each decision.
+
+```bash
+curl -X POST $QBRIX_BASE_URL/api/v1/metrics \
+  -H "Authorization: Bearer $QBRIX_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "purchase",
+    "semantic": "The visitor places an order.",
+    "type": "conversion",
+    "window_seconds": 172800
+  }'
+```
+
+## Ask for a decision
+
+```ts
+import { Qbrix } from "@optiqio/qbrix";
+
+const qbrix = new Qbrix({ apiKey: "optiq_...", baseUrl: "https://qbrix.example.com" });
+
+const decision = await qbrix.select(
+  "delivery-promise",
+  { unit: visitorId },
+  { offline: { key: "standard", config: { promise: "Delivered in 3 to 5 days" } }, timeout: 300 },
+);
+
+renderPromise(decision.option?.config);
+```
+
+The client remembers the decision until the metric's window closes, across pages and reloads, so it is still there when the visitor reaches the checkout.
+
+## Send the decisions with the order
+
+At checkout, ask the client for the decisions made for the metric, and send them with the order, the way you send the cart:
+
+```ts
+const decisions = qbrix.decisions("purchase");
+
+await fetch("/api/orders", {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({ cart, decisions }),
+});
+```
+
+`decisions("purchase")` is one token holding every decision this browser was served for loops that improve `purchase`, or `null` when there are none. Each decision is about 115 characters, so four fit in a 500-character payment metadata value. Your order route keeps it on the order, here as `qbrix_decisions` in its metadata, or in your payment's metadata when a payment webhook confirms the order.
+
+## Track the order on your server
+
+When the order is confirmed, track it with the token and the order's id:
+
+<CodeTabs>
+<CodeTab label="python">
+```python
+from qbrix import Qbrix
+
+client = Qbrix()
+
+
+def on_order_paid(order) -> None:
+    client.track("purchase", 1, decisions=order.metadata.get("qbrix_decisions"), id=f"order-{order.id}")
+```
+</CodeTab>
+<CodeTab label="typescript">
+```typescript
+import { Qbrix } from "@optiqio/qbrix";
+
+const qbrix = new Qbrix({ apiKey: process.env.QBRIX_API_KEY });
+
+export async function onOrderPaid(order: { id: string; metadata: Record<string, string> }) {
+  await qbrix.track("purchase", 1, { decisions: order.metadata.qbrix_decisions, id: `order-${order.id}` });
+}
+```
+</CodeTab>
+</CodeTabs>
+
+- **Track from the server.** A page's key can send any event, so anyone can fake one from the browser. An order your server confirmed can't be faked, and a revenue figure must come from there.
+- **`id` is the order's.** A retried webhook, or the same order sent twice, counts once.
+- **An order without a token sends nothing.** `track` with neither decisions nor a unit is a no-op, so a webhook needs no special case for orders placed without a decision.
+- **For revenue,** track the order's total under `revenue` with the same token. The token holds decisions for every metric, and each event credits only the decisions whose loop improves its own metric, so ask for `decisions()` without a metric when you track both.
+
+## Check it works
+
+Open the metric in the console, or `GET /api/v1/metrics/purchase`. Each order shows in the pulse, and `credited` in the answer to `track` says how many decisions it credited. Many **unattributed** orders mean the token didn't reach the webhook. Many **late** ones mean the window is shorter than your buyers take.
+
+## Next steps
+
+- [A checkout on your server](/docs/server-checkout): when your server makes the decision too.
+- [A click in the browser](/docs/click-in-the-browser): when the result happens in the browser.
+- [Pricing and offers](/docs/pricing-and-offers): a loop that improves revenue, end to end.

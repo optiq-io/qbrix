@@ -1,0 +1,102 @@
+---
+title: An event pipeline
+description: Feed loops from the events your app already collects, by posting them to track in batches with when each happened and who it happened to.
+order: 13.5
+---
+
+This guide feeds loops from an event pipeline you already run: your app sends its events to a collector, a queue or a warehouse, and a job forwards the ones that matter to qbrix in batches. Acme's app already records an `order_completed` event for every order, and a job posts them to qbrix every minute.
+
+- **Where `select` runs:** anywhere: in the browser, on your server or in a job. This guide is about where the result goes.
+- **How the decision reaches the result:** a decisions token on the event, when your app adds one; otherwise the unit the event happened to.
+- **The metric:** any type. A conversion or a count for events that happen, a value for amounts. The window must cover the time an event takes through your pipeline as well as the time it takes to happen.
+
+## Before you start
+
+- a running qbrix install, and its address in `QBRIX_BASE_URL`, such as `https://qbrix.example.com`;
+- one or more loops improving a metric, here `purchase` (see [loops](/docs/loops) and [metrics and outcomes](/docs/metrics-and-outcomes));
+- an API key for the job in `QBRIX_API_KEY`, from **Settings**, **Keys**;
+- the [Python SDK](/docs/python-sdk), or plain HTTP from any language.
+
+## The metric and its window
+
+An event counts only if it happened, and reached qbrix, within its metric's window. A pipeline adds its own delay between the two, so choose the window from both: how long the result usually takes after the decision, plus how long your pipeline holds an event before the job posts it. A job that posts every minute adds a minute; a nightly export adds a day.
+
+Events that reach qbrix after the window closed are recorded as **late** and teach nothing. If many arrive late, post more often or lengthen the window; see [the window](/docs/metrics-and-outcomes#the-window).
+
+## Put the decision on the event
+
+The most exact way to credit an event is a decisions token on it. Add it where your app records the event, next to the event's other properties:
+
+- **In the browser,** `qbrix.decisions("purchase")` is the token for the decisions this browser was served for loops that improve `purchase`.
+- **On your server,** a decision's `request_id` is a token; join several with a dot.
+
+```ts
+analytics.record("order_completed", {
+  order_id: order.id,
+  total: order.total,
+  qbrix_decisions: qbrix.decisions("purchase"),
+});
+```
+
+When your events can't carry a token, such as events from another system, make sure they carry the same id your app sends to `select` as the `unit`. qbrix credits that unit's most recent open decision in each loop that improves the metric.
+
+## Post events in batches
+
+Map each event to a `track` event: the metric, the value, the token or the unit, the event's own id, and when it happened. Send up to 500 in one call:
+
+<CodeTabs>
+<CodeTab label="python">
+```python
+from qbrix import Qbrix
+from qbrix import TrackEvent
+
+client = Qbrix()
+
+
+def forward(rows) -> list:
+    results = client.track_many(
+        TrackEvent(
+            metric="purchase",
+            value=1,
+            decisions=row.properties.get("qbrix_decisions"),
+            unit=None if row.properties.get("qbrix_decisions") else row.user_id,
+            id=row.event_id,
+            at=row.timestamp,
+        )
+        for row in rows
+    )
+    return [r for r in results if r is not None and r.error is not None]
+```
+</CodeTab>
+<CodeTab label="curl">
+```bash
+curl -X POST $QBRIX_BASE_URL/api/v1/track \
+  -H "X-API-Key: $QBRIX_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "events": [
+      {"metric": "purchase", "value": 1, "decisions": "'"$TOKEN"'", "id": "evt-1001", "at": "2026-11-17T13:09:01Z"},
+      {"metric": "purchase", "value": 1, "unit": "customer-1", "id": "evt-1002", "at": "2026-11-17T13:09:30Z"}
+    ]
+  }'
+```
+</CodeTab>
+</CodeTabs>
+
+- **`id`** is the event's own id from your pipeline. A batch posted twice, after a crash or a retry, counts each event once.
+- **`at`** is when the event happened, not when the job posted it. An `at` earlier than the decision credits nothing, and one more than 5 minutes ahead of now is refused, so check your pipeline's clock.
+- **A token or a unit, not both.** An event that carries decisions is never also matched by its unit. Send the unit only on events without a token.
+- **One refused event never refuses the rest.** Each event gets its own answer, in order: what was recorded, or the error. Resend the failed ones with the same `id`.
+- **Events with neither a token nor a unit** aren't sent by `track_many`, and their result is `None`.
+
+The answer for each event carries `credited`, how many decisions it credited, or `null` for an event sent with only a unit, which qbrix matches about a minute after it arrives.
+
+## Check it works
+
+Open the metric in the console, or `GET /api/v1/metrics/purchase`. The arrival chart shows how long after each decision events happened, and the counts show how they ended. Many **late** events mean your pipeline holds them too long for the window. Many **unattributed** ones mean the tokens or units on your events don't match what your app sent to `select`. Many **duplicates** mean the same events are posted again, which is safe.
+
+## Next steps
+
+- [Events from anywhere](/docs/metrics-and-outcomes#events-from-anywhere-track): how qbrix credits a token and a unit.
+- [Track an event](/docs/metrics-and-outcomes#track-an-event): every field and error of `track`.
+- [A backend job](/docs/backend-job): when a job makes the decision too.

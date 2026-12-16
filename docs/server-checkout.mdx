@@ -1,0 +1,118 @@
+---
+title: A checkout on your server
+description: Wire a loop whose decision is made while your server renders a page and whose result is an order your server records, such as which headline a checkout shows.
+order: 13.3
+---
+
+This guide wires a loop into a server-rendered checkout: your server asks for the decision while it renders the page, and records the order later, in your order route or a payment webhook. Acme's checkout shows one of three headlines, and the loop learns which one turns carts into orders.
+
+- **Where `select` runs:** on your server, while it renders the checkout.
+- **How the decision reaches the result:** your server carries the decision's `request_id` on the cart, and tracks the order with it.
+- **The metric:** a conversion for whether the order happens, or a value for what it brings in, with a window of a day or two.
+
+## Before you start
+
+- a running qbrix install, and its address in `QBRIX_BASE_URL`, such as `https://qbrix.example.com`;
+- a loop, here `checkout-headline`, improving a metric named `purchase` (see [loops](/docs/loops) and [metrics and outcomes](/docs/metrics-and-outcomes));
+- an API key for your server in `QBRIX_API_KEY`, from **Settings**, **Keys**;
+- the [Python SDK](/docs/python-sdk) or the [JavaScript SDK](/docs/javascript-sdk) on your server.
+
+## The metric
+
+A checkout either becomes an order or it doesn't, so `purchase` is a **conversion**, sealed at the first order. If the loop should improve what orders bring in instead, use a **value** metric, `revenue`, and track each order's total.
+
+The window is how long after seeing the checkout a visitor still buys. People who leave a checkout often come back within a day or two, so 2 days is a good start; the metric's health shows how long orders really take, once they arrive.
+
+```bash
+curl -X POST $QBRIX_BASE_URL/api/v1/metrics \
+  -H "Authorization: Bearer $QBRIX_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "purchase",
+    "semantic": "The visitor completes a checkout.",
+    "type": "conversion",
+    "window_seconds": 172800
+  }'
+```
+
+## Ask for a decision while rendering
+
+Call `select` in the request that renders the checkout, render the option's config, and keep the decision's `request_id` on the cart:
+
+<CodeTabs>
+<CodeTab label="python">
+```python
+from qbrix import Qbrix
+
+client = Qbrix()
+
+OFFLINE = {"key": "control", "config": {"headline": "Complete your order"}}
+
+
+def render_checkout(cart, visitor_id: str):
+    decision = client.select(
+        "checkout-headline",
+        context={"unit": visitor_id},
+        settings={"offline": OFFLINE, "timeout": 0.3},
+    )
+    if decision.request_id:
+        cart.metadata["qbrix_decisions"] = decision.request_id
+    return render("checkout.html", headline=decision.option.config["headline"])
+```
+</CodeTab>
+<CodeTab label="typescript">
+```typescript
+import { Qbrix } from "@optiqio/qbrix";
+
+const qbrix = new Qbrix({ apiKey: process.env.QBRIX_API_KEY });
+
+const OFFLINE = { key: "control", config: { headline: "Complete your order" } };
+
+export async function renderCheckout(cart: Cart, visitorId: string) {
+  const decision = await qbrix.select("checkout-headline", { unit: visitorId }, { offline: OFFLINE, timeout: 300 });
+  if (decision.requestId) cart.metadata.qbrix_decisions = decision.requestId;
+  return render("checkout", { headline: decision.option?.config.headline });
+}
+```
+</CodeTab>
+</CodeTabs>
+
+- **`timeout`** keeps `select` inside the page's budget. When qbrix can't answer in time, `select` returns the `offline` option and no `request_id`, and the page renders as it always did.
+- **A `request_id` is a decisions token.** `track` takes it as it is. A checkout that renders several loops joins their `request_id`s with a dot into one token, up to 50.
+- **Keep it where the order will be.** The cart, the session or the order itself: wherever your order route or payment webhook can read it. On a payment, put it in the payment's metadata; four decisions fit in a 500-character value.
+
+## Track the order
+
+When the order is confirmed, track it with the token and the order's id:
+
+<CodeTabs>
+<CodeTab label="python">
+```python
+def on_order_paid(order) -> None:
+    client.track("purchase", 1, decisions=order.metadata.get("qbrix_decisions"), id=f"order-{order.id}")
+```
+</CodeTab>
+<CodeTab label="typescript">
+```typescript
+export async function onOrderPaid(order: Order) {
+  await qbrix.track("purchase", 1, { decisions: order.metadata.qbrix_decisions, id: `order-${order.id}` });
+}
+```
+</CodeTab>
+</CodeTabs>
+
+- **`id` is the order's,** so a retried webhook counts once.
+- **An order without a token sends nothing,** such as one placed while qbrix was down. The webhook needs no special case.
+- **Checkouts that never become orders need nothing from you.** Each decision is sealed with 0 when the window closes.
+
+If the visitor clicks or buys in the browser instead, on a page your server rendered, pass the `request_id` into the page and track there with it; see [where to report the result](/docs/sdks#where-to-report-the-result).
+
+## Check it works
+
+Open the metric in the console, or `GET /api/v1/metrics/purchase`. Each order shows in the pulse, and `credited` in the answer to `track` says how many decisions it credited. Many **unattributed** orders mean the token didn't reach the webhook. Many **late** ones mean the window is shorter than your buyers take.
+
+## Next steps
+
+- [A purchase in the browser](/docs/purchase-in-the-browser): when the browser makes the decision.
+- [When qbrix is down](/docs/handling-outages): what your checkout sees when qbrix can't answer.
+- [Pricing and offers](/docs/pricing-and-offers): a loop that improves revenue, end to end.
