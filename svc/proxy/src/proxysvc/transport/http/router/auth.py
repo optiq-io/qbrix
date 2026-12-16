@@ -7,8 +7,8 @@ from fastapi import APIRouter
 from fastapi import status
 from fastapi import Depends
 from pydantic import BaseModel
-from pydantic import EmailStr
 
+from proxysvc.core.address import EmailAddress
 from proxysvc.core.error import AlreadyMemberError
 from proxysvc.core.error import IncorrectPasswordError
 from proxysvc.core.error import InvalidIdentityError
@@ -81,7 +81,7 @@ class UserRegisterRequest(BaseModel):
     self-assigned. tiers come from the billing webhook, roles from invites.
     """
 
-    email: EmailStr
+    email: EmailAddress
     password: str
     name: str | None = None
     workspace_name: str | None = None
@@ -90,7 +90,7 @@ class UserRegisterRequest(BaseModel):
 
 
 class UserLoginRequest(BaseModel):
-    email: EmailStr
+    email: EmailAddress
     password: str
 
 
@@ -196,7 +196,7 @@ class DeleteAccountRequest(BaseModel):
 
 
 class ForgotPasswordRequest(BaseModel):
-    email: EmailStr
+    email: EmailAddress
 
 
 class ResetPasswordRequest(BaseModel):
@@ -209,7 +209,7 @@ class VerifyEmailRequest(BaseModel):
 
 
 class ResendVerificationRequest(BaseModel):
-    email: EmailStr
+    email: EmailAddress
     redirect: str | None = None
 
 
@@ -733,7 +733,7 @@ async def get_user_stats(admin_user=Depends(require_admin_user)):
 
 
 class InviteCreateRequest(BaseModel):
-    email: EmailStr
+    email: EmailAddress
     role: RoleType = "member"
 
 
