@@ -84,13 +84,19 @@ As soon as an event arrives, the warning goes away.
 
 ### Trying it on a local install
 
-A tunnel gives a local install a public `https` address. With [cloudflared](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/) installed, from the repository:
+A tunnel gives a local install a public `https` address. With [cloudflared](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/) installed, open a quick tunnel to your install's port, `QBRIX_PORT` in `.env` (8000 unless you changed it). It needs no Cloudflare account:
 
 ```bash
-make dev-tunnel
+cloudflared tunnel --url http://127.0.0.1:8000
 ```
 
-It opens a quick tunnel to `localhost:8080`, needing no Cloudflare account, and starts the proxy with `PROXY_PUBLIC_URL` set to the tunnel's address.
+It prints an address ending in `trycloudflare.com`. Leave the tunnel running, set that address as `CONSOLE_URL` in `.env`, and start qbrix again:
+
+```bash
+docker compose up -d
+```
+
+GitHub sends its events to `PROXY_PUBLIC_URL`, which is `CONSOLE_URL` unless you set it yourself.
 
 **A quick tunnel is for trying linking out.** Its address changes every time it starts, and it can drop within hours. An app created through one stops receiving events when the tunnel closes, and GitHub keeps sending them to the old address, so disconnect it before you stop. To keep linking working, give the install an address that stays: a [named tunnel](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/get-started/) or your own hostname. See [your address](/docs/self-hosting#your-address).
 

@@ -29,7 +29,7 @@ Every change to a loop, from creating it to retiring it, is recorded in its [his
 | **Paused** | The fallback, reason `paused` | Decisions made before the pause still seal and teach |
 | **Retired** | The fallback, reason `retired` | Decisions made before it retired seal as their windows close; then none |
 
-Outside its delivery, a live or committed loop answers the fallback with the reason `outside_delivery`. Only the answers with the reasons `live` and `committed` are decisions: they carry a `request_id`, are recorded, and count toward usage. Fallback answers are counted per loop by their reason and never billed.
+Outside its delivery, a live or committed loop answers the fallback with the reason `outside_delivery`. Only the answers with the reasons `live` and `committed` are decisions: they carry a `request_id` and are recorded. Fallback answers are counted per loop by their reason.
 
 - **Draft to live.** You wire and deploy your code while the loop is a draft: it answers the fallback until it is launched. Launching starts the first cycle and can't be undone.
 - **Live to committed, and back.** Commit a live loop to one option once you want everyone to get it. It still decides, so outcomes keep arriving and its health keeps working. Reopening returns it to live in the same cycle, with everything it learned.
@@ -99,7 +99,7 @@ Two separate things decide which one a request gets.
 
 Delivery never picks an option. To give different people different options, tell the engine about them through context, and it learns who each option suits.
 
-Everyone else gets the fallback, with the reason `outside_delivery`. Fallback answers are counted per loop by their reason, and never billed.
+Everyone else gets the fallback, with the reason `outside_delivery`. Fallback answers are counted per loop by their reason.
 
 ### An example
 
@@ -140,7 +140,7 @@ There is no end date. A temporary stop is a pause; when the choice leaves the pr
 
 ### Previewing a request
 
-To check who gets what, preview a request: `loop_preview` over MCP, or `POST /api/v1/loops/{loop}/preview` with the `unit` and `properties` your app would send to `select`. It records nothing: no decision, no count, no usage.
+To check who gets what, preview a request: `loop_preview` over MCP, or `POST /api/v1/loops/{loop}/preview` with the `unit` and `properties` your app would send to `select`. It records nothing: no decision and no count.
 
 ```json
 {

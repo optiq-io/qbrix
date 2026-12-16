@@ -112,7 +112,7 @@ The response is the loop with its new delivery, and `serving_within_seconds`, ho
 
 - **The audience** holds only when every condition does. A request that doesn't send `country` or `first_order` gets no offer, and neither does one that sends `"true"` as a string: send the boolean.
 - **The rollout** places each customer in a steady bucket, so the same customer gets an answer from the loop on every checkout, and raising it later only adds customers.
-- **Everyone else gets the fallback**, `no-offer`, with the reason `outside_delivery`. Fallback answers aren't decisions: they carry no `request_id`, teach nothing and are never billed.
+- **Everyone else gets the fallback**, `no-offer`, with the reason `outside_delivery`. Fallback answers aren't decisions: they carry no `request_id` and teach nothing.
 
 ## Show the offer, and honour it
 

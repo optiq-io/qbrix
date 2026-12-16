@@ -88,13 +88,11 @@ Both must be at least `1`, and the API won't start otherwise.
 
 | Variable | Default | Description |
 |---|---|---|
-| `PROXY_RUNENV` | `prod` | Leave it at `prod`. `dev` turns off authentication and signs every request in as a built-in development user, for working on qbrix itself |
+| `PROXY_RUNENV` | `prod` | Leave it at `prod` |
 
 <Callout type="warning">
 Never set `PROXY_RUNENV=dev` on an install anyone else can reach. Every request is then accepted without a key or a session.
 </Callout>
-
-`PROXY_EE_ENABLED` and the `PROXY_STRIPE_*` variables belong to qbrix's managed hosting. Leave them unset on a self-hosted install.
 
 ## Selection (`MOTOR_`)
 

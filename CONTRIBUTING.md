@@ -25,7 +25,13 @@ make dev                      # postgres, redis and clickhouse in docker, migrat
 `make dev` runs the proxy with `PROXY_RUNENV=dev`, which bypasses auth with a seeded
 user, so you can call the API without a token on <http://localhost:8080>. It serves
 a synthetic user, so anything that depends on a real user or tenant needs the proxy
-restarted without it.
+restarted without it. Never set `PROXY_RUNENV=dev` on an install anyone else can
+reach: every request is then accepted without a key or a session.
+
+To work on anything GitHub or a remote agent has to reach, `make dev-tunnel` runs
+the proxy behind a [cloudflared](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/)
+quick tunnel, with `PROXY_PUBLIC_URL` set to the tunnel's address. The address
+changes every time it starts.
 
 To run the whole stack in containers, built from your checkout:
 
