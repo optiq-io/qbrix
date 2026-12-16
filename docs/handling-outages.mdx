@@ -6,7 +6,7 @@ order: 14
 
 `select` sits on your request path, so qbrix is built for an outage to cost you learning, never a page. Your app serves its own offline option while qbrix can't answer, and qbrix catches up on what it missed once it can.
 
-qbrix's [alerts](/docs/alerts) are about loops. Watching qbrix itself, its services, its stores and how fast it answers, is the job of whoever runs the install, with the monitoring they already use. If the whole install is down, nothing inside it can pause a loop or send an alert.
+qbrix's [alerts](/docs/alerts) are about loops, not about qbrix itself. If the whole install is down, nothing inside it can pause a loop or send an alert, so watch its services and stores with the monitoring you already run. This page says what to point it at.
 
 ## What your app sees
 
@@ -24,11 +24,11 @@ decision = client.select(
 
 The [Python](/docs/python-sdk) and [JavaScript](/docs/javascript-sdk) references list every setting.
 
-Pick an offline option that is safe for everyone without context: the experience you had before the loop, not the option that leads today.
+Pick an offline option that is safe for everyone without context: the experience you had before the loop, not whichever option is doing best today.
 
 ## When one part is down
 
-qbrix is several services and three stores (see [how qbrix works](/docs/architecture#the-services)). When one of them stops, the rest keep going where they can:
+An install is four services and three stores (see [how qbrix works](/docs/architecture#the-services)). When one of them stops, the rest keep going where they can:
 
 | Down | `select` | `track` and `outcome` | Learning |
 |---|---|---|---|
@@ -40,24 +40,19 @@ qbrix is several services and three stores (see [how qbrix works](/docs/architec
 | **Redis** | Fails: apps serve their offline option | Fail: apps retry | Stops |
 | **Postgres** | Answered for up to a minute, until the API checks each key again | The same | Continues. The console, sign-in and every change to a loop fail |
 
-Three of these deserve a closer look:
+Three of these need more than waiting for the part to come back:
 
 - **A selection outage pauses live loops.** Its failures are qbrix's own, so once more than 5% of a loop's calls fail over 10 minutes, the [safety pause](/docs/alerts#the-safety-pause) pauses the loop, and it stays on its fallback after the selection service is back, until a person resumes it.
 - **The queue is bounded.** While the analytics writer or ClickHouse is down, decisions and outcomes wait in Redis, and nothing is lost until the queue fills. Bring the writer back before then, or the oldest entries are dropped before they reach the ledger. See [the ledger](/docs/self-hosting#the-ledger).
-- **A Redis that refuses writes refuses outcomes, and loses decisions.** qbrix accepts an `outcome` or `track` only once it is queued, so when Redis refuses the write the call fails with a `503` and your app retries it with the same `id`. A `select` answers before its decision is queued, so it never waits on Redis: if Redis refuses that write, the decision never reaches the ledger, and the API logs `failed to publish SelectionEvent`. Keep Redis below its `maxmemory`, as [your own databases](/docs/self-hosting#your-own-databases) describes.
+- **A Redis that refuses writes refuses outcomes, and loses decisions.** qbrix accepts an `outcome` or `track` only once it is queued, so when Redis refuses the write the call fails with a `503` and your app retries it with the same `id`. A `select` answers before its decision is queued, so it never waits on Redis: if Redis refuses that write, the decision is never learned from, and the API logs `failed to publish SelectionEvent`. Keep Redis below its `maxmemory`, as [your own databases](/docs/self-hosting#your-own-databases) describes.
 
 ## How far learning is behind
 
-The learning service checks every few seconds how far the ledger is complete, and writes it to the Redis key `qbrix:ledger:progress`:
+Learning normally trails your traffic by a few seconds. It falls further behind while the analytics writer or ClickHouse is down, and catches up once they are back. Three places show how far:
 
-```json
-{"complete_up_to_ms": 1765370000000, "lag_ms": 4200, "checked_ms": 1765370004200}
-```
-
-- `lag_ms` is how far learning trails now. It grows when the analytics writer or ClickHouse is down, and returns to a few seconds once the ledger is written again.
-- The key expires 5 minutes after the learning service last wrote it, so a missing key means learning has stopped.
-- The console's workspace menu reads the same key and says "Learning is 4 minutes behind" once it trails by more than 2 minutes, or when the key is missing. A signed-in person can read it as `GET /api/v1/runtime/status`, with whether storage, deciding and learning answer.
-- Past `CORTEX_LEDGER_STALL_SEC` (60 seconds by default), the learning service logs an error, and logs again when sealing resumes.
+- **The console.** The workspace menu says "Learning is 4 minutes behind" once it trails by more than 2 minutes, or when the learning service has stopped reporting. A signed-in person gets the same from `GET /api/v1/runtime/status`, with whether storage, deciding and learning answer.
+- **Redis.** The learning service writes the Redis key `qbrix:ledger:progress` every few seconds. Its `lag_ms` field is how far learning trails, in milliseconds. The key expires 5 minutes after the last write, so a missing key means the learning service has stopped.
+- **The logs.** Past `CORTEX_LEDGER_STALL_SEC` (60 seconds by default), the learning service logs an error, and logs again when it catches up.
 
 ## What to point a monitor at
 
