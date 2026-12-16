@@ -195,8 +195,8 @@ Labels every PR with its lane. `needs-review` means a maintainer reads it and
 merges it by hand; `auto` means it may merge on its own once CI passes, through
 auto-merge. `bin/review-lane` decides: a PR needs review if it changes a path in
 `.github/review-paths` (schema, auth, the cloud edition, selection and learning,
-the public API, how it ships) or more than 400 lines outside tests, comes from a
-fork, is a Dependabot update or is a release. Run it locally on any PR:
+the public API, how it ships) or more than 400 lines outside tests, is a
+Dependabot update or is a release. Run it locally on any PR:
 
 ```bash
 gh api --paginate repos/optiq-io/qbrix/pulls/<n>/files --jq '.[]' | bin/review-lane
@@ -204,9 +204,11 @@ gh api --paginate repos/optiq-io/qbrix/pulls/<n>/files --jq '.[]' | bin/review-l
 
 `needs-review` is sticky: a later push never lowers it, and anyone may add it by
 hand. A push to a `needs-review` PR switches its auto-merge off, so a diff nobody
-has read never merges on an earlier approval. It runs on `pull_request_target`, so
-it can label a fork's PR, and never checks the PR out: the script and the path
-list come from the base branch, so a PR cannot change its own lane.
+has read never merges on an earlier approval. It runs on `pull_request` (GitHub
+blocks `pull_request_target` on public repositories) and checks out the base
+branch, so the script and the path list a PR is judged by are the ones on `main`.
+A fork's token cannot label, so a fork's PR stays unlabelled, and an unlabelled PR
+is one a maintainer reviews.
 
 ### `scan.yml` — Image Scan
 

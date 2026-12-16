@@ -1,10 +1,11 @@
 name: Review lane
 
-# pull_request_target, so the token can label a fork's pr too. it never checks
-# out the pr: the lane comes from the base branch's bin/review-lane and
-# .github/review-paths, and the file list the api returns.
+# pull_request, not pull_request_target, which github blocks on public repos.
+# the script and the path list are checked out from the base branch, so a pr
+# cannot pick its own lane by editing them. a fork's token cannot label, so a
+# fork's pr goes unlabelled, and an unlabelled pr is one a maintainer reviews.
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, reopened, synchronize, labeled]
 
 permissions: {}
@@ -14,6 +15,7 @@ concurrency:
 
 jobs:
   lane:
+    if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -23,6 +25,7 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
+          ref: ${{ github.event.pull_request.base.sha }}
           persist-credentials: false
 
       - name: Label the pr with its lane
@@ -34,7 +37,6 @@ jobs:
           ADDED_LABEL: ${{ github.event.label.name }}
           AUTHOR: ${{ github.event.pull_request.user.login }}
           HEAD_REF: ${{ github.event.pull_request.head.ref }}
-          FROM_FORK: ${{ github.event.pull_request.head.repo.full_name != github.repository }}
         run: |
           set -euo pipefail
 
@@ -43,7 +45,6 @@ jobs:
           fi
 
           forced=()
-          [ "$FROM_FORK" = "true" ] && forced+=(--reason "opened from a fork")
           [ "$AUTHOR" = "dependabot[bot]" ] && forced+=(--reason "a dependency update")
           case "$HEAD_REF" in release-please--*) forced+=(--reason "a release") ;; esac
 
