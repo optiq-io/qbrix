@@ -1,8 +1,5 @@
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="./asset/logo/svg/lockup-dark.svg">
-    <img src="./asset/logo/svg/lockup.svg" alt="qbrix" width="240">
-  </picture>
+  <img src="./asset/logo/svg/readme-banner.svg" alt="qbrix" width="100%">
 </p>
 
 <p align="center">
