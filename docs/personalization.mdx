@@ -1,0 +1,373 @@
+---
+title: Personalization
+description: Build a loop on the Leibniz engine that learns which option suits which visitor from what your app knows about each request.
+order: 5.1
+---
+
+This guide builds a homepage hero that learns which banner suits which visitor, from the device they use, where they came from and whether they have ordered before.
+
+## Before you start
+
+- a running qbrix install, and its address in `QBRIX_BASE_URL`, such as `https://qbrix.example.com`;
+- a person's sign-in token in `QBRIX_TOKEN`, to create the metric and the loop (see [signing in and keys](/docs/api-reference#signing-in-and-keys));
+- an API key in `QBRIX_API_KEY`, for your app's `select` and `track`;
+- the [Python SDK](/docs/python-sdk) or the [JavaScript SDK](/docs/javascript-sdk) in your app.
+
+You can do every step that uses `QBRIX_TOKEN` in the console, or ask your agent to do it over [MCP](/docs/mcp-server). This guide shows the API, so you can see what each step sends.
+
+## When personalization fits
+
+Acme's homepage has one hero banner and three candidates: new arrivals, bestsellers and the sale. Visitors from social media on a phone click the sale, people searching on a desktop click the bestsellers, and returning customers from the newsletter want what is new. No single banner is best for everyone, so a loop on [Spinoza](/docs/engines) settles on the one that is best on average and sends most visitors to it, whoever they are.
+
+A loop on **Leibniz** learns from the request's context instead. Your app sends what it knows with every `select`, such as `device` and `source`, and the loop learns which option works for which kind of request.
+
+Use it when:
+
+- you have reason to think different visitors want different things;
+- your app knows something at `select` time that could explain the difference;
+- the loop has the traffic for it. Leibniz has to learn each kind of request on its own, so it needs more decisions than finding one answer for everyone. If a loop on Spinoza on the same choice hasn't shown a clear picture yet, a loop on Leibniz won't either.
+
+Don't use it when the segments are known and don't change, such as wholesale and retail accounts. Give each segment its own loop and target it with the delivery's audience; see [known segments](#known-segments-use-the-audience).
+
+<Steps>
+
+## Create the metric
+
+The loop improves clicks on the hero: a conversion, with a window of 30 minutes, since a click comes soon after the page loads or not at all.
+
+```bash
+curl -X POST $QBRIX_BASE_URL/api/v1/metrics \
+  -H "Authorization: Bearer $QBRIX_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "hero-click",
+    "semantic": "The visitor clicks through the homepage hero.",
+    "type": "conversion",
+    "window_seconds": 1800
+  }'
+```
+
+See [metrics and outcomes](/docs/metrics-and-outcomes) for the other types and for choosing a window.
+
+## Create the loop on Leibniz
+
+Name the engine and declare the context in the same call. Leibniz without a context is refused.
+
+```bash
+curl -X POST $QBRIX_BASE_URL/api/v1/loops \
+  -H "Authorization: Bearer $QBRIX_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "Homepage hero",
+    "purpose": "more visitors click through from the homepage",
+    "metric": "hero-click",
+    "engine": "leibniz",
+    "context": [
+      {"name": "device", "type": "categorical", "values": ["mobile", "desktop"]},
+      {"name": "source", "type": "categorical", "values": ["search", "social", "email"]},
+      {"name": "returning", "type": "boolean"}
+    ],
+    "options": [
+      {"name": "New arrivals", "config": {"headline": "Just landed", "link": "/new"}},
+      {"name": "Bestsellers", "config": {"headline": "What everyone is buying", "link": "/bestsellers"}},
+      {"name": "Sale", "config": {"headline": "Up to 40% off", "link": "/sale"}}
+    ]
+  }'
+```
+
+The loop is created as a draft with the key `homepage-hero`, and its fallback is the first option, `new-arrivals`.
+
+The context is the list of properties the engine learns from:
+
+| Type | Takes | Any other value |
+|---|---|---|
+| `categorical` | one of a few values worth telling apart | counts as `other` |
+| `numeric` | a number, scaled between `min` and `max` and held at either end | |
+| `boolean` | `true` or `false` | |
+
+- **Start with a few properties.** Every property is something the loop has to learn about, so each one you add needs more traffic before the loop tells requests apart.
+- **Keep categorical values few.** List the values that matter, and let the rest count as `other`. A visitor arriving directly, with `source` `direct`, counts as `other` here.
+- **Give a numeric property the range your requests really have.** A basket value declared from 0 to 10,000 when most baskets are between 20 and 80 squeezes the difference into a sliver of the range. Values outside are held at the nearest end.
+
+## Send the properties with select
+
+Where your app renders the homepage, ask the loop for a decision and send what you know about the visitor as `properties`, under the names you declared. Carry the `request_id` to the click, and report it there with `track`:
+
+<CodeTabs>
+<CodeTab label="python">
+```python
+from qbrix import Qbrix
+
+client = Qbrix()
+
+decision = client.select(
+    "homepage-hero",
+    context={
+        "unit": visitor_id,
+        "properties": {
+            "device": "mobile" if is_mobile else "desktop",
+            "source": source,
+            "returning": has_ordered_before,
+        },
+    },
+    settings={
+        "offline": {"key": "new-arrivals", "config": {"headline": "Just landed", "link": "/new"}},
+        "timeout": 0.3,
+    },
+)
+hero = decision.option.config
+decisions = decision.request_id
+
+client.track("hero-click", 1, decisions=decisions, id=f"hero-{page_view_id}")
+```
+</CodeTab>
+<CodeTab label="typescript">
+```typescript
+import { Qbrix } from "@optiqio/qbrix";
+
+const qbrix = new Qbrix();
+
+const decision = await qbrix.select(
+  "homepage-hero",
+  {
+    unit: visitorId,
+    properties: {
+      device: isMobile ? "mobile" : "desktop",
+      source,
+      returning: hasOrderedBefore,
+    },
+  },
+  { offline: { key: "new-arrivals", config: { headline: "Just landed", link: "/new" } }, timeout: 300 },
+);
+const hero = decision.option?.config;
+const decisions = decision.requestId;
+
+await qbrix.track("hero-click", 1, { decisions, id: `hero-${pageViewId}` });
+```
+</CodeTab>
+</CodeTabs>
+
+`Qbrix()` reads `QBRIX_API_KEY` and `QBRIX_BASE_URL` from the environment. The `select` call belongs where the page renders, and the `track` call where the click arrives, such as the handler behind the hero's link. `track` answers with how many decisions it credited:
+
+```python
+Tracked(id='hero-pv-8843', at=datetime.datetime(2026, 12, 16, 14, 33, 6, 36000, tzinfo=TzInfo(0)), credited=1)
+```
+
+- **`unit`** is the visitor. Keep it stable for as long as a click can arrive.
+- **`properties`** is everything your app knows about the request. Every property is recorded with the decision; the engine learns only from the declared ones. Send the same names and types on every call.
+- **`id`** makes a retried click count once. Use something the click already has, such as the page view's id.
+
+When the click is reported in the same code that called `select`, `client.outcome(decision.request_id, 1)` reports it for that one decision. In the browser, the JavaScript SDK remembers the decisions it served, so `qbrix.track("hero-click", 1)` on the next page needs no token. See [events from anywhere](/docs/metrics-and-outcomes#events-from-anywhere-track).
+
+## Launch, then check the context is arriving
+
+While the loop is a draft, every call gets the fallback with the reason `draft`, so you can deploy the code first and nobody sees a change. Then launch the loop:
+
+```bash
+curl -X POST $QBRIX_BASE_URL/api/v1/loops/homepage-hero/launch \
+  -H "Authorization: Bearer $QBRIX_TOKEN"
+```
+
+Once decisions flow, read the loop's context to see whether the properties arrive and can be read:
+
+```bash
+curl $QBRIX_BASE_URL/api/v1/loops/homepage-hero/context \
+  -H "Authorization: Bearer $QBRIX_TOKEN"
+```
+
+Response, `200 OK`, after the first fifteen thousand visits:
+
+```json
+{
+  "context": [
+    {"name": "device", "type": "categorical", "values": ["mobile", "desktop"]},
+    {"name": "source", "type": "categorical", "values": ["search", "social", "email"]},
+    {"name": "returning", "type": "boolean"}
+  ],
+  "learns_from_context": true,
+  "since": "2026-12-15T14:32:40.443000+00:00",
+  "decisions": 15504,
+  "properties": [
+    {"name": "device", "type": "categorical", "arrived": 15504, "readable": 15504, "last_value": "mobile"},
+    {"name": "source", "type": "categorical", "arrived": 15504, "readable": 15504, "last_value": "email"},
+    {"name": "returning", "type": "boolean", "arrived": 15504, "readable": 15504, "last_value": true}
+  ],
+  "undeclared": [
+    {"name": "country", "arrived": 15500}
+  ]
+}
+```
+
+- **`decisions`** counts the last day's decisions. A draft's fallback answers aren't decisions, so the read starts at launch.
+- **`arrived`** is how many decisions carried the property, and **`readable`** how many of its values the engine could use. A property that arrives less often than `decisions`, or reads less often than it arrives, is learned as its default on the rest, and tells the engine nothing about them. Check the property's name and type in your code.
+- **`undeclared`** lists the properties your app sends that the context doesn't declare. Here `country` is recorded with every decision and can be used in the audience, and the engine ignores it.
+
+To check one request without making a decision, preview it with the `unit` and `properties` your app would send:
+
+```bash
+curl -X POST $QBRIX_BASE_URL/api/v1/loops/homepage-hero/preview \
+  -H "Authorization: Bearer $QBRIX_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"unit": "visitor-42", "properties": {"device": "mobile", "source": "social"}}'
+```
+
+```json
+{
+  "reason": "live",
+  "option": null,
+  "excluded_by": null,
+  "defaults": ["returning"],
+  "share": {
+    "at": "2026-12-16T14:32:40.523000+00:00",
+    "cycle": 1,
+    "options": [
+      {"key": "new-arrivals", "name": "New arrivals", "share": 0.3766124871001032},
+      {"key": "bestsellers", "name": "Bestsellers", "share": 0.3125},
+      {"key": "sale", "name": "Sale", "share": 0.3108875128998968}
+    ]
+  }
+}
+```
+
+`defaults` names the declared properties the engine would learn as their default for this request: here `returning`, because the request doesn't send it. A value of the wrong type, such as `"yes"` for `returning`, is named the same way. `select` never fails over the context.
+
+While a live loop's engine decides, the preview shows no option. Its `share` is each option's share of all the loop's decisions over the last day, not a forecast for this request.
+
+## Read the results
+
+Learning isn't instant. A decision seals at its first click, or with 0 when its 30 minutes close without one, and the loop learns from sealed decisions. Read the loop's results:
+
+```bash
+curl "$QBRIX_BASE_URL/api/v1/loops/homepage-hero/results?range=24h" \
+  -H "Authorization: Bearer $QBRIX_TOKEN"
+```
+
+Response, `200 OK`, half an hour after launch, with `cycle` left out and `series` cut to its first two minutes:
+
+```json
+{
+  "range": "24h",
+  "share": {
+    "since": "2026-12-16T14:25:00+00:00",
+    "until": "2026-12-16T14:57:02.940000+00:00",
+    "step_seconds": 60,
+    "options": [
+      {"key": "new-arrivals", "name": "New arrivals", "decisions": 8972, "share": 0.3951552521471042, "sealed": 3274, "waiting": 5698},
+      {"key": "bestsellers", "name": "Bestsellers", "decisions": 6817, "share": 0.3002422373926448, "sealed": 2251, "waiting": 4566},
+      {"key": "sale", "name": "Sale", "decisions": 6916, "share": 0.30460251046025105, "sealed": 2400, "waiting": 4516}
+    ],
+    "series": [
+      {"at": "2026-12-16T14:25:00+00:00", "decisions": [682, 683, 636]},
+      {"at": "2026-12-16T14:26:00+00:00", "decisions": [669, 684, 647]}
+    ]
+  },
+  "lift": {
+    "value": 0.0007885520296158077,
+    "early": true,
+    "since": "2026-12-16T14:25:43.771000+00:00",
+    "until": "2026-12-16T14:27:02.940000+00:00",
+    "options": [
+      {"key": "new-arrivals", "name": "New arrivals", "sealed": 1351, "mean": 0.19615099925980756, "low": 0.1758510141470169, "high": 0.21817402497849833},
+      {"key": "bestsellers", "name": "Bestsellers", "sealed": 1367, "mean": 0.10460863204096561, "low": 0.08947767240265746, "high": 0.12195557318216645},
+      {"key": "sale", "name": "Sale", "sealed": 1283, "mean": 0.1270459859703819, "low": 0.1099298879672764, "high": 0.14638875685084454}
+    ]
+  },
+  "calls": {"live": 22705, "committed": 0, "outside_delivery": 0, "draft": 1, "paused": 0, "retired": 0},
+  "decisions_per_second": 4.9395318970272255,
+  "health": {
+    "alerts": [],
+    "decision_errors": 0,
+    "outcomes": {"learned": 4495, "invalid": 0, "late": 0, "duplicate": 2},
+    "last_outcome_at": "2026-12-16T14:56:12.174000+00:00",
+    "last_learned_at": "2026-12-16T14:56:42.312000+00:00",
+    "ledger_lag_ms": 0
+  }
+}
+```
+
+- **`share`** is each option's share of all the loop's decisions, sealed or waiting. On Leibniz it is spread across every kind of visitor, so it can look close to even while the loop personalizes. In the run behind this response, by the half-hour mark phones from social got the sale and desktops from search got the bestsellers almost every time, and every visitor from the newsletter got new arrivals. Share read 40, 30 and 30, because each banner is best for some of the traffic. Results don't split by property.
+- **`lift`** is lift over an even split, from sealed decisions only. It appears once the cycle's first window has closed, and reads the 7 days that end one window ago, so here it covers only the cycle's first minute, before the loop had learned anything, and its `value` is close to 0. `early` stays true until those 7 days are full. Each option's `mean` is its click rate in that range, with a `low` to `high` range.
+- **`health`** says whether the clicks arrive and are learned. `learned` counts the outcomes the loop learned from in the last hour, and `ledger_lag_ms` how far behind qbrix is.
+
+The console shows the same on the loop's page. See [read a loop's results](/docs/loops#read-a-loops-results) for every field.
+
+</Steps>
+
+## Adding personalization to a loop that already runs
+
+A loop on Spinoza can move to Leibniz once it has the traffic. Do it in this order, wire it first, then declare it:
+
+1. Change your app to send the properties with `select`, and deploy it. A property the context doesn't declare is recorded and ignored by the engine, so nothing changes for your visitors.
+2. Read `GET /api/v1/loops/{loop}/context`. The properties appear under `undeclared`, each with how many decisions carried it. Check they arrive on every decision before you go on.
+3. Start a new cycle on Leibniz with the context:
+
+```bash
+curl -X POST $QBRIX_BASE_URL/api/v1/loops/homepage-promo/cycles \
+  -H "Authorization: Bearer $QBRIX_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "engine": "leibniz",
+    "context": [
+      {"name": "device", "type": "categorical", "values": ["mobile", "desktop"]},
+      {"name": "source", "type": "categorical", "values": ["search", "social", "email"]},
+      {"name": "returning", "type": "boolean"}
+    ],
+    "reason": "visitors from social and search want different heroes"
+  }'
+```
+
+The response is the loop, live in cycle 2 on `leibniz:1`, with `serving_within_seconds`, how soon every replica serves it. What the loop learned on Spinoza doesn't carry over: the new cycle learns afresh, and the earlier one stays readable. A new cycle can't be undone. See [a new cycle](/docs/loops#a-new-cycle).
+
+Declaring first works too, but until the code sends them, every declared property is learned as its default, and the new cycle spends that traffic learning nothing about your visitors.
+
+To change the context later, send the whole list to `PUT /api/v1/loops/{loop}/context`. On a launched Leibniz loop that starts a new cycle as well. See [changing the context](/docs/loops#changing-the-context).
+
+## Properties and audience conditions
+
+Both read the same `properties` your app sends with `select`, for different things:
+
+| | The context | The audience |
+|---|---|---|
+| **What it does** | The engine learns which option suits requests with these properties | Decides whether the loop decides for a request at all |
+| **Which properties** | Only the declared ones | Any property the request sends |
+| **Picks an option** | Yes, by learning | Never. Requests outside it get the fallback, reason `outside_delivery` |
+| **A missing property** | Learned as its default | Never holds a condition about it |
+| **Engines** | Leibniz only | Every engine |
+
+A property can be in both. A loop whose audience is `device is mobile` and whose context declares `source` decides only for phones, and learns which banner suits which source among them.
+
+## Known segments: use the audience
+
+When the segments are known and stable, there is nothing for an engine to learn about them. Wholesale buyers always want something other than retail visitors, so give them their own loop, and set its audience to them:
+
+```bash
+curl -X PUT $QBRIX_BASE_URL/api/v1/loops/homepage-hero-wholesale/delivery \
+  -H "Authorization: Bearer $QBRIX_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"audience": [{"property": "account", "operator": "is", "value": "wholesale"}]}'
+```
+
+Your app calls `homepage-hero-wholesale` only for wholesale accounts, and sends `account` with `select`. The audience is the guard: a request without `"account": "wholesale"` gets the loop's fallback with the reason `outside_delivery`, and no decision is recorded for it, so a stray call never teaches the loop about retail visitors. Preview a retail request to see why:
+
+```json
+{
+  "reason": "outside_delivery",
+  "option": {"key": "bulk-pricing", "name": "Bulk pricing", "config": {"headline": "Order by the case", "link": "/wholesale"}},
+  "excluded_by": {
+    "part": "audience",
+    "condition": {"property": "account", "operator": "is", "value": "wholesale"}
+  },
+  "defaults": null,
+  "share": null
+}
+```
+
+Each segment's loop can run on Spinoza, which needs less traffic than Leibniz, and you can read and change each on its own. See [who gets what](/docs/loops#who-gets-what) for the schedule, the audience's operators and the rollout.
+
+## Next steps
+
+- [Loops](/docs/loops): delivery, context, cycles and every change you can make to a loop
+- [Engines](/docs/engines): Spinoza, Leibniz and Buridan, and their versions
+- [Metrics and outcomes](/docs/metrics-and-outcomes): metric types, windows, `track` and `outcome`
+- [Prompts and models](/docs/prompts-and-models): a loop that chooses the prompt or model for each request
+- [Pricing and offers](/docs/pricing-and-offers): a loop that chooses the offer a visitor sees

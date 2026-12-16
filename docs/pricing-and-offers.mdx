@@ -1,0 +1,397 @@
+---
+title: Pricing and offers
+description: Let a loop choose which offer a checkout shows, judged by the revenue it brings in, and limit who sees offers at all.
+order: 5.3
+---
+
+This guide builds a loop that chooses which offer a first-time customer sees at checkout (no offer, free shipping, 10% off or 20% off) and learns which one earns the most per checkout.
+
+## Before you start
+
+- A running qbrix install, and your sign-in token in `QBRIX_TOKEN`. See [signing in and keys](/docs/api-reference#signing-in-and-keys).
+- A key for your app in `QBRIX_API_KEY`, and your install's address in `QBRIX_BASE_URL`.
+- The [Python SDK](/docs/python-sdk) in your checkout's server: `pip install "qbrix[http]"`.
+- A checkout whose prices your server computes, so it can apply the offer it showed.
+
+## How an offer loop is shaped
+
+| Part | In this guide |
+|---|---|
+| Options | One per offer, each with a config that holds what your app needs to show and honour it: the kind of offer, the percentage, the code, the label. |
+| Metric | `order-revenue`, a value metric: what each order paid. |
+| Engine | Spinoza, the default: it finds the offer that earns most for everyone in the delivery. |
+| Delivery | First orders from the Netherlands and Belgium, starting with 10% of them. |
+| Fallback | `no-offer`. Everyone the loop isn't deciding for pays the normal price. |
+
+### Revenue, not conversion
+
+A bigger discount converts more people, so a loop that improves purchases would learn that 20% off is the best offer, and be right about purchases. It also gives away a fifth of every order, including the orders that would have been placed at full price. What you want to know is which offer brings in the most money per checkout, and that is a different number.
+
+So the metric is a **value**: each order reports what it paid, after the offer. A checkout that ends without an order reports nothing, and qbrix counts it as 0 when its window closes. An offer that wins more orders but earns less on each one only wins if the extra orders make up for it.
+
+If your margin matters more than your revenue, report the margin instead, and say so in the metric's semantic. Keep one unit for the life of the metric: euros throughout, never euros here and cents there.
+
+### The window
+
+The window is how long a checkout waits for its order. An offer is shown at checkout and used in the same visit, so this guide uses an hour. A value decision seals only when its window closes, so a shorter window means the loop learns sooner. Too short, and orders placed after a slow payment arrive late and teach nothing. A metric's health shows when its outcomes really arrive, so you can set the window from that; see [the window](/docs/metrics-and-outcomes#the-window).
+
+<Steps>
+
+## Create the metric
+
+```bash
+curl -X POST $QBRIX_BASE_URL/api/v1/metrics \
+  -H "Authorization: Bearer $QBRIX_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "order-revenue",
+    "semantic": "What an order paid, in euros after any discount, from the order confirmation.",
+    "type": "value",
+    "window_seconds": 3600
+  }'
+```
+
+```json
+{
+  "id": "0de963b819f74f9f9c00d5f5eb676949",
+  "name": "order-revenue",
+  "type": "value",
+  "range": null,
+  "version": "1.0",
+  "semantic": "What an order paid, in euros after any discount, from the order confirmation.",
+  "window_seconds": 3600,
+  "created_by": "<user-id>",
+  "created_at": "2026-12-16T14:25:44.169654+00:00",
+  "updated_at": "2026-12-16T14:25:44.169656+00:00"
+}
+```
+
+## Create the loop
+
+Each option's config carries everything your checkout needs to render the offer and price the order. Include `no-offer`: it is the price everyone pays today, and the loop needs it to tell you whether an offer earns more than none.
+
+```bash
+curl -X POST $QBRIX_BASE_URL/api/v1/loops \
+  -H "Authorization: Bearer $QBRIX_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "Checkout offer",
+    "purpose": "earn more per checkout from first orders",
+    "metric": "order-revenue",
+    "options": [
+      {"key": "no-offer", "name": "No offer", "config": {"type": "none"}},
+      {"key": "free-shipping", "name": "Free shipping", "config": {"type": "free_shipping", "label": "Free shipping on this order"}},
+      {"key": "ten-off", "name": "10% off", "config": {"type": "percent_off", "percent": 10, "code": "FIRST10", "label": "10% off your first order"}},
+      {"key": "twenty-off", "name": "20% off", "config": {"type": "percent_off", "percent": 20, "code": "FIRST20", "label": "20% off your first order"}}
+    ],
+    "fallback": "no-offer"
+  }'
+```
+
+The loop is a draft with the key `checkout-offer`, and its fallback is `no-offer`. Until it launches, every call gets the fallback with the reason `draft`, so nobody sees an offer yet.
+
+## Limit who sees offers
+
+A loop's [delivery](/docs/loops#who-gets-what) says who it decides for. Here: first orders from the Netherlands and Belgium, and only 10% of them to begin with.
+
+```bash
+curl -X PUT $QBRIX_BASE_URL/api/v1/loops/checkout-offer/delivery \
+  -H "Authorization: Bearer $QBRIX_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "audience": [
+      {"property": "country", "operator": "in", "value": ["NL", "BE"]},
+      {"property": "first_order", "operator": "is", "value": true}
+    ],
+    "rollout": 10,
+    "reason": "first orders in NL and BE, 10% to start"
+  }'
+```
+
+The response is the loop with its new delivery, and `serving_within_seconds`, how soon every replica serves it.
+
+- **The audience** holds only when every condition does. A request that doesn't send `country` or `first_order` gets no offer, and neither does one that sends `"true"` as a string: send the boolean.
+- **The rollout** places each customer in a steady bucket, so the same customer gets an answer from the loop on every checkout, and raising it later only adds customers.
+- **Everyone else gets the fallback**, `no-offer`, with the reason `outside_delivery`. Fallback answers aren't decisions: they carry no `request_id`, teach nothing and are never billed.
+
+## Show the offer, and honour it
+
+Call `select` once per checkout, on your server, and keep its answer with the cart. Price the order from the offer you kept, never from a second `select`, and report what the order paid with the decision it came from:
+
+```python
+from qbrix import Qbrix
+
+client = Qbrix()
+
+NO_OFFER = {"key": "no-offer", "config": {"type": "none"}}
+
+
+def offer_for(customer):
+    decision = client.select(
+        "checkout-offer",
+        context={
+            "unit": customer.id,
+            "properties": {
+                "country": customer.country,
+                "first_order": customer.order_count == 0,
+            },
+        },
+        settings={"offline": NO_OFFER, "timeout": 0.3},
+    )
+    return decision
+
+
+def price(subtotal, shipping, offer):
+    if offer["type"] == "free_shipping":
+        shipping = 0
+    if offer["type"] == "percent_off":
+        subtotal = round(subtotal * (100 - offer["percent"]) / 100, 2)
+    return subtotal + shipping
+
+
+def order_paid(order):
+    return client.track("order-revenue", order.total, decisions=order.qbrix_decisions, id=order.id)
+```
+
+- When the checkout opens, `offer_for` asks the loop. Store `decision.option.config` and `decision.request_id` on the cart, and show the config's `label`.
+- When the order is placed, `price` applies the stored offer, so the customer pays what they were shown.
+- When the order is paid, `order_paid` reports its total with the stored `request_id` as its decisions. The order's id makes a retried webhook count once.
+
+A customer outside the delivery, or any customer while qbrix can't be reached, gets `no-offer` with no `request_id`. `track` with no decisions sends nothing and returns `None`, so `order_paid` needs no special case.
+
+While the loop is a draft, `offer_for` answers `no-offer` with the reason `draft`, and `order_paid` sends nothing, so you can deploy this before launch.
+
+## Launch, and check who gets what
+
+Deploy your checkout while the loop is a draft, then launch it:
+
+```bash
+curl -X POST $QBRIX_BASE_URL/api/v1/loops/checkout-offer/launch \
+  -H "Authorization: Bearer $QBRIX_TOKEN"
+```
+
+Preview a request to see what a customer would get. It takes the `unit` and `properties` your checkout sends, and records nothing:
+
+```bash
+curl -X POST $QBRIX_BASE_URL/api/v1/loops/checkout-offer/preview \
+  -H "Authorization: Bearer $QBRIX_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"unit": "customer-1001", "properties": {"country": "DE", "first_order": true}}'
+```
+
+```json
+{
+  "reason": "outside_delivery",
+  "option": {"key": "no-offer", "name": "No offer", "config": {"type": "none"}},
+  "excluded_by": {
+    "part": "audience",
+    "condition": {"property": "country", "operator": "in", "value": ["NL", "BE"]}
+  },
+  "defaults": null,
+  "share": null
+}
+```
+
+A German customer is left out by the country condition, and pays the normal price. The same customer from the Netherlands is in the audience, but at a rollout of 10 they may fall outside it:
+
+```json
+{
+  "reason": "outside_delivery",
+  "option": {"key": "no-offer", "name": "No offer", "config": {"type": "none"}},
+  "excluded_by": {"part": "rollout", "condition": null},
+  "defaults": null,
+  "share": null
+}
+```
+
+A customer inside the delivery gets the engine's choice, so the preview shows no option. Instead, `share` gives each option's share of the loop's decisions over the last day, `null` until it has made some:
+
+```json
+{
+  "reason": "live",
+  "option": null,
+  "excluded_by": null,
+  "defaults": null,
+  "share": {
+    "at": "2026-12-16T14:27:07.009000+00:00",
+    "cycle": 1,
+    "options": [
+      {"key": "no-offer", "name": "No offer", "share": null},
+      {"key": "free-shipping", "name": "Free shipping", "share": null},
+      {"key": "ten-off", "name": "10% off", "share": null},
+      {"key": "twenty-off", "name": "20% off", "share": null}
+    ]
+  }
+}
+```
+
+## Widen the rollout
+
+Once orders arrive at the prices customers were shown, raise the rollout:
+
+```bash
+curl -X PUT $QBRIX_BASE_URL/api/v1/loops/checkout-offer/delivery \
+  -H "Authorization: Bearer $QBRIX_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"rollout": 100, "reason": "orders are honoured at the right price"}'
+```
+
+A part you leave out keeps its value, so the audience stays as it was. Every customer who had the loop at 10 still has it at 100.
+
+Then try one checkout from end to end, with the code from [the offer step](/docs/pricing-and-offers#show-the-offer-and-honour-it) saved as `checkout.py`:
+
+```python
+from types import SimpleNamespace
+
+from checkout import offer_for
+from checkout import order_paid
+from checkout import price
+
+customer = SimpleNamespace(id="customer-1015", country="BE", order_count=0)
+decision = offer_for(customer)
+print(decision.reason, decision.option.key, decision.option.config)
+
+total = price(60.00, 4.95, decision.option.config)
+order = SimpleNamespace(id="order-5521", total=total, qbrix_decisions=decision.request_id)
+print(total, order_paid(order))
+```
+
+```text
+live free-shipping {'type': 'free_shipping', 'label': 'Free shipping on this order'}
+60.0 id='order-5521' at=datetime.datetime(2026, 12, 16, 14, 35, 31, 613000, tzinfo=TzInfo(0)) credited=1
+```
+
+`credited=1` says the order credited the one decision it carried.
+
+</Steps>
+
+## Offers for a campaign's hours
+
+To make offers only during a campaign, give the delivery a schedule: daily hours, the date it starts on, and a timezone.
+
+```bash
+curl -X PUT $QBRIX_BASE_URL/api/v1/loops/checkout-offer/delivery \
+  -H "Authorization: Bearer $QBRIX_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "schedule": {
+      "hours": {"start": "18:00", "end": "23:00"},
+      "starts_on": "2026-12-16",
+      "timezone": "Europe/Amsterdam"
+    },
+    "reason": "evening campaign"
+  }'
+```
+
+Outside those hours, every customer gets `no-offer`, and a preview names the schedule:
+
+```json
+{
+  "reason": "outside_delivery",
+  "option": {"key": "no-offer", "name": "No offer", "config": {"type": "none"}},
+  "excluded_by": {"part": "schedule", "condition": null},
+  "defaults": null,
+  "share": null
+}
+```
+
+Send `"schedule": {}` to decide at every hour again. A schedule has no end date: when the campaign is over, [pause](/docs/loops#pause-and-resume) the loop, and everyone gets the fallback until you resume it.
+
+## Reading results
+
+A value decision seals when its window closes, so results start an hour after the first checkout. Read them from the loop's results:
+
+```bash
+curl "$QBRIX_BASE_URL/api/v1/loops/checkout-offer/results" \
+  -H "Authorization: Bearer $QBRIX_TOKEN"
+```
+
+Here the loop has run for a little over an hour, and the first hour's checkouts have sealed (the `series` and `health` are left out):
+
+```json
+{
+  "range": "24h",
+  "share": {
+    "since": "2026-12-16T14:25:00+00:00",
+    "until": "2026-12-16T15:39:50.831000+00:00",
+    "step_seconds": 300,
+    "options": [
+      {"key": "no-offer", "name": "No offer", "decisions": 1997, "share": 0.20245336577453366, "sealed": 1997, "waiting": 0},
+      {"key": "free-shipping", "name": "Free shipping", "decisions": 3717, "share": 0.3768248175182482, "sealed": 1970, "waiting": 1747},
+      {"key": "ten-off", "name": "10% off", "decisions": 2106, "share": 0.21350364963503649, "sealed": 1977, "waiting": 129},
+      {"key": "twenty-off", "name": "20% off", "decisions": 2044, "share": 0.20721816707218166, "sealed": 1920, "waiting": 124}
+    ],
+    "series": "..."
+  },
+  "lift": {
+    "value": -0.0006307368170657135,
+    "early": true,
+    "since": "2026-12-16T14:25:55.358000+00:00",
+    "until": "2026-12-16T14:39:50.831000+00:00",
+    "options": [
+      {"key": "no-offer", "name": "No offer", "sealed": 1997, "mean": 12.787386079118678, "low": 11.612084024269148, "high": 13.962688133968207},
+      {"key": "free-shipping", "name": "Free shipping", "sealed": 1970, "mean": 16.604005076142123, "low": 15.360711939502423, "high": 17.847298212781823},
+      {"key": "ten-off", "name": "10% off", "sealed": 1977, "mean": 15.349044006069798, "low": 14.173381654215051, "high": 16.524706357924543},
+      {"key": "twenty-off", "name": "20% off", "sealed": 1920, "mean": 15.35175000000001, "low": 14.232793024078207, "high": 16.47070697592181}
+    ]
+  },
+  "calls": {"live": 2000, "committed": 0, "outside_delivery": 0, "draft": 0, "paused": 0, "retired": 0},
+  "decisions_per_second": 6.876893294685193,
+  "health": "..."
+}
+```
+
+- **`lift.options`** is what you came for. Each option's `mean` is what a checkout that saw it paid on average, in euros, counting checkouts without an order as 0, with a `low` to `high` range. Free shipping brings in about €16.60 a checkout, no offer about €12.79. 10% and 20% off each earn about €15.35: the deeper discount gives away more on every order and earns no more for it.
+- **`lift.value`** is how much more the loop's sealed decisions earned than an even split of the same options would have. It is near 0 here because, until the first window closed, the loop had nothing to learn from and split checkouts evenly. `early` stays true until it has 7 days of sealed decisions to read.
+- **`share`** counts every decision, sealed or not. Once the first checkouts sealed, the loop sent most new ones to free shipping: its `waiting` decisions are the newest, made after it learned.
+
+The loop keeps a little doubt and still offers the others now and then, so it notices if a season changes which offer earns most. See [read a loop's results](/docs/loops#read-a-loops-results) for every field.
+
+## Committing to one offer
+
+When you want every customer in the delivery to get one offer, commit the loop to it:
+
+```bash
+curl -X POST $QBRIX_BASE_URL/api/v1/loops/checkout-offer/commit \
+  -H "Authorization: Bearer $QBRIX_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"option": "free-shipping", "reason": "free shipping earns most per checkout"}'
+```
+
+Every customer in the delivery now gets free shipping, with the reason `committed`. Checkouts are still decisions, so orders keep arriving and the loop's health keeps working. Reopen it to explore again, in the same cycle, with everything it learned; see [commit and reopen](/docs/loops#commit-and-reopen).
+
+Committing never widens the delivery. A German customer still gets `no-offer`. To give free shipping to every customer, clear the audience too:
+
+```bash
+curl -X PUT $QBRIX_BASE_URL/api/v1/loops/checkout-offer/delivery \
+  -H "Authorization: Bearer $QBRIX_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"audience": [], "reason": "free shipping for every customer"}'
+```
+
+```json
+{
+  "reason": "committed",
+  "option": {"key": "free-shipping", "name": "Free shipping", "config": {"type": "free_shipping", "label": "Free shipping on this order"}},
+  "excluded_by": null,
+  "defaults": null,
+  "share": null
+}
+```
+
+That is what a preview of a returning German customer answers now. Once free shipping is simply how your checkout works, build it in, remove the `select` call and [retire](/docs/loops#retire-a-loop) the loop.
+
+## Things to get right
+
+- **Honour the price you showed.** The decision is made when the checkout opens, and the customer pays at the end. Keep the offer with the cart and price the order from it. Asking the loop again at payment is a new decision, and can be a different offer.
+- **Different prices for different people is your call.** Whether you may show a discount to some customers and not others depends on your market, your terms and the law where you sell. qbrix doesn't decide that for you. The audience is where you limit it: by country, by first order, or to nobody at all.
+- **Revenue counts discounts, not costs.** Free shipping lowers what an order pays only by the shipping you'd have charged, and nothing in `order-revenue` says what the shipping cost you. If cost matters, report the margin.
+- **A big order is a real outcome.** A few unusually large orders move a value metric more than a few extra purchases move a conversion, so give an offer loop more traffic before you read much into it.
+
+## Next steps
+
+- [Loops](/docs/loops): delivery, conditions, rollout, previewing, and every change you can make to a loop
+- [Metrics and outcomes](/docs/metrics-and-outcomes): metric types, windows, `track` and `outcome`
+- [Personalization](/docs/personalization): let the loop learn which offer suits which customer, from what your app knows about them
+- [Prompts and models](/docs/prompts-and-models): choose which prompt or model answers each request
+- [Python SDK](/docs/python-sdk): `select`, `track` and `outcome` in full

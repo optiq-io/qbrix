@@ -1,0 +1,334 @@
+---
+title: Prompts and models
+description: Let a loop choose the prompt and model that answer each request, and learn from whether people accept the answers.
+order: 5.2
+---
+
+This guide builds a loop that chooses, on every support question, which model and prompt write the answer, and learns from whether the customer accepts it.
+
+## Before you start
+
+- A running qbrix install. The examples use `http://localhost:8000`; use your own address, such as `https://qbrix.example.com`.
+- A key for your app, from **Settings**, **Keys**, in `QBRIX_API_KEY`, and `QBRIX_BASE_URL` set to your install's address.
+- A sign-in token in `QBRIX_TOKEN`, to create the metric and the loop. A key only reaches `select`, `outcome` and `track`. See [signing in and keys](/docs/api-reference#signing-in-and-keys).
+- The [Python SDK](/docs/python-sdk) (`pip install "qbrix[http]"`) or the [JavaScript SDK](/docs/javascript-sdk) (`npm install @optiqio/qbrix`) on the server that calls your model.
+
+<Steps>
+
+## Choose the metric
+
+The loop improves one metric, so pick the result that says an answer worked. Here it is the customer clicking **This solved it** under the answer: a conversion.
+
+| Your signal | Metric type | Why |
+|---|---|---|
+| The customer accepts the answer, or the ticket closes without a human | Conversion | It happened or it didn't. A decision seals at its first outcome, so the loop learns within seconds of each click. |
+| A rating from 1 to 5, or a quality grade from a reviewer | Score, with its range | Only answers someone rated teach the loop. An answer nobody rates is ignored, not counted as bad. |
+| What an answer is worth, less what it cost | Value | Outcomes for one decision add up, so cost can count against quality. See [cost and latency](#cost-and-latency). |
+
+With a conversion, silence counts as 0 once the window closes. That fits a button the customer sees under every answer: someone who leaves without clicking wasn't helped enough to say so. If most people never see the button, use a score instead, so silence teaches nothing.
+
+The window is how long a decision waits for its outcome. People say whether an answer helped within minutes of reading it, so 15 minutes is enough here. A longer window only delays when silent answers seal. See [the window](/docs/metrics-and-outcomes#the-window).
+
+```bash
+curl -X POST $QBRIX_BASE_URL/api/v1/metrics \
+  -H "Authorization: Bearer $QBRIX_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "answer-accepted",
+    "semantic": "The customer marks a support answer as solving their question.",
+    "type": "conversion",
+    "window_seconds": 900
+  }'
+```
+
+## Create the loop
+
+Each option's `config` is what your handler needs to make the call: the model, the prompt version and the settings that go with them.
+
+```bash
+curl -X POST $QBRIX_BASE_URL/api/v1/loops \
+  -H "Authorization: Bearer $QBRIX_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "Support answer",
+    "purpose": "answer more support questions on the first try",
+    "metric": "answer-accepted",
+    "options": [
+      {
+        "key": "current",
+        "name": "Current",
+        "config": {"model": "model-large", "prompt": "support-v1", "temperature": 0.2}
+      },
+      {
+        "key": "small-steps",
+        "name": "Small model, step by step",
+        "config": {"model": "model-small", "prompt": "support-steps-v1", "temperature": 0.2}
+      },
+      {
+        "key": "large-steps",
+        "name": "Large model, step by step",
+        "config": {"model": "model-large", "prompt": "support-steps-v1", "temperature": 0.2}
+      }
+    ],
+    "fallback": "current"
+  }'
+```
+
+The loop starts as a draft, with Spinoza as its [engine](/docs/engines). `current` is what you serve today, so it is the fallback: what everyone gets while the loop isn't deciding for them.
+
+| In `config` | Why |
+|---|---|
+| `model` | The model id your provider takes. Keep the exact id, not a family name, so an option always means the same model. |
+| `prompt` | A version name for a template that lives in your code. A new wording is a new version and a new option, never an edit under the same name. |
+| `temperature`, and any other setting | Everything that changes the answer. A setting left out of the config can drift without the loop knowing. |
+
+Put a version name in the config rather than the prompt text. The template stays reviewed and tested in your code, the config stays small, and the loop's history shows which version each option served.
+
+## Select in the request handler
+
+Call `select` on your server, before the model call, and build the call from the option's config. The model call below is a placeholder; put your provider's client in its place.
+
+<CodeTabs>
+<CodeTab label="python">
+```python
+import os
+
+from qbrix import Qbrix
+
+client = Qbrix(api_key=os.environ["QBRIX_API_KEY"], base_url=os.environ["QBRIX_BASE_URL"])
+
+PROMPTS = {
+    "support-v1": "You are Acme's support assistant. Answer the question.\n\n{question}",
+    "support-steps-v1": (
+        "You are Acme's support assistant. Answer in numbered steps the customer "
+        "can follow, and say which setting each step changes.\n\n{question}"
+    ),
+}
+
+FALLBACK = {
+    "key": "current",
+    "config": {"model": "model-large", "prompt": "support-v1", "temperature": 0.2},
+}
+
+
+def call_model(model: str, prompt: str, temperature: float) -> str:
+    return f"[{model} at {temperature}] {prompt[:40]}..."
+
+
+def answer(user_id: str, question: str, plan: str) -> dict:
+    decision = client.select(
+        "support-answer",
+        context={"unit": user_id, "properties": {"plan": plan}},
+        settings={"offline": FALLBACK, "timeout": 0.3},
+    )
+    config = decision.option.config
+    prompt = PROMPTS[config["prompt"]].format(question=question)
+    text = call_model(config["model"], prompt, config["temperature"])
+    return {
+        "answer": text,
+        "request_id": decision.request_id,
+        "option": decision.option.key,
+        "reason": decision.reason,
+    }
+```
+</CodeTab>
+<CodeTab label="typescript">
+```typescript
+import { Qbrix } from "@optiqio/qbrix";
+
+const qbrix = new Qbrix({ apiKey: process.env.QBRIX_API_KEY, baseUrl: process.env.QBRIX_BASE_URL });
+
+const PROMPTS: Record<string, string> = {
+  "support-v1": "You are Acme's support assistant. Answer the question.\n\n{question}",
+  "support-steps-v1":
+    "You are Acme's support assistant. Answer in numbered steps the customer " +
+    "can follow, and say which setting each step changes.\n\n{question}",
+};
+
+const FALLBACK = {
+  key: "current",
+  config: { model: "model-large", prompt: "support-v1", temperature: 0.2 },
+};
+
+async function callModel(model: string, prompt: string, temperature: number): Promise<string> {
+  return `[${model} at ${temperature}] ${prompt.slice(0, 40)}...`;
+}
+
+export async function answer(userId: string, question: string, plan: string) {
+  const decision = await qbrix.select(
+    "support-answer",
+    { unit: userId, properties: { plan } },
+    { offline: FALLBACK, timeout: 300 },
+  );
+  const config = decision.option!.config as typeof FALLBACK.config;
+  const prompt = PROMPTS[config.prompt].replace("{question}", question);
+  const text = await callModel(config.model, prompt, config.temperature);
+  return {
+    answer: text,
+    requestId: decision.requestId,
+    option: decision.option!.key,
+    reason: decision.reason,
+  };
+}
+```
+</CodeTab>
+</CodeTabs>
+
+- **`unit`** is who asked: the customer's id. Keep it stable for as long as their feedback can arrive.
+- **`properties`** is what you know about the request, here the customer's `plan`. It is recorded with every decision and can narrow the loop's [audience](/docs/loops#conditions). To have a different option win for different plans, see [personalization](/docs/personalization).
+- **`offline`** is the same option as the fallback, so an outage serves what you served before the loop. `timeout` keeps `select` a small part of the request: the model call takes far longer.
+- **`select` never raises because qbrix is down,** so every answer reaches the model. It still raises for a bad key or an unknown loop, which a deploy should catch.
+
+While the loop is a draft, every call gets the fallback:
+
+```python
+print(answer("user-1042", "How do I export my invoices?", plan="pro"))
+```
+
+```text
+{'answer': "[model-large at 0.2] You are Acme's support assistant. Answer...", 'request_id': None, 'option': 'current', 'reason': 'draft'}
+```
+
+So you can deploy the handler before you launch, and nothing your customers see changes.
+
+## Report the feedback
+
+The click arrives in a later request, so return the `request_id` with the answer, keep it with the answer in your page or your chat history, and send it back with the feedback. A `request_id` is signed, so it is safe to round-trip through the browser.
+
+<CodeTabs>
+<CodeTab label="python">
+```python
+def feedback(request_id: str | None, accepted: bool, feedback_id: str) -> None:
+    client.outcome(request_id, 1 if accepted else 0, id=feedback_id)
+```
+</CodeTab>
+<CodeTab label="typescript">
+```typescript
+export async function feedback(requestId: string | null, accepted: boolean, feedbackId: string) {
+  await qbrix.outcome(requestId, accepted ? 1 : 0, { id: feedbackId });
+}
+```
+</CodeTab>
+</CodeTabs>
+
+- **`id`** is the id of the feedback itself, such as the row you store it in, so a retried request counts once.
+- **A thumbs down is a 0.** It seals the decision at once, rather than when the window closes. A conversion counts only its first outcome, so a customer who changes their mind after a 0 doesn't change it.
+- **An answer from the fallback has no `request_id`.** `outcome` with `None` or `null` sends nothing, so the handler needs no special case.
+- **`outcome` raises when qbrix can't be reached,** unlike `select`. Retry it with the same `id`, from a queue if the feedback request must answer at once.
+
+When the result arrives somewhere that only knows the customer, such as a ticket that closes a day later in your helpdesk, use `track` with the `unit` instead. See [events from anywhere](/docs/metrics-and-outcomes#events-from-anywhere-track).
+
+## Launch to a share of questions
+
+A new model or prompt can be slower, cost more, or answer badly in ways no test caught. Start the loop on a fifth of questions, and the rest keep getting the fallback:
+
+```bash
+curl -X PUT $QBRIX_BASE_URL/api/v1/loops/support-answer/delivery \
+  -H "Authorization: Bearer $QBRIX_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"rollout": 20, "reason": "start with a fifth of questions"}'
+```
+
+```bash
+curl -X POST $QBRIX_BASE_URL/api/v1/loops/support-answer/launch \
+  -H "Authorization: Bearer $QBRIX_TOKEN"
+```
+
+Every replica serves a change within 30 seconds. A customer keeps their place in the [rollout](/docs/loops#rollout), so the same person isn't switched between the loop and the fallback from one question to the next. Over 300 questions, 57 got a decision (`live`) and the rest the fallback (`outside_delivery`).
+
+Once the answers hold up, serve everyone:
+
+```bash
+curl -X PUT $QBRIX_BASE_URL/api/v1/loops/support-answer/delivery \
+  -H "Authorization: Bearer $QBRIX_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"rollout": 100, "reason": "answers hold up; serve everyone"}'
+```
+
+## Read the results
+
+The loop's page in the console shows each option's share of answers as it moves. The same numbers come from the API:
+
+```bash
+curl "$QBRIX_BASE_URL/api/v1/loops/support-answer/results?range=cycle" \
+  -H "Authorization: Bearer $QBRIX_TOKEN"
+```
+
+After about 4,000 questions in simulated traffic, where the hidden acceptance rates were 40%, 50% and 62%, the answer read, without its per-minute `series`:
+
+```json
+{
+  "cycle": {"number": 1, "engine": "spinoza:1", "...": "..."},
+  "range": "cycle",
+  "share": {
+    "options": [
+      {"key": "current", "name": "Current", "decisions": 181, "share": 0.04771948325863433, "sealed": 181, "waiting": 0},
+      {"key": "small-steps", "name": "Small model, step by step", "decisions": 208, "share": 0.054837859214342206, "sealed": 208, "waiting": 0},
+      {"key": "large-steps", "name": "Large model, step by step", "decisions": 3404, "share": 0.8974426575270235, "sealed": 3404, "waiting": 0}
+    ],
+    "...": "..."
+  },
+  "lift": {
+    "value": 0.217074210349832,
+    "early": true,
+    "since": "2026-12-16T14:25:53.510000+00:00",
+    "until": "2026-12-16T14:36:01.195000+00:00",
+    "options": [
+      {"key": "current", "name": "Current", "sealed": 181, "mean": 0.40331491712707185, "low": 0.33457558739313453, "high": 0.4760729531274648},
+      {"key": "small-steps", "name": "Small model, step by step", "sealed": 208, "mean": 0.46634615384615385, "low": 0.39977571657574107, "high": 0.5341371252355978},
+      {"key": "large-steps", "name": "Large model, step by step", "sealed": 3404, "mean": 0.6263219741480611, "low": 0.6099363376481302, "high": 0.6424228200157387}
+    ]
+  },
+  "calls": {"live": 3793, "committed": 0, "outside_delivery": 243, "draft": 1, "paused": 0, "retired": 0},
+  "...": "..."
+}
+```
+
+- **`share`** is where the answers went: the loop sent nine in ten to `large-steps` within minutes, and kept asking the other two now and then.
+- **`mean`** is each option's acceptance rate, from sealed decisions, with a `low` to `high` range. `large-steps` and `current` share a model, and their ranges don't overlap, so the step-by-step prompt is what made the difference.
+- **`lift`** says the loop's answers were accepted 22% more often than an even split of the same options would have been. It is `null` until the cycle's first window has closed, and `early` until it has 7 days to read.
+
+A loop keeps deciding for as long as the choice is in your product. When you want every question to get one option, [commit](/docs/loops#commit-and-reopen) the loop to it; when you have a new prompt to try, start a new cycle with it.
+
+</Steps>
+
+## Keeping options comparable
+
+The loop compares options on the same questions and the same metric, so an option should differ only in what you mean to compare.
+
+- **Change one thing per option where you can.** `small-steps` and `large-steps` share a prompt, and `large-steps` and `current` share a model, so the results say whether the model or the prompt made the difference.
+- **Give every option the same tools, context and limits.** An option that gets the customer's order history and one that doesn't are comparing data, not prompts.
+- **Keep answers in the same place and shape.** If one option's answer is twice as long, the button sits further down the page, and fewer people reach it.
+- **A changed option is a new option.** Rewording `support-steps-v1` in place mixes two prompts under one name. Add `support-steps-v2` as an option with a [new cycle](/docs/loops#a-new-cycle), which learns afresh while the earlier cycle stays readable.
+- **Keep the count small.** Every option needs its share of questions before the loop can tell it apart. Three or four that differ clearly learn faster than eight that overlap.
+
+## Cost and latency
+
+`answer-accepted` sees only whether the customer was helped. If a large model is a little better and costs ten times more, the loop moves toward it. Two ways to account for that:
+
+- **Put the cost in the metric.** Make the metric a value: what a solved question is worth to you, less what the answer cost. Send the call's cost as a negative outcome when the answer is served, and the worth of a solved question when the customer accepts it, each with its own `id`. A value metric adds up a decision's outcomes and seals it when the window closes, so the loop learns the net value. The worth you choose is the trade-off between quality and cost, written down as one number you can review.
+- **Limit how many questions an option can reach.** Keep the rollout low while an expensive or slow option is in the loop, or narrow the audience, for example to the `free` plan. Everyone outside it gets the fallback.
+
+Latency is the same. A customer who waits longer may give up before the answer arrives, and then an accepted-answer metric counts it against the slow option. But the loop only learns that after it has served the slow option to people. When a slow answer must never happen, leave that option out.
+
+## When the loop isn't deciding
+
+Every path through the handler serves an answer. Only the option changes:
+
+| `reason` | What the handler gets | `request_id` |
+|---|---|---|
+| `live` | The engine's choice | Yes |
+| `committed` | The option the loop is committed to | Yes |
+| `outside_delivery` | The fallback, `current` | No |
+| `draft`, `paused`, `retired` | The fallback, `current` | No |
+| `offline` | Your `offline` option, the same as the fallback | No |
+
+qbrix [pauses a loop](/docs/alerts#the-safety-pause) itself when too many of its decisions fail, and everyone gets the fallback until a person resumes it. Log the `reason` with each answer: it is the only place `offline` is counted. See [when qbrix is down](/docs/handling-outages).
+
+## Next steps
+
+- [Metrics and outcomes](/docs/metrics-and-outcomes): metric types, windows, `outcome` and `track`
+- [Loops](/docs/loops): delivery, rollout, new cycles and committing to an option
+- [Personalization](/docs/personalization): a different option for different requests, by what you know about them
+- [Pricing and offers](/docs/pricing-and-offers): a loop that chooses what to offer, and learns from revenue
+- [When qbrix is down](/docs/handling-outages): what your app sees during an outage, and what keeps learning
