@@ -20,7 +20,7 @@ Your app talks to qbrix through an SDK: it asks a [loop](/docs/loops) for a deci
 | `outcome(request_id, value)` | Reports the result of one decision, in code that holds its `request_id`. |
 | `decisions(metric)` | JavaScript only: the decisions a browser was served, as one token to send along to your server. |
 
-Both SDKs need a key and your install's address. Create a key in the console under **Settings**, then **Keys**. The address is your install's origin, such as `http://localhost:8000` or `https://qbrix.yourcompany.com`, without `/api`: the SDKs add the path themselves. Both read `QBRIX_API_KEY` and `QBRIX_BASE_URL` from the environment when you don't pass them.
+Both SDKs need a key and your install's address. Create a key in the console under **Settings**, then **Keys**. The address is your install's origin, such as `http://localhost:8000` or `https://qbrix.example.com`, without `/api`: the SDKs add the path themselves. Both read `QBRIX_API_KEY` and `QBRIX_BASE_URL` from the environment when you don't pass them.
 
 A key reaches only `select`, `outcome` and `track`, so a page can hold one. Anyone can read a key in a page, though, and send events with it. Report revenue and other results a visitor mustn't fake from your server.
 

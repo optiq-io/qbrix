@@ -19,7 +19,7 @@ It needs Python 3.10 or later. `qbrix[grpc]` adds the gRPC transport, and `qbrix
 ```python
 from qbrix import Qbrix
 
-client = Qbrix(api_key="optiq_...", base_url="https://qbrix.yourcompany.com")
+client = Qbrix(api_key="optiq_...", base_url="https://qbrix.example.com")
 ```
 
 Arguments win over environment variables, which win over the defaults:
@@ -146,7 +146,7 @@ except NotFoundError as e:
 The client speaks HTTP by default, which is what your install's gateway or ingress serves:
 
 ```python
-client = Qbrix(base_url="https://qbrix.yourcompany.com")                   # HTTP
+client = Qbrix(base_url="https://qbrix.example.com")                   # HTTP
 client = Qbrix(transport="grpc", base_url="grpc://qbrix-proxy:50050")  # gRPC
 ```
 

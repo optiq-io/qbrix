@@ -6,12 +6,12 @@ order: 15
 
 Everything in qbrix has an HTTP route. Your app needs only three of them: `select`, `outcome` and `track`, which the [SDKs](/docs/sdks) wrap. People and scripts can use the rest to do what the console does, and agents do it through the [MCP server](/docs/mcp-server).
 
-The base URL is your install's address, such as `https://qbrix.yourcompany.com`, and every path below starts with `/api`. This page lists every route, says who may call it, and documents what all routes share. Where another page documents a route in full, the tables link there.
+The base URL is your install's address, such as `https://qbrix.example.com`, and every path below starts with `/api`. This page lists every route, says who may call it, and documents what all routes share. Where another page documents a route in full, the tables link there.
 
 The examples use these variables:
 
 ```bash
-export QBRIX_BASE_URL="https://qbrix.yourcompany.com"
+export QBRIX_BASE_URL="https://qbrix.example.com"
 export QBRIX_API_KEY="your-api-key"
 export QBRIX_TOKEN="your-sign-in-token"
 ```
