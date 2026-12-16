@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from typing import Any, AsyncGenerator
 
+import pytest
 import pytest_asyncio
 from fakeredis.aioredis import FakeRedis
 
@@ -32,6 +33,7 @@ def _make_service(fake_redis: FakeRedis) -> AuthService:
     )
 
 
+@pytest.mark.usefixtures("pinned_limiter_clock")
 class TestAuthEndpointRateLimit:
 
     async def test_allows_up_to_limit_then_blocks(self, fake_redis):

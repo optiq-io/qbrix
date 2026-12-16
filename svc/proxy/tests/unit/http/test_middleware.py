@@ -624,6 +624,7 @@ class TestMiddlewareAuthEndpointRateLimit:
         assert "Retry-After" in response.headers
 
 
+@pytest.mark.usefixtures("pinned_limiter_clock")
 class TestMiddlewareAuthEndpointLimiterEndToEnd:
     """drive the full limiter stack: middleware → operator → service → redis."""
 
