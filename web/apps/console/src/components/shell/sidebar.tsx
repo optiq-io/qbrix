@@ -11,7 +11,7 @@ import { routes } from "@/config/routes";
 import { openPalette } from "./command";
 import { isNavActive, navItems } from "./nav";
 import { PinnedSection } from "./pinned";
-import { SetUpCard } from "./set-up-card";
+import { SetUpRow } from "./set-up-row";
 import { WorkspaceMenu } from "./workspace-menu";
 import { YourMenu } from "./your-menu";
 
@@ -64,7 +64,7 @@ export function Sidebar() {
       <PinnedSection />
 
       <span className="flex-1" />
-      {pathname === routes.home && <SetUpCard />}
+      {pathname === routes.home && <SetUpRow />}
       <YourMenu />
     </aside>
   );

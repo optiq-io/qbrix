@@ -3,7 +3,7 @@ import { SkeletonBlock, SkeletonText } from "@qbrix/ui/components/skeleton";
 
 export const INBOX_BODY = "flex p-0";
 export const INBOX_LIST = "flex w-[364px] shrink-0 flex-col gap-4 border-r border-n-line-2 p-2 pt-4";
-export const INBOX_PANE = "min-w-0 max-w-[912px] flex-1 px-6 py-8";
+export const INBOX_PANE = "relative isolate min-w-0 max-w-[912px] flex-1 px-6 py-8";
 
 const ROWS = [3, 2];
 

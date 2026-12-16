@@ -254,3 +254,43 @@ describe("nothing is composed", () => {
     }
   });
 });
+
+describe("the orb", () => {
+  const loop = (status: LoopStatus, more: { alert?: boolean; asks?: boolean; pausedBy?: "person" | "qbrix" } = {}) =>
+    statusRow({ kind: "loop", status, ...more }).orb;
+
+  it("breathes while a loop learns", () => {
+    expect(loop("live")).toBe("breathing");
+    expect(loop("warming_up")).toBe("breathing");
+  });
+
+  it("rests on a draft, a person's pause and a loop that no longer learns", () => {
+    expect(loop("draft")).toBe("resting");
+    expect(loop("paused", { pausedBy: "person" })).toBe("resting");
+    expect(loop("committed")).toBe("resting");
+    expect(loop("retired")).toBe("resting");
+  });
+
+  it("steps aside when qbrix paused the loop, or before it knows who did", () => {
+    expect(loop("paused", { pausedBy: "qbrix" })).toBeUndefined();
+    expect(loop("paused")).toBeUndefined();
+  });
+
+  it("steps aside whenever something needs you", () => {
+    expect(loop("live", { alert: true })).toBeUndefined();
+    expect(loop("live", { asks: true })).toBeUndefined();
+    expect(statusRow({ kind: "workspace", loops: 4, live: 4, alerts: 1, asks: 0 }).orb).toBeUndefined();
+    expect(statusRow({ kind: "workspace", loops: 4, live: 4, alerts: 0, asks: 1 }).orb).toBeUndefined();
+  });
+
+  it("breathes on a learning workspace and rests on one with nothing live", () => {
+    expect(statusRow({ kind: "workspace", loops: 4, live: 2, alerts: 0, asks: 0 }).orb).toBe("breathing");
+    expect(statusRow({ kind: "workspace", loops: 2, live: 0, alerts: 0, asks: 0 }).orb).toBe("resting");
+    expect(statusRow({ kind: "workspace", loops: 0, live: 0, alerts: 0, asks: 0 }).orb).toBe("resting");
+  });
+
+  it("stays off the metric pages", () => {
+    expect(statusRow({ kind: "metrics", count: 3, alerts: 0 }).orb).toBeUndefined();
+    expect(statusRow({ kind: "metric", arriving: true }).orb).toBeUndefined();
+  });
+});

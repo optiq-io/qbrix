@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { QbrixMark } from "@qbrix/ui/components/mark";
+import { QbrixOrb } from "@qbrix/ui/components/orb";
 import { cn } from "@qbrix/ui/lib/utils";
 import { useDeployment } from "@/lib/deployment";
 
@@ -14,7 +15,7 @@ const CLOUD_LINKS = [
 function Brand() {
   return (
     <Link href="/" className="flex w-fit items-center gap-2 text-n-text-1">
-      <QbrixMark size={22} className="text-n-ink" />
+      <QbrixMark size={24} className="text-n-ink" />
       <span className="text-[17px] font-semibold leading-[1.45]">qbrix</span>
     </Link>
   );
@@ -34,7 +35,7 @@ function Foot() {
   );
 }
 
-/** the dawn: a ground of three colours, two glows and the mark's orb and stem. decoration only */
+/** the dawn: a ground of three colours, two glows and the lit orb, breathing. decoration only */
 function Dawn({ className, children }: { className?: string; children?: React.ReactNode }) {
   return (
     <div
@@ -48,20 +49,18 @@ function Dawn({ className, children }: { className?: string; children?: React.Re
   );
 }
 
-function Glows({ big = false }: { big?: boolean }) {
+function Scene({ big = false }: { big?: boolean }) {
   return big ? (
     <>
       <span aria-hidden className="absolute -top-40 left-[61%] -z-10 size-[640px] rounded-full bg-n-dawn-glow-1 opacity-70 blur-[140px]" />
       <span aria-hidden className="absolute top-[58%] -left-40 -z-10 h-[480px] w-[640px] rounded-full bg-n-dawn-glow-2 opacity-60 blur-[150px]" />
-      <span aria-hidden className="absolute -top-30 left-[58%] -z-10 size-[560px] rounded-full bg-n-dawn-mark opacity-85" />
-      <span aria-hidden className="absolute -top-30 left-[calc(58%+560px)] -z-10 h-[693px] w-[107px] rounded-full bg-n-dawn-mark opacity-85" />
+      <QbrixOrb size={853} className="absolute -top-50 left-[calc(58%-80px)] -z-10" />
     </>
   ) : (
     <>
       <span aria-hidden className="absolute -top-30 left-[300px] -z-10 size-[520px] rounded-full bg-n-dawn-glow-1 opacity-70 blur-[120px]" />
       <span aria-hidden className="absolute top-[560px] -left-35 -z-10 h-[420px] w-[520px] rounded-full bg-n-dawn-glow-2 opacity-60 blur-[130px]" />
-      <span aria-hidden className="absolute -top-15 left-[250px] -z-10 size-[300px] rounded-full bg-n-dawn-mark opacity-90" />
-      <span aria-hidden className="absolute -top-15 left-[550px] -z-10 h-[371px] w-[57px] rounded-full bg-n-dawn-mark opacity-90" />
+      <QbrixOrb size={440} className="absolute -top-10 left-[250px] -z-10" />
     </>
   );
 }
@@ -79,7 +78,7 @@ export function AuthPage({ line = false, children }: { line?: boolean; children?
         <Foot />
       </main>
       <Dawn className="hidden w-[640px] shrink-0 lg:block">
-        <Glows />
+        <Scene />
         {line && (
           <div className="absolute inset-x-14 bottom-[136px] flex flex-col gap-2">
             <p className="text-[26px] font-semibold leading-[1.45] text-n-text-1">
@@ -98,7 +97,7 @@ export function AuthPage({ line = false, children }: { line?: boolean; children?
 export function AuthEditorial({ children }: { children: React.ReactNode }) {
   return (
     <Dawn className="flex min-h-screen flex-col gap-16 px-6 py-10 sm:px-24 sm:py-12">
-      <Glows big />
+      <Scene big />
       <Brand />
       <main className="flex flex-1 flex-col justify-between gap-16">{children}</main>
     </Dawn>

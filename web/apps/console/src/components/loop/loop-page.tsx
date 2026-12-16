@@ -7,6 +7,7 @@ import { Check, Pause, Play, Rocket, RotateCcw } from "lucide-react";
 import { Button } from "@qbrix/ui/components/button";
 import { Menu } from "@qbrix/ui/components/menu";
 import { ObjectPage } from "@qbrix/ui/components/object-page";
+import { OrbWord } from "@qbrix/ui/components/orb";
 import { usePhone } from "@qbrix/ui/components/phone";
 import { CouldntLoad } from "@qbrix/ui/components/page-error";
 import { ChangePanel } from "@/components/change/change-panel";
@@ -307,7 +308,12 @@ function LoopFrame({
   const pin = usePin({ kind: "loop", ref: loop.id, name: loop.name, key: loop.key, state: loop.state });
   const status = loopStatus(loop.state, cycleResults);
   const pause = pauseOf(loop, changes);
-  const row = statusRow({ kind: "loop", status, alert: alerts.some(isOpen) });
+  const row = statusRow({
+    kind: "loop",
+    status,
+    alert: alerts.some(isOpen),
+    pausedBy: pause ? (pause.byQbrix ? "qbrix" : "person") : undefined,
+  });
   const paused = loop.state === "paused";
   const retired = loop.state === "retired";
   const draft = loop.state === "draft";
@@ -416,9 +422,17 @@ function LoopFrame({
             onExpand={() => undefined}
           />
         ) : (
-          <LoopRail loop={loop} pause={pause} results={cycleResults} now={now} />
+          <>
+            {tab === "overview" && row.orb === "breathing" && (
+              <OrbWord line="Nothing needs you on this loop.">
+                If something&apos;s off, qbrix pauses it and tells you in your inbox.
+              </OrbWord>
+            )}
+            <LoopRail loop={loop} pause={pause} results={cycleResults} now={now} />
+          </>
         )
       }
+      bodyClassName="relative isolate"
     >
       {tab === "brief" && <BriefTab loop={loop} results={cycleResults} check={check} canEdit={canEdit} />}
       {tab === "delivery" && <DeliveryTab loop={loop} check={check} canEdit={canEdit} />}

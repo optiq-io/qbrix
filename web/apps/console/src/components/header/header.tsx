@@ -7,6 +7,7 @@ import { DiffChip } from "@qbrix/ui/components/change";
 import { ActorRef, LoopRef, MetricRef, OptionPill } from "@qbrix/ui/components/entity";
 import { LiveNumber, LivePulse } from "@qbrix/ui/components/live-number";
 import { frozenAt, useFrozen } from "@qbrix/ui/components/offline";
+import { OrbLight, QbrixOrb, type OrbState } from "@qbrix/ui/components/orb";
 import type { Fact } from "@/lib/header/fact";
 import { advance, counter, initialItem, itemMeta, pickItem, step, type ItemState } from "@/lib/header/item";
 import { frozenEyebrow, type EyebrowToken, type Pulse, type StatusRow } from "@/lib/header/status";
@@ -23,42 +24,66 @@ export function Header({
   events = [],
   facts = [],
   needsOnly = false,
-  note,
   shortcuts = true,
+  largeOrb = false,
   className,
 }: {
   /** absent on Changes, which keeps only the eyebrow */
   name?: string;
   /** absent on settings pages: a plain title, an eyebrow and facts */
-  row?: Pick<StatusRow, "phrase" | "hint" | "pulse" | "name">;
+  row?: Pick<StatusRow, "phrase" | "hint" | "pulse" | "name" | "orb">;
   eyebrow: EyebrowToken[][];
   pulse?: Pulse;
   events?: HeaderEvent[];
   facts?: Fact[];
   /** the item steps through what waits on the reader, and nothing else, while anything does */
   needsOnly?: boolean;
-  note?: string;
   /** j and k step this header's item. only one header on a page may have them */
   shortcuts?: boolean;
+  /** the one place the orb grows: a clear inbox */
+  largeOrb?: boolean;
   className?: string;
 }) {
   const title = row?.name ?? name;
   const hint = row?.hint;
+  const orb = title ? row?.orb : undefined;
 
   return (
     <header className={cn("flex flex-col gap-4 pb-2", className)}>
       <Eyebrow segments={eyebrow} pulse={pulse ?? row?.pulse ?? "live"} />
       {title && (
-        <h1 className="text-[28px] font-normal leading-[34px] tracking-[-0.5px]">
-          <span className="font-medium text-n-text-1">{title}</span>
-          {row && <span className="text-n-text-2"> {row.phrase}</span>}
-        </h1>
+        <div className="flex items-center gap-2">
+          {orb && <HeaderOrb state={orb} large={largeOrb} />}
+          <h1 className="min-w-0 text-[28px] font-normal leading-[34px] tracking-[-0.5px]">
+            <span className="font-medium text-n-text-1">{title}</span>
+            {row && <span className="text-n-text-2"> {row.phrase}</span>}
+          </h1>
+        </div>
       )}
       {hint && <p className="max-w-[640px] text-[15px] leading-[1.4] text-n-text-2">{hint}</p>}
       {!hint && events.length > 0 && <Item events={events} needsOnly={needsOnly} shortcuts={shortcuts} />}
-      {!hint && note && <p className="max-w-[640px] text-[15px] leading-[1.4] text-n-text-2">{note}</p>}
       {!hint && facts.length > 0 && <Facts facts={facts} />}
     </header>
+  );
+}
+
+/** the light hangs from the nearest positioned ancestor, the page's reading column, which must be
+    `relative isolate`: it is clipped there and sits behind the column's content. the small orb keeps
+    the title's line height, so the header still matches its skeleton */
+function HeaderOrb({ state, large }: { state: OrbState; large: boolean }) {
+  return (
+    <>
+      <QbrixOrb size={large ? 88 : 48} state={state} className={large ? undefined : "-my-[7px]"} />
+      {state === "breathing" && (
+        <span aria-hidden className="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
+          <OrbLight
+            className={
+              large ? "-top-[255px] -left-[288px] size-[720px] blur-[90px]" : "-top-[163px] -left-[188px] size-[480px] blur-[60px]"
+            }
+          />
+        </span>
+      )}
+    </>
   );
 }
 

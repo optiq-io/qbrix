@@ -5,8 +5,8 @@
      (board `00 · Foundations`). dark-only by decision, but names stay
      theme-shaped so a light theme is a values change, not a rewrite.
      rules that live here:
-       - one lime per screen (chrome): the winning variant or the primary
-         action, never both. data-viz is multi-hue (viz tokens).
+       - lime retired with the orb logo: the accent is the primary text
+         colour, so the parked pages read in ink. data-viz is multi-hue.
        - backdrops are flat bg + faint vertical grid + optional vignette +
          bottom fade. no coloured glow anywhere; neutral white/black at low
          alpha only. single sanctioned exception: billing-outcome tints. */
@@ -30,9 +30,9 @@
   --color-text-dim: #7C828C;
   --color-text-faint: #565A63;
 
-  --color-accent: #C4F82A;
-  --color-accent-dim: #C4F82A33;
-  --color-accent-soft: #C4F82A14;
+  --color-accent: #F5F6F7;
+  --color-accent-dim: #F5F6F733;
+  --color-accent-soft: #F5F6F714;
 
   --color-info: #7AA8EE;
   --color-info-soft: #7AA8EE14;
@@ -132,9 +132,8 @@
 }
 
 /* data-viz series — chrome stays grey, data is genuinely multi-hue.
-   viz-1 lime is always the winner series. viz-2 sits adjacent to lime in
-   every two-series chart, so adjacency is the test if a hue is ever
-   revisited (board `Data colour · viz-2 candidates`).
+   viz-1 is the leading series, in ink. viz-2 sits adjacent to it in every
+   two-series chart, so adjacency is the test if a hue is ever revisited.
 
    never inline a viz hex: every fill, stroke and gradient stop references
    a token — -dim (33) for gradient stops, -soft (14) for ground fills,
@@ -146,9 +145,9 @@
    steps it can see referenced today and a later gradient stop resolves
    to nothing. the whole scale ships, always. */
 @theme static {
-  --color-viz-1: #C4F82A;
-  --color-viz-1-dim: #C4F82A33;
-  --color-viz-1-soft: #C4F82A14;
+  --color-viz-1: #F5F6F7;
+  --color-viz-1-dim: #F5F6F733;
+  --color-viz-1-soft: #F5F6F714;
   --color-viz-2: #CF5C99;
   --color-viz-2-dim: #CF5C9933;
   --color-viz-2-soft: #CF5C9914;
