@@ -926,8 +926,9 @@ def register(
     settings: ProxySettings,
     service: Callable[[], ProxyService],
     docs: DocsIndex,
-) -> None:
-    """add the tools to the server, in the order tools/list returns them."""
+) -> dict[str, Callable[..., Any]]:
+    """add the tools to the server, in the order tools/list returns them, and
+    return them by name."""
 
     def repeats() -> RepeatGuard:
         return RepeatGuard(service().redis.client)
@@ -2822,7 +2823,7 @@ def register(
             undo_answered,
         )
 
-    for fn, hints in (
+    tools = (
         (loops_list, _READ),
         (loop_get, _READ),
         (loop_results, _READ),
@@ -2854,5 +2855,7 @@ def register(
         (metric_delete, _DESTRUCTIVE),
         (note_add, _CREATE),
         (change_undo, _DESTRUCTIVE),
-    ):
+    )
+    for fn, hints in tools:
         server.add_tool(fn, annotations=hints)
+    return {fn.__name__: fn for fn, _ in tools}

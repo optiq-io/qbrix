@@ -11,7 +11,6 @@ from mcp.server.auth.middleware.bearer_auth import BearerAuthBackend
 from mcp.server.auth.middleware.bearer_auth import RequireAuthMiddleware
 from mcp.server.auth.routes import build_resource_metadata_url
 from mcp.server.auth.settings import AuthSettings
-from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver import RequestStateSecurity
 from mcp.server.streamable_http_manager import StreamableHTTPASGIApp
 from mcp.server.transport_security import TransportSecuritySettings
@@ -28,8 +27,10 @@ from proxysvc.config import ProxySettings
 from proxysvc.mod.docs.index import DocsIndex
 from proxysvc.service import ProxyService
 from proxysvc.transport.mcp import prompt
+from proxysvc.transport.mcp import resource
 from proxysvc.transport.mcp import tool
 from proxysvc.transport.mcp.instructions import INSTRUCTIONS
+from proxysvc.transport.mcp.resource import QbrixServer
 from proxysvc.transport.mcp.verifier import ConnectionVerifier
 from proxysvc.transport.mcp.verifier import rate_limited
 
@@ -55,15 +56,17 @@ def get_proxy_service() -> ProxyService:
     return _proxy_service
 
 
-def build_mcp(settings: ProxySettings) -> tuple[MCPServer, ASGIApp]:
+def build_mcp(settings: ProxySettings) -> tuple[QbrixServer, ASGIApp]:
     """a stateless mcp server and the asgi app that serves it behind a
     connection's token.
 
     a session manager runs once per server, so each mount builds its own.
     """
     verifier = ConnectionVerifier(get_proxy_service, settings.mcp_resource)
-    server = MCPServer(
+    docs = DocsIndex.at(settings.docs_path)
+    server = QbrixServer(
         "qbrix",
+        listing=resource.listing(get_proxy_service, docs),
         instructions=INSTRUCTIONS,
         token_verifier=verifier,
         auth=AuthSettings(
@@ -74,6 +77,7 @@ def build_mcp(settings: ProxySettings) -> tuple[MCPServer, ASGIApp]:
         cache_hints={
             "tools/list": CacheHint(ttl_ms=LIST_TTL_MS),
             "prompts/list": CacheHint(ttl_ms=LIST_TTL_MS),
+            "resources/templates/list": CacheHint(ttl_ms=LIST_TTL_MS),
         },
         subscriptions=False,
         request_state_security=RequestStateSecurity(
@@ -82,7 +86,8 @@ def build_mcp(settings: ProxySettings) -> tuple[MCPServer, ASGIApp]:
             audience=settings.mcp_resource,
         ),
     )
-    tool.register(server, settings, get_proxy_service, DocsIndex.at(settings.docs_path))
+    tools = tool.register(server, settings, get_proxy_service, docs)
+    resource.register(server, get_proxy_service, docs, tools["loop_get"])
     prompt.register(server)
     # the bearer token is the only credential, and a browser never attaches
     # it for another origin, so dns rebinding has nothing to ride on
@@ -123,7 +128,7 @@ def resource_metadata(settings: ProxySettings) -> Route:
     return Route(METADATA_PATH, endpoint=metadata, methods=["GET"])
 
 
-def mount(app: FastAPI, settings: ProxySettings) -> MCPServer:
+def mount(app: FastAPI, settings: ProxySettings) -> QbrixServer:
     """serve /mcp and its protected resource metadata on the app."""
     server, asgi = build_mcp(settings)
     app.router.routes.append(Route(MCP_PATH, endpoint=asgi))
@@ -135,7 +140,7 @@ def mount(app: FastAPI, settings: ProxySettings) -> MCPServer:
 @asynccontextmanager
 async def running(app: FastAPI) -> AsyncIterator[None]:
     """runs the mounted server's session manager for the app's lifetime."""
-    server: MCPServer | None = getattr(app.state, "mcp", None)
+    server: QbrixServer | None = getattr(app.state, "mcp", None)
     if server is None:
         yield
         return

@@ -97,6 +97,18 @@ Prompts are workflows you start yourself. Most clients show them as slash comman
 
 `explain-loop` and `weekly-review` give the console link for the loop and for each change they name. None of them makes a change until you agree.
 
+## Resources
+
+Resources are what you attach to a conversation yourself, so the agent starts from them rather than looking them up. qbrix serves three kinds:
+
+| Resource | What it holds |
+|---|---|
+| `qbrix://loops/{loop}` | What `loop_get` says about a loop, with each option's config: its alerts, options, metric, delivery, state, latest change and how to wire it. |
+| `qbrix://metrics/{metric}` | A metric: what it stands for, its type, window and version, the loops that use it, how its outcomes arrive, the last 7 days' outcomes by how they ended, and its versions. |
+| `qbrix://docs/{page}` | A page of your install's docs, whole, such as `qbrix://docs/metrics-and-outcomes`. |
+
+Your client's resource list holds every docs page, then your workspace's newest 100 loops and its metrics, as your role may read them. A loop is named by its key or its id, and a metric by its name or its id, as in the tools. Everything else, such as results, history and changes, stays a tool, since an agent asks for it with arguments as it works.
+
 ## What qbrix tells your client
 
 When a client connects, qbrix sends it short instructions, which most clients pass to their model. They name qbrix's words, ask the agent to give every change a reason and to check what its connection may do before proposing one, to report share of decisions and lift without ranking options, to link the console rather than build links, and never to call `select`, `outcome` or `track` from a chat. A client on the 2026-07-28 revision of MCP receives them from `server/discover`, an older one from `initialize`.
