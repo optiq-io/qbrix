@@ -1,5 +1,5 @@
 ---
-title: Pricing and offers
+title: Checkout offers
 description: Let a loop choose which offer a checkout shows, judged by the revenue it brings in, and limit who sees offers at all.
 order: 5.3
 ---
@@ -238,7 +238,7 @@ curl -X PUT $QBRIX_BASE_URL/api/v1/loops/checkout-offer/delivery \
 
 A part you leave out keeps its value, so the audience stays as it was. Every customer who had the loop at 10 still has it at 100.
 
-Then try one checkout from end to end, with the code from [the offer step](/docs/pricing-and-offers#show-the-offer-and-honour-it) saved as `checkout.py`:
+Then try one checkout from end to end, with the code from [the offer step](/docs/checkout-offers#show-the-offer-and-honour-it) saved as `checkout.py`:
 
 ```python
 from types import SimpleNamespace
