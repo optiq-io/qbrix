@@ -24,7 +24,10 @@ invariants verified:
   it asks first and applies when approved. every refusal says what to do
   next. the instructions reach a client in both versions, and the three
   prompts list and render in both; every tool they name is registered, and
-  none of their words is a bandit word, a verdict or a claim of cause.
+  none of their words is a bandit word, a verdict or a claim of cause. the
+  resource list is the docs pages, then this workspace's loops and metrics;
+  a loop reads as loop_get in full, a metric with its loops and versions, a
+  docs page whole, and an unknown one says what exists.
 """
 
 from __future__ import annotations
@@ -3655,3 +3658,92 @@ async def _mention(loop_id: str, **fields) -> None:
                 **fields,
             )
         )
+
+
+class TestResources:
+
+    @pytest.mark.parametrize("mode", [MODERN, LEGACY])
+    async def test_the_list_is_the_docs_then_the_workspaces_loops_and_metrics(
+        self, mcp, wired_app, mode
+    ):
+        async with _session(mcp, wired_app, mode=mode) as client:
+            await _draft(client)
+            listed = (await client.list_resources()).resources
+
+        uris = [str(resource.uri) for resource in listed]
+        assert "qbrix://docs/metrics-and-outcomes" in uris
+        assert uris[-2:] == [
+            "qbrix://loops/checkout-headline",
+            "qbrix://metrics/purchase",
+        ]
+        by_uri = {str(resource.uri): resource for resource in listed}
+        assert by_uri["qbrix://loops/checkout-headline"].title == "Checkout headline"
+        assert by_uri["qbrix://metrics/purchase"].description == METRIC["semantic"]
+        assert by_uri["qbrix://docs/metrics-and-outcomes"].mime_type == "text/markdown"
+
+    async def test_the_list_holds_only_this_workspace(self, mcp, wired_app):
+        async with _session(mcp, wired_app) as client:
+            listed = (await client.list_resources()).resources
+
+        assert all(str(r.uri).startswith("qbrix://docs/") for r in listed)
+
+    async def test_a_loop_reads_as_loop_get_with_its_config(self, mcp, wired_app):
+        async with _session(mcp, wired_app) as client:
+            await _draft(client)
+            read = await client.read_resource("qbrix://loops/checkout-headline")
+            got = await _call(
+                client, "loop_get", {"loop": "checkout-headline", "detail": "full"}
+            )
+
+        [content] = read.contents
+        assert content.text == got.content[0].text
+        assert '{"headline": "Only 3 left"}' in content.text
+
+    async def test_a_metric_reads_with_its_loops_and_versions(self, mcp, wired_app):
+        async with _session(mcp, wired_app) as client:
+            await _draft(client)
+            read = await client.read_resource("qbrix://metrics/purchase")
+
+        text = read.contents[0].text
+        assert text.startswith("purchase · conversion · window 1d · version 1.0\n")
+        assert METRIC["semantic"] in text
+        assert "Used by checkout-headline (draft)." in text
+        assert "Versions, newest first:\n- 1.0 · window 1d" in text
+
+    async def test_a_docs_page_reads_whole_with_its_headings(self, mcp, wired_app):
+        async with _session(mcp, wired_app) as client:
+            read = await client.read_resource("qbrix://docs/metrics-and-outcomes")
+
+        text = read.contents[0].text
+        assert text.startswith(
+            "# Metrics and outcomes\nhttps://qbrix.io/docs/metrics-and-outcomes\n"
+        )
+        assert "\n## Metrics API\n" in text
+        assert "\n### Track an event\n" in text
+        assert "Record an event for a metric" in text
+
+    @pytest.mark.parametrize(
+        ("uri", "said"),
+        [
+            ("qbrix://loops/checkout", "No loop with key or id checkout."),
+            ("qbrix://metrics/purchases", "No metric"),
+            ("qbrix://docs/metric-and-outcome", "No docs page metric-and-outcome."),
+        ],
+    )
+    async def test_an_unknown_one_says_what_exists(self, mcp, wired_app, uri, said):
+        async with _session(mcp, wired_app) as client:
+            await _draft(client)
+            with pytest.raises(MCPError) as raised:
+                await client.read_resource(uri)
+
+        assert said in str(raised.value)
+
+    async def test_the_templates_name_a_loop_a_metric_and_a_page(self, mcp, wired_app):
+        async with _session(mcp, wired_app) as client:
+            templates = await client.list_resource_templates()
+
+        assert [t.uri_template for t in templates.resource_templates] == [
+            "qbrix://loops/{loop}",
+            "qbrix://metrics/{metric}",
+            "qbrix://docs/{page}",
+        ]
