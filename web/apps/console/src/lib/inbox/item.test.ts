@@ -280,4 +280,11 @@ describe("what opens beside the list", () => {
     });
     expect(status(inbox({ notified: [notified] })).phrase).toBe("is clear.");
   });
+
+  it("lets the orb breathe only when nothing waits and nothing needs a look", () => {
+    expect(status(inbox({ notified: [notified] })).orb).toBe("breathing");
+    expect(status(inbox({ alerts: [pause] })).orb).toBeUndefined();
+    const waiting = item("change", AT(30, 10, 14), { change: change("a") });
+    expect(status(inbox({ waiting: [waiting] })).orb).toBeUndefined();
+  });
 });

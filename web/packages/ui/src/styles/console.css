@@ -39,13 +39,26 @@
   --n-new-fg: light-dark(#9C2F86, #E98FD2);
   --n-new-bg: light-dark(#F9E8F5, #37182F);
 
-  /* the dawn, on the set up card and the signed-out pages: a ground with two glows and the mark. decoration, never state */
+  /* the dawn, on the signed-out pages: a ground with two glows behind the orb. decoration, never state */
   --n-dawn-from: light-dark(#F6D9C4, #3B2A22);
   --n-dawn-via: light-dark(#FBF3E6, #25211D);
   --n-dawn-to: light-dark(#E7DCF2, #2B2538);
   --n-dawn-glow-1: light-dark(#F2B99A, #8A5A44);
   --n-dawn-glow-2: light-dark(#C9B8EA, #5B4A8A);
-  --n-dawn-mark: light-dark(#FFFFFF, #FFFFFF26);
+
+  /* the lit orb is qbrix learning for you. its colours never change with the theme or its state;
+     only its breath and its light do. the light and qbrix's word in the rail are its glow */
+  --n-orb-1: #F6C3A3;
+  --n-orb-2: #E9855C;
+  --n-orb-3: #9A7EDF;
+  --n-orb-shine: #FFF4EA;
+  --n-orb-light-1: light-dark(#F2B99A80, #8A5A4490);
+  --n-orb-light-2: light-dark(#E9C9D866, #5B4A8A5C);
+  --n-orb-light-3: light-dark(#E7DCF233, #2B253830);
+  --n-orb-word-from: light-dark(#FBE3D3, #33251F);
+  --n-orb-word-via: light-dark(#FBF4EE, #1E1B19);
+  --n-orb-word-to: light-dark(#F4EFF9, #221E2B);
+  --n-orb-word-line: light-dark(#F3E7DF, #2E2724);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -87,7 +100,7 @@
   --color-n-dawn-to: var(--n-dawn-to);
   --color-n-dawn-glow-1: var(--n-dawn-glow-1);
   --color-n-dawn-glow-2: var(--n-dawn-glow-2);
-  --color-n-dawn-mark: var(--n-dawn-mark);
+  --color-n-orb-word-line: var(--n-orb-word-line);
 
   --font-n-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
   --font-n-mono: var(--font-geist-mono), ui-monospace, monospace;
@@ -169,6 +182,29 @@
 
   .n-item-leave {
     animation: n-item-fade-out 240ms ease-out both;
+  }
+}
+
+/* the orb's breath, brand.pen's Breathe: 8 s, sine in and out. reduced motion keeps it still */
+@media (prefers-reduced-motion: no-preference) {
+  .n-orb-breathe {
+    animation: n-orb-breathe 8s cubic-bezier(0.37, 0, 0.63, 1) infinite;
+  }
+
+  .n-orb-drift {
+    animation: n-orb-drift 8s cubic-bezier(0.37, 0, 0.63, 1) infinite;
+  }
+}
+
+@keyframes n-orb-breathe {
+  50% {
+    transform: scale(1.04);
+  }
+}
+
+@keyframes n-orb-drift {
+  50% {
+    transform: translate(4%, 4%);
   }
 }
 

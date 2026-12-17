@@ -7,6 +7,7 @@ import { Button } from "@qbrix/ui/components/button";
 import { AskYourAgent } from "@qbrix/ui/components/empty";
 import { List } from "@qbrix/ui/components/list";
 import { ObjectPage } from "@qbrix/ui/components/object-page";
+import { OrbWord } from "@qbrix/ui/components/orb";
 import { useFrozen } from "@qbrix/ui/components/offline";
 import { CouldntLoad } from "@qbrix/ui/components/page-error";
 import { Header } from "@/components/header/header";
@@ -20,7 +21,7 @@ import { summary as summaryApi } from "@/lib/api/summary";
 import { ApiError, type Alert, type ChangeEntry, type LoopListItem, type LoopMilestone, type WeekSummary } from "@/lib/api/types";
 import { useAuth } from "@/lib/auth/context";
 import { facts } from "@/lib/header/fact";
-import { QUIET_NOTE, eyebrow, statusRow } from "@/lib/header/status";
+import { eyebrow, statusRow } from "@/lib/header/status";
 import { waitingChanges } from "@/lib/inbox/item";
 import { happened } from "@/lib/loop/happened";
 import {
@@ -205,9 +206,17 @@ function LoopsFrame({
         none ? (
           <AskYourAgent label="Ask your agent · to get started" prompts={GET_STARTED} className="mt-auto" />
         ) : (
-          <Happened items={feed} canEdit={canEdit} now={now} />
+          <>
+            {row.orb === "breathing" && (
+              <OrbWord line="Nothing needs you.">
+                If something&apos;s off, qbrix tells you here, in your inbox and through the webhook.
+              </OrbWord>
+            )}
+            <Happened items={feed} canEdit={canEdit} now={now} />
+          </>
         )
       }
+      bodyClassName="relative isolate"
     >
       <div className="flex flex-col gap-10">
         <Header
@@ -216,7 +225,6 @@ function LoopsFrame({
           events={events}
           facts={facts(row, workspaceFacts(counts, pausedByQbrix))}
           needsOnly
-          note={!none && openAlerts === 0 && asks.length === 0 ? QUIET_NOTE : undefined}
         />
         {none ? (
           <NoLoops canEdit={canEdit} />

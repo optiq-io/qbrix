@@ -8,7 +8,7 @@ import type { Tone } from "@/ee/components/legacy/transactional-card";
 // a vertically-centred card: centred across, and a little over 100px above the
 // card's own centre.
 const BLOOM: Partial<Record<Tone, string>> = {
-  accent: "#C4F82A12",
+  accent: "#F5F6F712",
   info: "#7AA8EE1A",
   neutral: "#FFFFFF0A",
 };

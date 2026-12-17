@@ -28,7 +28,7 @@ function FixtureHeader({ entry, now }: { entry: HeaderFixture; now: number }) {
 
 function Labelled({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div className="flex flex-col gap-3">
+    <div className="relative isolate flex flex-col gap-3">
       <span className="n-meta text-n-text-3">{label}</span>
       {children}
     </div>

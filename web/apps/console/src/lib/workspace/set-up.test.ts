@@ -17,7 +17,7 @@ describe("setUp", () => {
 
   it("tells a member to ask an admin for the webhook", () => {
     const card = setUp({ ...NONE, connected: true, admin: false });
-    expect(card?.next.line).toBe("Next, ask an admin to add the alerts webhook, so qbrix can reach you when something's off.");
+    expect(card?.next.label).toBe("Next: ask an admin for the alerts webhook");
   });
 
   it("counts GitHub only once it is connected, and never waits for it", () => {

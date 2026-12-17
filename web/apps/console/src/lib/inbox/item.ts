@@ -1,5 +1,6 @@
 import { differenceInCalendarDays, format, isSameDay } from "date-fns";
 import type { Actor } from "@qbrix/ui/components/entity";
+import type { OrbState } from "@qbrix/ui/components/orb";
 import type { Alert, ChangeEntry, Inbox, InboxItem, MentionEntry } from "@/lib/api/types";
 import { alertLine, isOpen, isWarning, recoveredLine } from "../alert/alert";
 import type { EyebrowToken } from "@/lib/header/status";
@@ -143,9 +144,10 @@ export function firstOpened(sections: InboxSections): string | null {
 }
 
 /** the pane's status when nothing opens beside the list: a safety pause resumes from its row */
-export function paneStatus(sections: InboxSections): { phrase: string; hint: string } {
+export function paneStatus(sections: InboxSections): { phrase: string; hint: string; orb?: OrbState } {
   if (sections.alerts.length > 0) return { phrase: "needs a look.", hint: "A paused loop resumes from its row." };
   return {
+    ...(sections.waiting.length === 0 && { orb: "breathing" as const }),
     phrase: "is clear.",
     hint: "When a connection asks first, its change opens here with what it will do, and you approve or decline it in place.",
   };

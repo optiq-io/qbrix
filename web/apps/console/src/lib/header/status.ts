@@ -1,3 +1,5 @@
+import type { OrbState } from "@qbrix/ui/components/orb";
+
 export type Pulse = "live" | "paused" | "idle" | "empty";
 
 export type Caption = string | { one: string; many: string };
@@ -25,12 +27,14 @@ export type StatusRow = {
   name?: string;
   /** this status is itself what the alert says, so it keeps its own phrase */
   ownsAlert?: boolean;
+  /** qbrix beside its line: absent whenever something needs you */
+  orb?: OrbState;
 };
 
 export type LoopStatus = "draft" | "warming_up" | "live" | "committed" | "paused" | "retired";
 
 export type StatusSubject =
-  | { kind: "loop"; status: LoopStatus; alert?: boolean; asks?: boolean }
+  | { kind: "loop"; status: LoopStatus; alert?: boolean; asks?: boolean; pausedBy?: "person" | "qbrix" }
   | { kind: "workspace"; loops: number; live: number; alerts: number; asks: number }
   | { kind: "metrics"; count: number; alerts: number }
   | { kind: "metric"; arriving: boolean; alert?: boolean };
@@ -111,9 +115,6 @@ const LOOP: Record<LoopStatus, StatusRow> = {
   },
 };
 
-export const QUIET_NOTE =
-  "Nothing needs you. If something's off, qbrix tells you here, in your inbox and through the webhook.";
-
 const WORKSPACE_EYEBROW: EyebrowPart[][] = [
   [{ counter: "loops", unit: { one: " loop", many: " loops" } }],
   [{ counter: "rate", unit: DECISIONS_A_SECOND }],
@@ -190,6 +191,30 @@ const METRIC_NONE: StatusRow = {
 };
 
 export function statusRow(subject: StatusSubject): StatusRow {
+  const row = baseRow(subject);
+  const orb = orbFor(subject);
+  return orb ? { ...row, orb } : row;
+}
+
+/** the orb breathes while what the page shows is learning and rests while it is a draft, paused by a person,
+    or not learning; it steps aside when something needs you, or when qbrix paused the loop */
+function orbFor(subject: StatusSubject): OrbState | undefined {
+  switch (subject.kind) {
+    case "loop":
+      if (subject.alert || subject.asks) return undefined;
+      if (subject.status === "live" || subject.status === "warming_up") return "breathing";
+      if (subject.status === "paused") return subject.pausedBy === "person" ? "resting" : undefined;
+      return "resting";
+    case "workspace":
+      if (subject.alerts > 0 || subject.asks > 0) return undefined;
+      return subject.live > 0 ? "breathing" : "resting";
+    case "metrics":
+    case "metric":
+      return undefined;
+  }
+}
+
+function baseRow(subject: StatusSubject): StatusRow {
   switch (subject.kind) {
     case "loop": {
       return prioritised(LOOP[subject.status], subject.alert, subject.asks);

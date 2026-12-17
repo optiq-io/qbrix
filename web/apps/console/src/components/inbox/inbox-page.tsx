@@ -228,6 +228,7 @@ function InboxFrame({ read }: { read: Inbox }) {
             eyebrow={clearEyebrow(sections)}
             pulse="idle"
             row={{ name: "Your inbox", ...paneStatus(sections), pulse: "idle" }}
+            largeOrb
           />
         )}
       </div>
