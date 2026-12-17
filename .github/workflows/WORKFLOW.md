@@ -212,9 +212,9 @@ is one a maintainer reviews.
 
 ### `scan.yml` — Image Scan
 
-Every Monday, and on demand, Trivy rescans the published `:latest` and `:edge`
-images of every public service against the current vulnerability database and
-uploads the CRITICAL and HIGH findings that have a fixed version to code scanning,
+Every Monday, after every successful push run of `build.yml`, and on demand,
+Trivy rescans the published `:latest` and `:edge` images of every public service
+against the current vulnerability database and uploads the CRITICAL and HIGH findings that have a fixed version to code scanning,
 the same bar the pull-request gate holds a new build to. A release
 that shipped clean does not stay clean.
 
