@@ -1,5 +1,5 @@
 ---
-title: Checkout offers
+title: Checkout optimization
 description: Let a loop choose which offer a checkout shows, judged by the revenue it brings in, and limit who sees offers at all.
 order: 5.3
 ---
@@ -238,7 +238,7 @@ curl -X PUT $QBRIX_BASE_URL/api/v1/loops/checkout-offer/delivery \
 
 A part you leave out keeps its value, so the audience stays as it was. Every customer who had the loop at 10 still has it at 100.
 
-Then try one checkout from end to end, with the code from [the offer step](/docs/checkout-offers#show-the-offer-and-honour-it) saved as `checkout.py`:
+Then try one checkout from end to end, with the code from [the offer step](/docs/checkout-optimization#show-the-offer-and-honour-it) saved as `checkout.py`:
 
 ```python
 from types import SimpleNamespace
@@ -384,7 +384,7 @@ That is what a preview of a returning German customer answers now. Once free shi
 ## Things to get right
 
 - **Honour the price you showed.** The decision is made when the checkout opens, and the customer pays at the end. Keep the offer with the cart and price the order from it. Asking the loop again at payment is a new decision, and can be a different offer.
-- **Different prices for different people is your call.** Whether you may show a discount to some customers and not others depends on your market, your terms and the law where you sell. qbrix doesn't decide that for you. The audience is where you limit it: by country, by first order, or to nobody at all.
+- **Choose who sees offers.** Which customers may get which discount depends on your market, your terms and the law where you sell, so set it on the audience: by country, by first order, or to nobody at all while you look.
 - **Revenue counts discounts, not costs.** Free shipping lowers what an order pays only by the shipping you'd have charged, and nothing in `order-revenue` says what the shipping cost you. If cost matters, report the margin.
 - **A big order is a real outcome.** A few unusually large orders move a value metric more than a few extra purchases move a conversion, so give an offer loop more traffic before you read much into it.
 
