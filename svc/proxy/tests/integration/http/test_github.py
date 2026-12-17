@@ -781,6 +781,33 @@ class TestFollow:
         assert resp.json()["code"] == "GITHUB_UNAVAILABLE"
         assert github.hooks[stored.app_id] == before
 
+    async def test_github_is_asked_once_a_minute_even_when_down(self, api, github):
+        await self._moved(api, github)
+        github.down = True
+        await _read(api)
+        asked = len([r for r in github.requests if r.url.path == "/app/hook/config"])
+
+        await _read(api)
+
+        assert (
+            len([r for r in github.requests if r.url.path == "/app/hook/config"])
+            == asked
+        )
+
+    async def test_never_points_github_at_an_address_it_cant_reach(
+        self, wired_app, api, github, clock
+    ):
+        stored = await self._moved(api, github)
+        before = github.hooks[stored.app_id]
+        wired_app.svc._github_service = _service(
+            wired_app, github, clock, origin="http://localhost:8080"
+        )
+
+        resp = await api.post("/api/v1/github/webhook")
+
+        assert resp.status_code == 503
+        assert github.hooks[stored.app_id] == before
+
     async def test_nothing_to_follow(self, api):
         resp = await api.post("/api/v1/github/webhook")
 

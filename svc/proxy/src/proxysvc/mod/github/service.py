@@ -232,16 +232,14 @@ class GitHubService:
         url = self._hooks.get(app.app_id)
         if url is None:
             try:
-                url = await self._client.hook_url(self._app_jwt(app))
+                url = await self._client.hook_url(self._app_jwt(app)) or ""
             except (GitHubUnavailableError, SecretUnreadableError) as e:
                 logger.warning(
                     f"github webhook address unavailable in tenant {app.tenant_id}: {e}"
                 )
-                return None
-            if url is None:
-                return None
+                url = ""
             self._hooks.insert(app.app_id, url)
-        if url == self.events_url(app.events_token):
+        if not url or url == self.events_url(app.events_token):
             return None
         return host_of(url)
 
@@ -252,8 +250,15 @@ class GitHubService:
             app = await GitHubAppRepository(session, tenant_id).get()
         if app is None:
             raise GitHubNotConnectedError("the workspace hasn't connected github")
+        reason = unreachable_reason(self._origin)
+        if reason is not None:
+            raise GitHubUnavailableError(reason)
         url = self.events_url(app.events_token)
-        await self._client.set_hook_url(self._app_jwt(app), url)
+        try:
+            token = self._app_jwt(app)
+        except SecretUnreadableError as e:
+            raise GitHubUnavailableError(f"the app's key can't be read: {e}") from e
+        await self._client.set_hook_url(token, url)
         self._hooks.insert(app.app_id, url)
         logger.info(
             f"github app {app.slug} in tenant {tenant_id} now sends events to "
