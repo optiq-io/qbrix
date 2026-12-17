@@ -171,7 +171,7 @@ function Body({
         <>
           <div className="flex flex-col">
             <Connection found={found} admin={admin} onDisconnect={() => setAsking(true)} />
-            {confirm ? <div className="mt-3">{confirm}</div> : <ReachLine found={found} />}
+            {confirm ? <div className="mt-3">{confirm}</div> : <ReachLine found={found} admin={admin} />}
             <Repositories found={found} admin={admin} />
           </div>
           <HowItReaches />
@@ -317,8 +317,36 @@ function Connection({ found, admin, onDisconnect }: { found: GitHub; admin: bool
   );
 }
 
-function ReachLine({ found }: { found: GitHub }) {
+function ReachLine({ found, admin }: { found: GitHub; admin: boolean }) {
   const where = reach(found);
+  const queryClient = useQueryClient();
+  const follow = useMutation({
+    mutationFn: githubApi.follow,
+    onSuccess: (read) => queryClient.setQueryData(queryKeys.github, read),
+    onError: () => queryClient.invalidateQueries({ queryKey: queryKeys.github }),
+  });
+  if (where.kind === "moved") {
+    return (
+      <div className="mt-3 mb-4 flex flex-col gap-3">
+        <Notice
+          tone="part"
+          title={where.note}
+          body={
+            admin
+              ? "Pull requests won't reach loops until GitHub sends events here. Point it here to fix that."
+              : "Pull requests won't reach loops until GitHub sends events here. An admin can point it here."
+          }
+        />
+        {admin && (
+          <div>
+            <Button variant="secondary" disabled={follow.isPending} onClick={() => follow.mutate()}>
+              {follow.isPending ? "Pointing GitHub here…" : "Point GitHub here"}
+            </Button>
+          </div>
+        )}
+      </div>
+    );
+  }
   if (where.kind === "unreachable") {
     return (
       <div className="mt-3 mb-4">

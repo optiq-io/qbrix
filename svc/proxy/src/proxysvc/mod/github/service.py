@@ -69,6 +69,7 @@ PULL_REQUEST_ACTIONS = frozenset({"opened", "edited", "reopened", "closed"})
 
 REACH_WINDOW = timedelta(seconds=60)
 REPOSITORIES_TTL_SEC = 60.0
+HOOK_TTL_SEC = 60.0
 TOKEN_MARGIN = timedelta(minutes=1)
 
 
@@ -131,6 +132,7 @@ class GitHubService:
         self._clock = clock
         self._tokens: VTTLCache = VTTLCache(maxsize=1024)
         self._repositories: TTLCache = TTLCache(maxsize=1024, ttl=REPOSITORIES_TTL_SEC)
+        self._hooks: TTLCache = TTLCache(maxsize=1024, ttl=HOOK_TTL_SEC)
 
     @property
     def _origin(self) -> str:
@@ -158,11 +160,13 @@ class GitHubService:
                 session, tenant_id, [app.created_by if app else ""]
             )
             counts = await MentionRepository(session, tenant_id).counts_by_repository()
-        reachable, note = self._reach(app)
+        sends_to = await self._sends_to(app) if app is not None else None
+        reachable, note = self._reach(app, sends_to)
         found: dict = {
             "connected": bool(app and app.installation_id),
             "reachable": reachable,
             "reach_note": note,
+            "sends_to": sends_to,
             "repositories": [],
         }
         if app is None:
@@ -190,13 +194,21 @@ class GitHubService:
         found["repositories"] = await self._repository_list(app, counts)
         return found
 
-    def _reach(self, app: GitHubApp | None) -> tuple[bool | None, str | None]:
+    def _reach(
+        self, app: GitHubApp | None, sends_to: str | None
+    ) -> tuple[bool | None, str | None]:
         """whether github reaches the install: false when the address rules it
-        out or the installation went a minute without an event, true once an
-        event arrived, and None while nothing says either way."""
+        out, github sends the app's events elsewhere, or the installation went
+        a minute without an event; true once an event arrived, and None while
+        nothing says either way."""
         reason = unreachable_reason(self._origin)
         if reason is not None:
             return False, reason
+        if sends_to is not None:
+            return False, (
+                f"GitHub sends this workspace's events to {sends_to}, not "
+                f"{host_of(self._origin)}, where qbrix is now."
+            )
         if app is None:
             return None, None
         if app.last_event_at is not None:
@@ -209,6 +221,50 @@ class GitHubService:
                 "in front of qbrix blocks /api/v1/github/events."
             )
         return None, None
+
+    async def _sends_to(self, app: GitHubApp) -> str | None:
+        """the host github sends the app's events to when it isn't this
+        install's address, as after the public url changed. None when it is,
+        when the address rules github out anyway, or when github couldn't be
+        asked."""
+        if unreachable_reason(self._origin) is not None:
+            return None
+        url = self._hooks.get(app.app_id)
+        if url is None:
+            try:
+                url = await self._client.hook_url(self._app_jwt(app)) or ""
+            except (GitHubUnavailableError, SecretUnreadableError) as e:
+                logger.warning(
+                    f"github webhook address unavailable in tenant {app.tenant_id}: {e}"
+                )
+                url = ""
+            self._hooks.insert(app.app_id, url)
+        if not url or url == self.events_url(app.events_token):
+            return None
+        return host_of(url)
+
+    async def follow(self, tenant_id: str, *, actor: Actor) -> dict:
+        """point the app's events at this install's address as it is now, with
+        the app's own credentials, and read the connection again."""
+        async with get_session() as session:
+            app = await GitHubAppRepository(session, tenant_id).get()
+        if app is None:
+            raise GitHubNotConnectedError("the workspace hasn't connected github")
+        reason = unreachable_reason(self._origin)
+        if reason is not None:
+            raise GitHubUnavailableError(reason)
+        url = self.events_url(app.events_token)
+        try:
+            token = self._app_jwt(app)
+        except SecretUnreadableError as e:
+            raise GitHubUnavailableError(f"the app's key can't be read: {e}") from e
+        await self._client.set_hook_url(token, url)
+        self._hooks.insert(app.app_id, url)
+        logger.info(
+            f"github app {app.slug} in tenant {tenant_id} now sends events to "
+            f"{host_of(url)}, by {actor.user_id}"
+        )
+        return await self.read(tenant_id, admin_id=actor.user_id)
 
     async def _repository_list(
         self, app: GitHubApp, counts: dict[str, tuple[int, datetime]]

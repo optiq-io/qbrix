@@ -70,7 +70,8 @@ class Repository(BaseModel):
 
 class GitHub(BaseModel):
     """the workspace's github connection. reachable is null while nothing
-    says either way, and repositories is null when github couldn't be asked."""
+    says either way, and repositories is null when github couldn't be asked.
+    sends_to is the host github sends events to when it isn't this install's."""
 
     connected: bool
     owner: Optional[str] = None
@@ -79,6 +80,7 @@ class GitHub(BaseModel):
     repositories: Optional[list[Repository]]
     reachable: Optional[bool]
     reach_note: Optional[str] = None
+    sends_to: Optional[str] = None
     manage_url: Optional[str] = None
     install_url: Optional[str] = None
 
@@ -208,6 +210,22 @@ async def disconnect_github(
     result says where the app's owner deletes the app itself."""
     try:
         return await get_proxy_service().github.disconnect(tenant_id, actor=actor)
+    except GitHubNotConnectedError as e:
+        raise GitHubNotConnectedException(str(e))
+    except GitHubUnavailableError as e:
+        raise GitHubUnavailableException(str(e))
+
+
+@router.post("/webhook", status_code=status.HTTP_200_OK, response_model=GitHub)
+async def follow_github(
+    tenant_id: str = Depends(get_current_tenant_id),
+    actor: Actor = Depends(get_person),
+    user=Depends(require_scopes([ADMIN])),
+):
+    """point the app's events at this install's address, as after the public
+    url changed, and read the connection again."""
+    try:
+        return await get_proxy_service().github.follow(tenant_id, actor=actor)
     except GitHubNotConnectedError as e:
         raise GitHubNotConnectedException(str(e))
     except GitHubUnavailableError as e:

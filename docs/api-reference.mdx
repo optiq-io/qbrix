@@ -233,6 +233,7 @@ The lists of people, under `/api/auth`, take `limit` (100 by default) and `offse
 | `DELETE` | `/api/v1/webhook` | admin | [Remove the webhook](#the-webhook) |
 | `GET` | `/api/v1/github` | viewer | [Read the GitHub connection](#github) |
 | `POST` | `/api/v1/github/connect` | admin | [Start connecting GitHub](#github) |
+| `POST` | `/api/v1/github/webhook` | admin | [Point GitHub at this install](#github) |
 | `DELETE` | `/api/v1/github` | admin | [Disconnect GitHub](#github) |
 
 ### People and the workspace
@@ -458,6 +459,8 @@ See [GitHub](/docs/github) for what connecting does. Connecting goes through Git
 <Endpoint method="GET" path="/api/v1/github" description="Whether GitHub is connected, by whom, its repositories, and whether GitHub can reach the install" />
 
 <Endpoint method="POST" path="/api/v1/github/connect" description="Start connecting: the form the console posts to GitHub to create the workspace's own app" />
+
+<Endpoint method="POST" path="/api/v1/github/webhook" description="Point the app's events at this install's current address, after it changed; sends_to in the read names where GitHub sends them until then" />
 
 <Endpoint method="DELETE" path="/api/v1/github" description="Disconnect: uninstall the app and forget its credentials" />
 

@@ -45,6 +45,14 @@ describe("reach", () => {
     expect(reach(connected)).toEqual({ kind: "waiting" });
   });
 
+  it("says where GitHub sends events when it isn't here, before anything else", () => {
+    const note = "GitHub sends this workspace's events to old.example.com, not qbrix.example.com, where qbrix is now.";
+    expect(reach({ ...connected, reachable: false, reach_note: note, sends_to: "old.example.com" })).toEqual({
+      kind: "moved",
+      note,
+    });
+  });
+
   it("is reached once an event arrived", () => {
     expect(reach({ ...connected, reachable: true })).toEqual({ kind: "reached" });
   });
