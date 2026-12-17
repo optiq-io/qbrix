@@ -598,6 +598,19 @@ class TestRefusals:
         (event,) = wired_app.selection_spy.events
         assert event.properties == properties
 
+    async def test_the_limits_follow_the_settings(self, wired_app, api, monkeypatch):
+        monkeypatch.setattr(wired_app.svc._settings, "context_properties_max_keys", 2)
+        loop = await _loop(wired_app, launch=True)
+
+        resp = await _select(
+            api,
+            loop["key"],
+            {"unit": "user-42", "properties": {"a": 1, "b": 2, "c": 3}},
+        )
+
+        assert resp.status_code == 400
+        assert "at most 2 properties" in resp.json()["detail"]
+
     async def test_an_unknown_loop_is_not_found_and_not_counted(self, wired_app, api):
         resp = await _select(api, "nothing")
         await _settled(wired_app)

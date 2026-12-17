@@ -118,6 +118,24 @@ class TestDeployedTopology:
         }
 
 
+class TestStreamCap:
+    def test_unset_or_blank_is_the_default(self, monkeypatch):
+        monkeypatch.delenv("SOME_STREAM_MAX_LEN", raising=False)
+        assert topology.stream_cap("SOME_STREAM_MAX_LEN", 10) == 10
+        monkeypatch.setenv("SOME_STREAM_MAX_LEN", " ")
+        assert topology.stream_cap("SOME_STREAM_MAX_LEN", 10) == 10
+
+    def test_a_set_value_wins(self, monkeypatch):
+        monkeypatch.setenv("SOME_STREAM_MAX_LEN", "50000")
+        assert topology.stream_cap("SOME_STREAM_MAX_LEN", 10) == 50_000
+
+    @pytest.mark.parametrize("raw", ["0", "-5", "lots", "1.5"])
+    def test_a_bad_value_refuses_to_start(self, monkeypatch, raw):
+        monkeypatch.setenv("SOME_STREAM_MAX_LEN", raw)
+        with pytest.raises(ValueError, match="SOME_STREAM_MAX_LEN"):
+            topology.stream_cap("SOME_STREAM_MAX_LEN", 10)
+
+
 class TestMemoryBudget:
     """redis runs noeviction, so a stream at its cap that doesn't fit refuses
     every write instead of trimming. bytes per entry are redis MEMORY USAGE at
