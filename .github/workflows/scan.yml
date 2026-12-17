@@ -4,12 +4,19 @@ on:
   schedule:
     - cron: '0 6 * * 1'
   workflow_dispatch:
+  workflow_run:
+    workflows: ['Build and Push']
+    types: [completed]
 
 permissions: {}
 
 jobs:
   scan:
     name: scan (${{ matrix.service }}:${{ matrix.tag }})
+    if: >-
+      github.event_name != 'workflow_run' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push')
     runs-on: ubuntu-latest
     permissions:
       contents: read
