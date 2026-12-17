@@ -1,10 +1,10 @@
 ---
-title: Prompts and models
-description: Let a loop choose the prompt and model that answer each request, and learn from whether people accept the answers.
+title: Agent optimization
+description: Let loops choose the model, prompt and tools your agent uses, on every request or at every step of a workflow, and learn from whether people accept the answers.
 order: 5.2
 ---
 
-This guide builds a loop that chooses, on every support question, which model and prompt write the answer, and learns from whether the customer accepts it.
+An agent's answer depends on the model that runs it, the prompt it follows and the tools it may call. This guide builds a loop that chooses, on every support question, which model and prompt write the answer, and learns from whether the customer accepts it. Then it splits an agent into [several steps](#several-steps-in-one-workflow), each chosen by its own loop and all learning from the same feedback.
 
 ## Before you start
 
@@ -43,7 +43,7 @@ curl -X POST $QBRIX_BASE_URL/api/v1/metrics \
 
 ## Create the loop
 
-Each option's `config` is what your handler needs to make the call: the model, the prompt version and the settings that go with them.
+Each option's `config` is what your handler needs to make the call: the model, the prompt version, the tools and the settings that go with them.
 
 ```bash
 curl -X POST $QBRIX_BASE_URL/api/v1/loops \
@@ -80,6 +80,7 @@ The loop starts as a draft, with Spinoza as its [engine](/docs/engines). `curren
 |---|---|
 | `model` | The model id your provider takes. Keep the exact id, not a family name, so an option always means the same model. |
 | `prompt` | A version name for a template that lives in your code. A new wording is a new version and a new option, never an edit under the same name. |
+| `tools` | The names of the tools the agent may call, when they differ between options. The tools themselves stay in your code, like the prompts. |
 | `temperature`, and any other setting | Everything that changes the answer. A setting left out of the config can drift without the loop knowing. |
 
 Put a version name in the config rather than the prompt text. The template stays reviewed and tested in your code, the config stays small, and the loop's history shows which version each option served.
@@ -292,12 +293,158 @@ A loop keeps deciding for as long as the choice is in your product. When you wan
 
 </Steps>
 
+## Several steps in one workflow
+
+An agent often makes more than one choice you want to tune: which model runs it, which tools it may call, which instructions it follows. You could put every combination in one loop, but two models, two toolsets and two prompts make eight options, and each one needs its share of questions before the loop can tell it apart. Instead, make each choice its own loop, all improving the same metric, and send one event that credits them all.
+
+### A loop per step
+
+Create one loop for each choice, each with `answer-accepted` as its metric:
+
+```bash
+curl -X POST $QBRIX_BASE_URL/api/v1/loops \
+  -H "Authorization: Bearer $QBRIX_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "Agent tools",
+    "purpose": "the tools the support agent may call",
+    "metric": "answer-accepted",
+    "options": [
+      {"key": "docs", "name": "Help centre search", "config": {"tools": ["search_docs"]}},
+      {"key": "docs-orders", "name": "Search and order lookup", "config": {"tools": ["search_docs", "get_order"]}}
+    ],
+    "fallback": "docs"
+  }'
+```
+
+| Loop | Options | Fallback |
+|---|---|---|
+| `agent-model` | `large` (`model-large`), `small` (`model-small`) | `large` |
+| `agent-tools` | `docs` (`search_docs`), `docs-orders` (`search_docs`, `get_order`) | `docs` |
+| `agent-prompt` | `v1` (`support-v1`), `steps` (`support-steps-v1`) | `v1` |
+
+Each loop has its own fallback, rollout and audience, so you can launch one step at a time.
+
+### Select every step, keep one token
+
+Call `select` for each loop before the agent runs, and build the agent from the three configs. Join the `request_id`s with a dot: that string is a decisions token, and it goes back with the answer the way a single `request_id` did.
+
+<CodeTabs>
+<CodeTab label="python">
+```python
+STEPS = {
+    "agent-model": {"key": "large", "config": {"model": "model-large"}},
+    "agent-tools": {"key": "docs", "config": {"tools": ["search_docs"]}},
+    "agent-prompt": {"key": "v1", "config": {"prompt": "support-v1"}},
+}
+
+
+def run_agent(model: str, tools: list[str], prompt: str) -> str:
+    return f"[{model} with {', '.join(tools)}] {prompt[:40]}..."
+
+
+def agent_answer(user_id: str, question: str) -> dict:
+    decisions = [
+        client.select(loop, context={"unit": user_id}, settings={"offline": offline, "timeout": 0.3})
+        for loop, offline in STEPS.items()
+    ]
+    config = {}
+    for decision in decisions:
+        config.update(decision.option.config)
+    prompt = PROMPTS[config["prompt"]].format(question=question)
+    text = run_agent(config["model"], config["tools"], prompt)
+    token = ".".join(d.request_id for d in decisions if d.request_id)
+    return {"answer": text, "decisions": token or None}
+```
+</CodeTab>
+<CodeTab label="typescript">
+```typescript
+const STEPS = {
+  "agent-model": { key: "large", config: { model: "model-large" } },
+  "agent-tools": { key: "docs", config: { tools: ["search_docs"] } },
+  "agent-prompt": { key: "v1", config: { prompt: "support-v1" } },
+};
+
+async function runAgent(model: string, tools: string[], prompt: string): Promise<string> {
+  return `[${model} with ${tools.join(", ")}] ${prompt.slice(0, 40)}...`;
+}
+
+export async function agentAnswer(userId: string, question: string) {
+  const decisions = await Promise.all(
+    Object.entries(STEPS).map(([loop, offline]) =>
+      qbrix.select(loop, { unit: userId }, { offline, timeout: 300 }),
+    ),
+  );
+  const config = Object.assign({}, ...decisions.map((d) => d.option!.config)) as {
+    model: string;
+    tools: string[];
+    prompt: string;
+  };
+  const prompt = PROMPTS[config.prompt].replace("{question}", question);
+  const text = await runAgent(config.model, config.tools, prompt);
+  const token = decisions.map((d) => d.requestId).filter(Boolean).join(".");
+  return { answer: text, decisions: token || null };
+}
+```
+</CodeTab>
+</CodeTabs>
+
+- **Every step gets its own offline option,** so an outage runs the agent you ran before the loops.
+- **A step that served its fallback has no `request_id`,** and is left out of the token. When no step has one, there is nothing to credit.
+- **A token holds up to 50 decisions.**
+
+### Report the feedback once
+
+Send the feedback with `track` and the token. One event credits the decision of every loop in it that improves the metric:
+
+<CodeTabs>
+<CodeTab label="python">
+```python
+def agent_feedback(decisions: str | None, accepted: bool, feedback_id: str) -> None:
+    if decisions:
+        client.track("answer-accepted", 1 if accepted else 0, decisions=decisions, id=feedback_id)
+```
+</CodeTab>
+<CodeTab label="typescript">
+```typescript
+export async function agentFeedback(decisions: string | null, accepted: boolean, feedbackId: string) {
+  if (decisions) await qbrix.track("answer-accepted", accepted ? 1 : 0, { decisions, id: feedbackId });
+}
+```
+</CodeTab>
+</CodeTabs>
+
+The answer to `track` says how many decisions the event credited: `{"credited": 3}` when all three steps were live. See [the decisions token](/docs/metrics-and-outcomes#events-from-anywhere-track).
+
+### What each loop learns
+
+Each loop has its own results. After about 5,400 questions in simulated traffic, where the large model, the order lookup and the step-by-step prompt each raised the hidden acceptance rate on their own, by 10, 12 and 8 points:
+
+| Loop | Share of answers | Accepted, with its range |
+|---|---|---|
+| `agent-model` | `large` 84%, `small` 16% | `large` 51% (48 to 55), `small` 39% (36 to 42) |
+| `agent-tools` | `docs-orders` 83%, `docs` 17% | `docs-orders` 53% (49 to 56), `docs` 38% (35 to 42) |
+| `agent-prompt` | `steps` 84%, `v1` 16% | `steps` 48% (44 to 51), `v1` 43% (40 to 46) |
+
+- **Every feedback event credited all three decisions,** so each loop learned from every answer, not from a third of them.
+- **The three loops together served the best combination,** the large model with the order lookup and the step-by-step prompt, to 3,668 of the last 4,000 questions: nine in ten, without a loop for the combination.
+- **The smallest difference is the slowest to show.** The prompt's ranges still touch, so `steps` gets most answers while `v1` is asked now and then, until the ranges part.
+
+### When steps depend on each other
+
+Each loop learns which of its options does best across whatever the other loops chose. That is right when each choice helps or hurts on its own: the order lookup helps whichever model runs the agent. It is wrong when a choice only works with another one, such as a prompt written for one model's tool-calling format. Separate loops would score that prompt by its average over both models, and never learn the pairing.
+
+- **Choices that help on their own:** a loop each, all on the same metric.
+- **Choices that only make sense together:** one loop, whose options are the pairs, such as `{"model": "model-large", "prompt": "large-tools-v1"}` and `{"model": "model-small", "prompt": "small-tools-v1"}`.
+
+You can mix the two: one loop for the model and prompt pair, another for the tools.
+
 ## Keeping options comparable
 
 The loop compares options on the same questions and the same metric, so an option should differ only in what you mean to compare.
 
 - **Change one thing per option where you can.** `small-steps` and `large-steps` share a prompt, and `large-steps` and `current` share a model, so the results say whether the model or the prompt made the difference.
-- **Give every option the same tools, context and limits.** An option that gets the customer's order history and one that doesn't are comparing data, not prompts.
+- **Give every option the same tools, context and limits, unless they are what you compare.** An option that gets the customer's order history and one that doesn't are comparing data, not prompts. To compare tools, make the tools the option, as in [several steps](#several-steps-in-one-workflow).
 - **Keep answers in the same place and shape.** If one option's answer is twice as long, the button sits further down the page, and fewer people reach it.
 - **A changed option is a new option.** Rewording `support-steps-v1` in place mixes two prompts under one name. Add `support-steps-v2` as an option with a [new cycle](/docs/loops#a-new-cycle), which learns afresh while the earlier cycle stays readable.
 - **Keep the count small.** Every option needs its share of questions before the loop can tell it apart. Three or four that differ clearly learn faster than eight that overlap.
