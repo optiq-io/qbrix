@@ -43,6 +43,7 @@ def _make_user_record(plan_tier="free", **overrides):
         "is_active": True,
         "email_verified": False,
         "email_verified_at": None,
+        "token_version": 0,
         "created_at": datetime(2024, 1, 1),
         "updated_at": datetime(2024, 1, 1),
     }
@@ -500,7 +501,9 @@ class TestAuthServiceChangePassword:
     @pytest.mark.asyncio
     @patch("proxysvc.mod.auth.service.get_session")
     @patch("proxysvc.mod.auth.service.bcrypt")
-    async def test_change_password_success(self, mock_bcrypt, mock_get_session):
+    async def test_change_password_success(
+        self, mock_bcrypt, mock_get_session, auth_service
+    ):
         mock_bcrypt.checkpw.return_value = True
         mock_bcrypt.gensalt.return_value = b"$2b$12$salt"
         mock_bcrypt.hashpw.return_value = b"$2b$12$newhash"
@@ -515,16 +518,17 @@ class TestAuthServiceChangePassword:
         mock_repo.update = AsyncMock()
 
         with patch("proxysvc.mod.auth.service.UserRepository", return_value=mock_repo):
-            result = await AuthService.change_password("u-1", "oldpass", "newpass")
+            result = await auth_service.change_password("u-1", "oldpass", "newpass")
 
-        assert result is True
+        assert result["id"] == "u-1"
         mock_repo.update.assert_called_once()
+        mock_repo.bump_token_version.assert_awaited_once_with(user)
 
     @pytest.mark.asyncio
     @patch("proxysvc.mod.auth.service.get_session")
     @patch("proxysvc.mod.auth.service.bcrypt")
     async def test_change_password_wrong_current_raises(
-        self, mock_bcrypt, mock_get_session
+        self, mock_bcrypt, mock_get_session, auth_service
     ):
         mock_bcrypt.checkpw.return_value = False
 
@@ -540,11 +544,11 @@ class TestAuthServiceChangePassword:
             with pytest.raises(
                 IncorrectPasswordError, match="current password is incorrect"
             ):
-                await AuthService.change_password("u-1", "wrongpass", "newpass")
+                await auth_service.change_password("u-1", "wrongpass", "newpass")
 
     @pytest.mark.asyncio
     @patch("proxysvc.mod.auth.service.get_session")
-    async def test_change_password_user_not_found(self, mock_get_session):
+    async def test_change_password_user_not_found(self, mock_get_session, auth_service):
         mock_session = AsyncMock()
         mock_get_session.return_value.__aenter__ = AsyncMock(return_value=mock_session)
         mock_get_session.return_value.__aexit__ = AsyncMock(return_value=False)
@@ -553,9 +557,9 @@ class TestAuthServiceChangePassword:
         mock_repo.get = AsyncMock(return_value=None)
 
         with patch("proxysvc.mod.auth.service.UserRepository", return_value=mock_repo):
-            result = await AuthService.change_password("u-1", "pass", "newpass")
+            result = await auth_service.change_password("u-1", "pass", "newpass")
 
-        assert result is False
+        assert result is None
 
 
 class TestAuthServicePermissions:
@@ -731,6 +735,9 @@ class TestAuthServicePasswordReset:
         mock_redis_client.client.getdel.assert_awaited_once_with(
             "qbrix:password_reset:tok-1"
         )
+        mock_repo.bump_token_version.assert_awaited_once_with(
+            mock_repo.update.return_value
+        )
 
     @pytest.mark.asyncio
     @patch("proxysvc.mod.auth.service.get_session")
@@ -748,6 +755,7 @@ class TestAuthServicePasswordReset:
             result = await auth_service.reset_password("tok-1", "new-pw-1")
 
         assert result is False
+        mock_repo.bump_token_version.assert_not_awaited()
 
 
 class TestAuthServiceEmailVerification:

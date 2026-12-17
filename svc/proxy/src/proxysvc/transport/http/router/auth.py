@@ -191,6 +191,13 @@ class ChangePasswordRequest(BaseModel):
     new_password: str
 
 
+class ChangePasswordResponse(BaseModel):
+    message: str
+    access_token: str
+    refresh_token: str
+    token_type: str = "bearer"
+
+
 class DeleteAccountRequest(BaseModel):
     password: str
 
@@ -327,6 +334,13 @@ async def refresh_access_token(body: RefreshTokenRequest):
     return RefreshTokenResponse(access_token=access_token)
 
 
+@router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
+async def logout(user=Depends(get_current_user)) -> None:
+    """end every session the user holds: their refresh tokens stop working, in
+    every browser. access tokens already issued run out on their own."""
+    await operator.auth_operator.revoke_sessions(user.id)
+
+
 @router.get("/profile", status_code=status.HTTP_200_OK, response_model=UserResponse)
 async def get_user_profile(user=Depends(get_current_user)):
     return _user_response(user, usage=await _tenant_usage(user.tenant_id))
@@ -450,23 +464,32 @@ async def update_profile(
         raise InternalServerException("failed to update profile")
 
 
-@router.post("/change-password", status_code=status.HTTP_200_OK)
+@router.post(
+    "/change-password",
+    status_code=status.HTTP_200_OK,
+    response_model=ChangePasswordResponse,
+)
 async def change_password(
     body: ChangePasswordRequest,
     user=Depends(get_current_active_user),
 ):
-    """change current user password."""
+    """change current user password. every other session ends; the caller gets
+    new tokens so this one carries on."""
     try:
-        success = await operator.auth_operator.change_password(
+        updated = await operator.auth_operator.change_password(
             user_id=user.id,
             current_password=body.current_password,
             new_password=body.new_password,
         )
-        if not success:
+        if updated is None:
             raise UnauthorizedException("invalid current password")
 
         logger.info(f"password changed for user {user.id}")
-        return {"message": "password updated"}
+        return ChangePasswordResponse(
+            message="password updated",
+            access_token=operator.token_operator.create_access_token(updated),
+            refresh_token=operator.token_operator.create_refresh_token(updated),
+        )
     except IncorrectPasswordError as e:
         raise IncorrectPasswordException(str(e))
     except UnauthorizedException:

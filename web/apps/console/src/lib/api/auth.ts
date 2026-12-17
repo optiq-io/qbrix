@@ -8,6 +8,7 @@ import type {
   User,
   UpdateProfileRequest,
   ChangePasswordRequest,
+  ChangePasswordResponse,
   DeleteAccountRequest,
   Workspace,
   UpdateWorkspaceRequest,
@@ -49,7 +50,12 @@ export const auth = {
   },
 
   async logout(): Promise<void> {
-    clearTokens();
+    try {
+      await apiFetch<void>("/auth/logout", { method: "POST" });
+    } catch {
+    } finally {
+      clearTokens();
+    }
   },
 
   async profile(): Promise<User> {
@@ -64,10 +70,11 @@ export const auth = {
   },
 
   async changePassword(data: ChangePasswordRequest): Promise<void> {
-    return apiFetch<void>("/auth/change-password", {
+    const res = await apiFetch<ChangePasswordResponse>("/auth/change-password", {
       method: "POST",
       body: JSON.stringify(data),
     });
+    storeTokens(res.access_token, res.refresh_token);
   },
 
   async deleteAccount(data: DeleteAccountRequest): Promise<void> {
