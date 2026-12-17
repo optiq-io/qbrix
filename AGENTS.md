@@ -262,7 +262,8 @@ connection only; which stream a publisher or consumer uses is passed explicitly.
 - Joining a group not declared on the spec fails at construction.
 - Stream names, groups and start positions are not configurable, because a
   publisher and consumer configured separately drift into silence rather than
-  fail. Only `*_CONSUMER_NAME` (replica identity) is.
+  fail. Only `*_CONSUMER_NAME` (replica identity) and the caps
+  (`*_STREAM_MAX_LEN`, one variable every service shares) are.
 
 **Consumer loop** (`qbrixstore/stream/worker.py`): `StreamWorker` is the one loop
 (create the group → reclaim the PEL → read → batch → handler → ack) that trace
@@ -507,4 +508,6 @@ are the reference. The ones that change behaviour most:
 | `PROXY_TRUSTED_PROXY_HOPS`, `PROXY_TRUST_CLOUDFRONT_HEADER` | how the pre-auth limiter finds the client IP |
 | `{SERVICE}_SHUTDOWN_GRACE_SEC` | drain budget on shutdown (default `20`) |
 | `*_CONSUMER_NAME` | stream consumer identity; must differ per replica |
+| `SELECTION_STREAM_MAX_LEN`, `EVENT_STREAM_MAX_LEN`, `MILESTONE_STREAM_MAX_LEN` | stream caps, shared by every service; all three full must fit Redis (`TestMemoryBudget`) |
+| `PROXY_CONTEXT_PROPERTIES_MAX_*`, `PROXY_CONTEXT_PROPERTY_NAME_MAX_LENGTH` | how big a select's `context.properties` may be; raising them grows every selection entry |
 | `LOG_FORMAT`, `{SERVICE}_LOG_LEVEL`, `LOG_LEVEL` | logging |

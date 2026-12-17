@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 from dataclasses import dataclass
 from dataclasses import field
 from typing import Mapping
@@ -16,6 +17,21 @@ from qbrixstore.event import SelectionEvent
 # whatever history the stream still holds. only applies at group creation; an
 # existing group keeps its own position.
 DEFAULT_START_ID = "0"
+
+
+def stream_cap(variable: str, default: int) -> int:
+    """a stream's cap from the environment: one shared variable, not a
+    per-service setting, because its publisher and its consumers must agree."""
+    raw = os.environ.get(variable)
+    if raw is None or not raw.strip():
+        return default
+    try:
+        value = int(raw)
+    except ValueError:
+        raise ValueError(f"{variable} must be a whole number, got {raw!r}") from None
+    if value <= 0:
+        raise ValueError(f"{variable} must be positive, got {value}")
+    return value
 
 
 # eq=False: registry entries are singletons, so identity is the right identity,
@@ -78,7 +94,7 @@ SELECTION = StreamSpec(
     name="qbrix:selection",
     event=SelectionEvent,
     groups=frozenset({"trace", "metering"}),
-    max_len=200_000,
+    max_len=stream_cap("SELECTION_STREAM_MAX_LEN", 120_000),
     # a fresh metering group starts at the tail: pre-subscription backlog is
     # unbillable, and stripe rejects events >35 days old, which would wedge the
     # ack-after-emit consumer.
@@ -89,14 +105,14 @@ EVENT = StreamSpec(
     name="qbrix:event",
     event=MetricEvent,
     groups=frozenset({"trace"}),
-    max_len=100_000,
+    max_len=stream_cap("EVENT_STREAM_MAX_LEN", 100_000),
 )
 
 MILESTONE = StreamSpec(
     name="qbrix:milestone",
     event=MilestoneEvent,
     groups=frozenset({"trace"}),
-    max_len=10_000,
+    max_len=stream_cap("MILESTONE_STREAM_MAX_LEN", 10_000),
 )
 
 ALL: tuple[StreamSpec, ...] = (SELECTION, EVENT, MILESTONE)

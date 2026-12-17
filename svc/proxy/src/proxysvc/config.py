@@ -38,6 +38,12 @@ class ProxySettings(GrpcSettings):
 
     runenv: str = "prod"
 
+    # every property rides the shared selection stream, so raising these
+    # means lowering SELECTION_STREAM_MAX_LEN or giving redis more memory
+    context_properties_max_keys: int = Field(default=64, gt=0)
+    context_property_name_max_length: int = Field(default=64, gt=0)
+    context_properties_max_bytes: int = Field(default=2048, gt=0)
+
     grpc_port: int = 50050
     grpc_server_thread_pool_size: int = 100
 

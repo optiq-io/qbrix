@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import time
 import uuid
 from datetime import datetime
@@ -40,7 +41,7 @@ logger = get_logger(__name__)
 UNIT_MAX_LENGTH = 256
 
 
-def _check_context(unit: Any, properties: Any) -> dict:
+def _check_context(unit: Any, properties: Any, settings: ProxySettings) -> dict:
     if not isinstance(unit, str) or not unit.strip():
         raise DecisionContextError(
             "context.unit is required: the id of who or what sees the decision, "
@@ -54,6 +55,24 @@ def _check_context(unit: Any, properties: Any) -> dict:
         return {}
     if not isinstance(properties, dict):
         raise DecisionContextError("context.properties must be an object")
+    max_keys = settings.context_properties_max_keys
+    if len(properties) > max_keys:
+        raise DecisionContextError(
+            f"context.properties holds at most {max_keys} properties, "
+            f"got {len(properties)}"
+        )
+    max_name = settings.context_property_name_max_length
+    for key in properties:
+        if len(key) > max_name:
+            raise DecisionContextError(
+                f"a property name is at most {max_name} characters, got {len(key)}"
+            )
+    max_bytes = settings.context_properties_max_bytes
+    size = len(json.dumps(properties, separators=(",", ":"), default=str).encode())
+    if size > max_bytes:
+        raise DecisionContextError(
+            f"context.properties is at most {max_bytes} bytes as json, got {size}"
+        )
     return properties
 
 
@@ -155,7 +174,7 @@ class LoopSelectService:
         *,
         source: str | None = None,
     ) -> dict:
-        properties = _check_context(unit, properties)
+        properties = _check_context(unit, properties, self._settings)
         route = await self._routes.get(tenant_id, loop)
         if route is None:
             raise LoopNotFoundError(f"no loop with the key or id {loop!r}")
@@ -200,7 +219,7 @@ class LoopSelectService:
         choose, so it is left out; the exclusion names the part of the
         delivery a request falls outside of, and defaults the declared
         properties the engine would learn as their default."""
-        properties = _check_context(unit, properties)
+        properties = _check_context(unit, properties, self._settings)
         route = await self._routes.get(tenant_id, loop)
         if route is None:
             raise LoopNotFoundError(f"no loop with the key or id {loop!r}")

@@ -546,6 +546,18 @@ class TestRefusals:
             ({"unit": 42}, "context.unit is required"),
             ({"unit": "u" * 257}, "at most 256 characters"),
             ({"unit": "user-42", "properties": [1, 2]}, "must be an object"),
+            (
+                {"unit": "user-42", "properties": {f"p{i}": 1 for i in range(65)}},
+                "at most 64 properties",
+            ),
+            (
+                {"unit": "user-42", "properties": {"p" * 65: 1}},
+                "a property name is at most 64 characters",
+            ),
+            (
+                {"unit": "user-42", "properties": {"note": "x" * 2048}},
+                "at most 2048 bytes as json",
+            ),
         ],
     )
     async def test_a_bad_context_names_the_problem(
@@ -558,6 +570,46 @@ class TestRefusals:
         assert resp.status_code == 400
         assert resp.json()["code"] == "INVALID_CONTEXT"
         assert names in resp.json()["detail"]
+
+    async def test_an_oversized_context_records_no_decision(self, wired_app, api):
+        loop = await _loop(wired_app, launch=True)
+        wired_app.selection_spy.events.clear()
+
+        resp = await _select(
+            api, loop["key"], {"unit": "user-42", "properties": {"note": "x" * 9000}}
+        )
+        await _settled(wired_app)
+
+        assert resp.status_code == 400
+        assert wired_app.selection_spy.events == []
+
+    async def test_properties_at_the_cap_are_recorded(self, wired_app, api):
+        loop = await _loop(wired_app, launch=True)
+        _motor_chooses(wired_app, 0)
+        wired_app.selection_spy.events.clear()
+        properties = {f"p{i:02d}": "v" * 20 for i in range(64)}
+
+        resp = await _select(
+            api, loop["key"], {"unit": "user-42", "properties": properties}
+        )
+        await _settled(wired_app)
+
+        assert resp.status_code == 200
+        (event,) = wired_app.selection_spy.events
+        assert event.properties == properties
+
+    async def test_the_limits_follow_the_settings(self, wired_app, api, monkeypatch):
+        monkeypatch.setattr(wired_app.svc._settings, "context_properties_max_keys", 2)
+        loop = await _loop(wired_app, launch=True)
+
+        resp = await _select(
+            api,
+            loop["key"],
+            {"unit": "user-42", "properties": {"a": 1, "b": 2, "c": 3}},
+        )
+
+        assert resp.status_code == 400
+        assert "at most 2 properties" in resp.json()["detail"]
 
     async def test_an_unknown_loop_is_not_found_and_not_counted(self, wired_app, api):
         resp = await _select(api, "nothing")

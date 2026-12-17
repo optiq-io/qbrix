@@ -96,7 +96,7 @@ class TestDeployedTopology:
         assert spec.name == "qbrix:selection"
         assert spec.event is SelectionEvent
         assert spec.groups == frozenset({"trace", "metering"})
-        assert spec.max_len == 200_000
+        assert spec.max_len == 120_000
         assert spec.delete_on_ack is False
         assert spec.start_id("metering") == "$"
         assert spec.start_id("trace") == "0"
@@ -118,15 +118,34 @@ class TestDeployedTopology:
         }
 
 
+class TestStreamCap:
+    def test_unset_or_blank_is_the_default(self, monkeypatch):
+        monkeypatch.delenv("SOME_STREAM_MAX_LEN", raising=False)
+        assert topology.stream_cap("SOME_STREAM_MAX_LEN", 10) == 10
+        monkeypatch.setenv("SOME_STREAM_MAX_LEN", " ")
+        assert topology.stream_cap("SOME_STREAM_MAX_LEN", 10) == 10
+
+    def test_a_set_value_wins(self, monkeypatch):
+        monkeypatch.setenv("SOME_STREAM_MAX_LEN", "50000")
+        assert topology.stream_cap("SOME_STREAM_MAX_LEN", 10) == 50_000
+
+    @pytest.mark.parametrize("raw", ["0", "-5", "lots", "1.5"])
+    def test_a_bad_value_refuses_to_start(self, monkeypatch, raw):
+        monkeypatch.setenv("SOME_STREAM_MAX_LEN", raw)
+        with pytest.raises(ValueError, match="SOME_STREAM_MAX_LEN"):
+            topology.stream_cap("SOME_STREAM_MAX_LEN", 10)
+
+
 class TestMemoryBudget:
     """redis runs noeviction, so a stream at its cap that doesn't fit refuses
     every write instead of trimming. bytes per entry are redis MEMORY USAGE at
-    the widest context (64 dims), measured on redis 7.4, and a metric event is measured with a 256-character
-    unit and id."""
+    the widest context (64 dims), measured on redis 7.4. a selection is measured
+    with a 256-character unit and properties at their cap (64 keys, 2 KiB of
+    json), and a metric event with a 256-character unit and id."""
 
     MAXMEMORY = 1024**3
     WORST_BYTES_PER_ENTRY = {
-        topology.SELECTION: 1_930,
+        topology.SELECTION: 5_460,
         topology.EVENT: 1_030,
         topology.MILESTONE: 450,
     }

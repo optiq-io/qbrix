@@ -84,6 +84,16 @@ Compose and Helm set `PROXY_CONSOLE_URL` for you: Compose from `CONSOLE_URL` in 
 
 Both must be at least `1`, and the API won't start otherwise.
 
+### Decisions
+
+| Variable | Default | Description |
+|---|---|---|
+| `PROXY_CONTEXT_PROPERTIES_MAX_KEYS` | `64` | Most properties a select's `context.properties` may hold |
+| `PROXY_CONTEXT_PROPERTY_NAME_MAX_LENGTH` | `64` | Longest property name, in characters |
+| `PROXY_CONTEXT_PROPERTIES_MAX_BYTES` | `2048` | Largest `context.properties`, in bytes of compact JSON |
+
+Every decision carries its properties through Redis on the way to the ledger. Raising these limits makes each decision bigger there, so lower `SELECTION_STREAM_MAX_LEN` or give Redis more memory to match.
+
 ### Environment
 
 | Variable | Default | Description |
@@ -154,6 +164,11 @@ With the defaults, a conversion changes decisions about a minute after it is rep
 | `LOG_LEVEL` | `INFO` | `DEBUG`, `INFO`, `WARNING`, `ERROR` or `CRITICAL`. `{SERVICE}_LOG_LEVEL` overrides it for one service, such as `MOTOR_LOG_LEVEL` |
 | `LOG_FORMAT` | `text` | `json` for structured logs, `text` for people |
 | `SENTRY_DSN` | unset | Send errors to Sentry. `{SERVICE}_SENTRY_DSN` overrides it for one service. Unset sends nothing |
+| `SELECTION_STREAM_MAX_LEN` | `120000` | Most decisions Redis holds for the ledger. Set the same value on every service |
+| `EVENT_STREAM_MAX_LEN` | `100000` | Most outcomes and events Redis holds for the ledger. Set the same value on every service |
+| `MILESTONE_STREAM_MAX_LEN` | `10000` | Most milestones Redis holds for the ledger. Set the same value on every service |
+
+The stream caps bound how far the ledger writer can fall behind before the oldest entries are dropped. Redis runs without eviction, so the three streams, full, have to fit in its memory with room for what qbrix learns: at the defaults they take about 760 MB of the 1 GB the quickstart and the chart give Redis.
 
 ## Next steps
 

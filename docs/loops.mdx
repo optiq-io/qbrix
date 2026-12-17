@@ -62,7 +62,7 @@ curl -X POST $QBRIX_BASE_URL/api/v1/select \
 ```
 
 - **`unit`** is required: who or what sees the decision, such as a visitor, a session or an account, at most 256 characters. Keep it stable for as long as an outcome can arrive.
-- **`properties`** is an object with what your app knows about the request. Every property is recorded with the decision and can be used in the [audience](#conditions).
+- **`properties`** is an object with what your app knows about the request. Every property is recorded with the decision and can be used in the [audience](#conditions). By default it holds at most 64 properties, each name at most 64 characters, and at most 2 KB as JSON; a self-hosted install can [change these](/docs/configuration#decisions).
 - **`option`** is what to show. Render it from its `config`.
 - **`request_id`**, `metric` and `window_seconds` come with a decision: send the `request_id` back with its [outcome](/docs/metrics-and-outcomes#outcomes) within `window_seconds`. A fallback answer has none of them:
 
