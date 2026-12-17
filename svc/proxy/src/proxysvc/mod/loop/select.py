@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import time
 import uuid
 from datetime import datetime
@@ -38,6 +39,9 @@ from proxysvc.transport.grpc.client import MotorClient
 logger = get_logger(__name__)
 
 UNIT_MAX_LENGTH = 256
+PROPERTIES_MAX_KEYS = 64
+PROPERTY_KEY_MAX_LENGTH = 64
+PROPERTIES_MAX_BYTES = 2048
 
 
 def _check_context(unit: Any, properties: Any) -> dict:
@@ -54,6 +58,23 @@ def _check_context(unit: Any, properties: Any) -> dict:
         return {}
     if not isinstance(properties, dict):
         raise DecisionContextError("context.properties must be an object")
+    if len(properties) > PROPERTIES_MAX_KEYS:
+        raise DecisionContextError(
+            f"context.properties holds at most {PROPERTIES_MAX_KEYS} properties, "
+            f"got {len(properties)}"
+        )
+    for key in properties:
+        if len(key) > PROPERTY_KEY_MAX_LENGTH:
+            raise DecisionContextError(
+                f"a property name is at most {PROPERTY_KEY_MAX_LENGTH} characters, "
+                f"got {len(key)}"
+            )
+    size = len(json.dumps(properties, separators=(",", ":"), default=str).encode())
+    if size > PROPERTIES_MAX_BYTES:
+        raise DecisionContextError(
+            f"context.properties is at most {PROPERTIES_MAX_BYTES} bytes as json, "
+            f"got {size}"
+        )
     return properties
 
 

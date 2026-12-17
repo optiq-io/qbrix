@@ -78,7 +78,7 @@ SELECTION = StreamSpec(
     name="qbrix:selection",
     event=SelectionEvent,
     groups=frozenset({"trace", "metering"}),
-    max_len=200_000,
+    max_len=120_000,
     # a fresh metering group starts at the tail: pre-subscription backlog is
     # unbillable, and stripe rejects events >35 days old, which would wedge the
     # ack-after-emit consumer.

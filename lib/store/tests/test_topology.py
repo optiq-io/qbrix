@@ -96,7 +96,7 @@ class TestDeployedTopology:
         assert spec.name == "qbrix:selection"
         assert spec.event is SelectionEvent
         assert spec.groups == frozenset({"trace", "metering"})
-        assert spec.max_len == 200_000
+        assert spec.max_len == 120_000
         assert spec.delete_on_ack is False
         assert spec.start_id("metering") == "$"
         assert spec.start_id("trace") == "0"
@@ -121,12 +121,13 @@ class TestDeployedTopology:
 class TestMemoryBudget:
     """redis runs noeviction, so a stream at its cap that doesn't fit refuses
     every write instead of trimming. bytes per entry are redis MEMORY USAGE at
-    the widest context (64 dims), measured on redis 7.4, and a metric event is measured with a 256-character
-    unit and id."""
+    the widest context (64 dims), measured on redis 7.4. a selection is measured
+    with a 256-character unit and properties at their cap (64 keys, 2 KiB of
+    json), and a metric event with a 256-character unit and id."""
 
     MAXMEMORY = 1024**3
     WORST_BYTES_PER_ENTRY = {
-        topology.SELECTION: 1_930,
+        topology.SELECTION: 5_460,
         topology.EVENT: 1_030,
         topology.MILESTONE: 450,
     }
