@@ -10,6 +10,7 @@ from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload
 from sqlalchemy.orm import selectinload
+from sqlalchemy.orm.attributes import set_committed_value
 
 from qbrixstore.postgres.models import APIKey
 from qbrixstore.postgres.models import Invite
@@ -224,6 +225,17 @@ class UserRepository:
 
         await self._session.flush()
         return user
+
+    async def bump_token_version(self, user: User) -> int:
+        stmt = (
+            update(User)
+            .where(User.id == user.id)
+            .values(token_version=User.token_version + 1)
+            .returning(User.token_version)
+        )
+        version = (await self._session.execute(stmt)).scalar_one()
+        set_committed_value(user, "token_version", version)
+        return version
 
     async def deactivate(self, user_id: str) -> bool:
         user = await self.get(user_id)

@@ -372,6 +372,121 @@ class TestRefreshToken:
         assert response.status_code == 401
 
 
+class TestRefreshRevocation:
+    async def _refresh(self, client: AsyncClient, refresh_token: str) -> int:
+        response = await client.post(
+            "/api/auth/refresh", json={"refresh_token": refresh_token}
+        )
+        return response.status_code
+
+    async def test_password_change_revokes_older_refresh_tokens(
+        self, auth_client: AsyncClient, app_with_db
+    ):
+        login = await _register_and_login(
+            auth_client, email="frank@example.com", password="frank-pass-333"
+        )
+
+        response = await auth_client.post(
+            "/api/auth/change-password",
+            json={
+                "current_password": "frank-pass-333",
+                "new_password": "frank-pass-444",
+            },
+            headers={"Authorization": f"Bearer {login['access_token']}"},
+        )
+        assert response.status_code == 200
+
+        assert await self._refresh(auth_client, login["refresh_token"]) == 401
+        assert await self._refresh(auth_client, response.json()["refresh_token"]) == 200
+
+    async def test_deactivation_revokes_refresh_tokens_for_good(
+        self, auth_client: AsyncClient, app_with_db
+    ):
+        login = await _register_and_login(
+            auth_client, email="judy@example.com", password="judy-pass-333"
+        )
+        service = _op_module.auth_operator._service
+        user = await service.get_user(login["user"]["id"])
+
+        await service.update_user_status(user["id"], False, tenant_id=user["tenant_id"])
+        await service.update_user_status(user["id"], True, tenant_id=user["tenant_id"])
+
+        assert await self._refresh(auth_client, login["refresh_token"]) == 401
+
+    async def test_password_reset_revokes_older_refresh_tokens(
+        self, auth_client: AsyncClient, app_with_db
+    ):
+        login = await _register_and_login(
+            auth_client, email="grace@example.com", password="grace-pass-333"
+        )
+        service = _op_module.auth_operator._service
+        token = await service._mint_reset_token(login["user"]["id"], 600)
+
+        response = await auth_client.post(
+            "/api/auth/reset-password",
+            json={"token": token, "new_password": "grace-pass-444"},
+        )
+        assert response.status_code == 200
+
+        assert await self._refresh(auth_client, login["refresh_token"]) == 401
+
+    async def test_logout_revokes_every_browser_but_not_live_access_tokens(
+        self, auth_client: AsyncClient, app_with_db
+    ):
+        first = await _register_and_login(
+            auth_client, email="heidi@example.com", password="heidi-pass-333"
+        )
+        second = await _register_and_login(
+            auth_client, email="heidi@example.com", password="heidi-pass-333"
+        )
+
+        response = await auth_client.post(
+            "/api/auth/logout",
+            headers={"Authorization": f"Bearer {first['access_token']}"},
+        )
+        assert response.status_code == 204
+
+        assert await self._refresh(auth_client, first["refresh_token"]) == 401
+        assert await self._refresh(auth_client, second["refresh_token"]) == 401
+        profile = await auth_client.get(
+            "/api/auth/profile",
+            headers={"Authorization": f"Bearer {second['access_token']}"},
+        )
+        assert profile.status_code == 200
+
+    async def test_refresh_token_minted_before_versioning_still_works(
+        self, auth_client: AsyncClient, app_with_db
+    ):
+        from datetime import datetime
+        from datetime import timedelta
+        from datetime import timezone
+
+        from jose import jwt
+
+        login = await _register_and_login(
+            auth_client, email="ivan@example.com", password="ivan-pass-333"
+        )
+        now = datetime.now(timezone.utc)
+        legacy = jwt.encode(
+            {
+                "sub": login["user"]["id"],
+                "exp": now + timedelta(days=1),
+                "iat": now,
+                "type": "refresh",
+            },
+            _config_module.settings.jwt_secret_key,
+            algorithm=_config_module.settings.jwt_algorithm,
+        )
+
+        assert await self._refresh(auth_client, legacy) == 200
+
+        await auth_client.post(
+            "/api/auth/logout",
+            headers={"Authorization": f"Bearer {login['access_token']}"},
+        )
+        assert await self._refresh(auth_client, legacy) == 401
+
+
 # ── scenario 3: api key lifecycle ────────────────────────────────────────────
 
 

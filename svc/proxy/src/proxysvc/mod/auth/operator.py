@@ -74,6 +74,19 @@ class AuthOperator:
             return None
         return _UserWrapper(user_dict)
 
+    async def get_user_for_refresh(
+        self, user_id: str, version: int
+    ) -> _UserWrapper | None:
+        """get the user a refresh token of this version may still mint for."""
+        user_dict = await self._service.get_user_for_refresh(user_id, version)
+        if user_dict is None:
+            return None
+        return _UserWrapper(user_dict)
+
+    async def revoke_sessions(self, user_id: str) -> bool:
+        """invalidate every refresh token the user holds."""
+        return await self._service.revoke_sessions(user_id)
+
     async def get_user_by_email(self, email: str):
         """get user by email."""
         user_dict = await self._service.get_user_by_email(email)
@@ -154,11 +167,14 @@ class AuthOperator:
 
     async def change_password(
         self, user_id: str, current_password: str, new_password: str
-    ) -> bool:
-        """change user password."""
-        return await self._service.change_password(
+    ) -> _UserWrapper | None:
+        """change user password; the user comes back with its new token version."""
+        user_dict = await self._service.change_password(
             user_id, current_password, new_password
         )
+        if user_dict is None:
+            return None
+        return _UserWrapper(user_dict)
 
     async def delete_account(self, user_id: str, password: str) -> bool:
         """delete user account."""
@@ -332,6 +348,7 @@ class TokenOperator:
             "exp": expire,
             "iat": now,
             "type": "refresh",
+            "ver": user.token_version,
         }
         token = jwt.encode(payload, self._secret_key, algorithm=self._algorithm)
         logger.info(f"created refresh token for user {user.id}")
@@ -377,10 +394,11 @@ class TokenOperator:
         if not user_id:
             return None
 
-        user = await auth_operator.get_user(user_id)
-        if not user or not user.is_active:
+        # tokens minted before versioning carry no "ver" and count as version 0
+        user = await auth_operator.get_user_for_refresh(user_id, payload.get("ver", 0))
+        if not user:
             logger.warning(
-                f"user {user_id} is inactive or not found, cannot refresh token"
+                f"user {user_id} is inactive, not found or revoked, cannot refresh token"
             )
             return None
 
@@ -426,6 +444,10 @@ class _UserWrapper:
     @property
     def email_verified(self) -> bool:
         return self._data.get("email_verified", False)
+
+    @property
+    def token_version(self) -> int:
+        return self._data.get("token_version", 0)
 
     @property
     def created_at(self) -> float:

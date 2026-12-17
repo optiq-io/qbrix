@@ -235,6 +235,30 @@ class AuthService:
             self._user_cache[user_id] = user_dict
             return user_dict
 
+    async def get_user_for_refresh(self, user_id: str, version: int) -> dict | None:
+        """the user a refresh token may still mint for, read past the cache so a
+        revocation on any replica holds at once."""
+        async with get_session() as session:
+            repo = UserRepository(session)
+            user = await repo.get(user_id)
+            if user is None or not user.is_active:
+                return None
+            if user.token_version != version:
+                return None
+            return self._user_to_dict(user)
+
+    @staticmethod
+    async def revoke_sessions(user_id: str) -> bool:
+        """invalidate every refresh token the user holds."""
+        async with get_session() as session:
+            repo = UserRepository(session)
+            user = await repo.get(user_id)
+            if user is None:
+                return False
+            await repo.bump_token_version(user)
+        logger.info(f"revoked sessions for user {user_id}")
+        return True
+
     def invalidate_tenant(self, tenant_id: str) -> None:
         """evict every cached principal belonging to a tenant.
 
@@ -317,19 +341,21 @@ class AuthService:
             logger.info(f"updated profile for user {user_id}")
             return self._user_to_dict(user)
 
-    @staticmethod
     async def change_password(
+        self,
         user_id: str,
         current_password: str,
         new_password: str,
-    ) -> bool:
-        """change user password after validating current password."""
+    ) -> dict | None:
+        """change user password after validating current password. every refresh
+        token the user holds stops working; the returned user carries the new
+        version, so the caller can sign the person in again where they are."""
         async with get_session() as session:
             repo = UserRepository(session)
             user = await repo.get(user_id)
 
             if not user:
-                return False
+                return None
 
             if not bcrypt.checkpw(
                 current_password.encode("utf-8"), user.password_hash.encode("utf-8")
@@ -341,8 +367,9 @@ class AuthService:
             ).decode("utf-8")
 
             await repo.update(user_id, password_hash=new_hash)
+            await repo.bump_token_version(user)
             logger.info(f"password changed for user {user_id}")
-            return True
+            return self._user_to_dict(user)
 
     @staticmethod
     async def delete_account(user_id: str, password: str) -> bool:
@@ -452,6 +479,8 @@ class AuthService:
         async with get_session() as session:
             repo = UserRepository(session)
             updated = await repo.update(user_id, password_hash=new_hash)
+            if updated is not None:
+                await repo.bump_token_version(updated)
 
         if updated is None:
             return False
@@ -531,6 +560,8 @@ class AuthService:
                 return None
             user.is_active = is_active
             await session.flush()
+            if not is_active:
+                await repo.bump_token_version(user)
             status_str = "activated" if is_active else "deactivated"
             logger.info(f"{status_str} user {user_id}")
             return self._user_to_dict(user)
@@ -1048,6 +1079,7 @@ class AuthService:
             "role": user.role,
             "is_active": user.is_active,
             "email_verified": user.email_verified,
+            "token_version": user.token_version,
             "created_at": user.created_at.timestamp() if user.created_at else None,
             "updated_at": user.updated_at.timestamp() if user.updated_at else None,
         }

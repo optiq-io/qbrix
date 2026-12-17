@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
+from unittest.mock import AsyncMock
 from unittest.mock import MagicMock
 
 import pytest
 from jose import jwt
 
+import proxysvc.mod.auth.operator as operator_module
 from proxysvc.mod.auth.operator import TokenOperator, _UserWrapper, _APIKeyWrapper
 
 
@@ -30,6 +32,7 @@ def _make_user_obj(**overrides):
         "role": "member",
         "plan_tier": "free",
         "is_active": True,
+        "token_version": 0,
     }
     defaults.update(overrides)
     user = MagicMock()
@@ -69,6 +72,7 @@ class TestTokenOperator:
         )
         assert payload["sub"] == "u-1"
         assert payload["type"] == "refresh"
+        assert payload["ver"] == 0
         assert "exp" in payload
 
     def test_verify_valid_token(self, token_op):
@@ -109,6 +113,50 @@ class TestTokenOperator:
 
         user_id = token_op.get_user_id_from_token(token)
         assert user_id is None
+
+
+class TestRefreshTokenVersion:
+
+    @pytest.fixture
+    def auth_op(self, monkeypatch):
+        op = MagicMock()
+        op.get_user_for_refresh = AsyncMock(return_value=_make_user_obj())
+        monkeypatch.setattr(operator_module, "auth_operator", op)
+        return op
+
+    def _token(self, token_op, **claims):
+        now = datetime.now(timezone.utc)
+        payload = {
+            "sub": "u-1",
+            "exp": now + timedelta(days=1),
+            "iat": now,
+            "type": "refresh",
+            **claims,
+        }
+        return jwt.encode(payload, "test-jwt-secret", algorithm="HS256")
+
+    async def test_the_token_version_is_checked(self, token_op, auth_op):
+        token = token_op.create_refresh_token(_make_user_obj(token_version=3))
+
+        assert await token_op.refresh_access_token(token) is not None
+        auth_op.get_user_for_refresh.assert_awaited_once_with("u-1", 3)
+
+    async def test_a_stale_version_is_rejected(self, token_op, auth_op):
+        auth_op.get_user_for_refresh.return_value = None
+
+        assert await token_op.refresh_access_token(self._token(token_op, ver=2)) is None
+
+    async def test_a_token_without_a_version_counts_as_version_zero(
+        self, token_op, auth_op
+    ):
+        assert await token_op.refresh_access_token(self._token(token_op)) is not None
+        auth_op.get_user_for_refresh.assert_awaited_once_with("u-1", 0)
+
+    async def test_an_access_token_cannot_refresh(self, token_op, auth_op):
+        access = token_op.create_access_token(_make_user_obj())
+
+        assert await token_op.refresh_access_token(access) is None
+        auth_op.get_user_for_refresh.assert_not_awaited()
 
 
 class TestUserWrapper:

@@ -42,7 +42,7 @@ curl $QBRIX_BASE_URL/api/v1/loops \
   -H "Authorization: Bearer $QBRIX_TOKEN"
 ```
 
-The access token lasts 30 minutes (`PROXY_JWT_ACCESS_TOKEN_EXPIRE_MINUTES`). Before it runs out, send the refresh token to `POST /api/auth/refresh` for a new one. The refresh token lasts 7 days.
+The access token lasts 30 minutes (`PROXY_JWT_ACCESS_TOKEN_EXPIRE_MINUTES`). Before it runs out, send the refresh token to `POST /api/auth/refresh` for a new one. The refresh token lasts 7 days. Signing out with `POST /api/auth/logout`, resetting your password, or an admin deactivating you ends every refresh token you hold, in every browser. Changing your password ends them too, and answers with a new pair, so the session that changed it carries on. An access token already issued still works until it runs out. Agent connections are separate: revoke them through [connections](#connections).
 
 **An app** sends a workspace key, in `X-API-Key` or as a bearer token. Admins create keys in the console under Settings · Keys, or with [`POST /api/v1/keys`](#keys). A key starts with `optiq_`:
 
@@ -242,6 +242,7 @@ The lists of people, under `/api/auth`, take `limit` (100 by default) and `offse
 |---|---|---|---|
 | `POST` | `/api/auth/login` | anyone | [Sign in](#signing-in-and-keys) |
 | `POST` | `/api/auth/refresh` | anyone | [A new access token](#signing-in-and-keys) |
+| `POST` | `/api/auth/logout` | viewer | [Sign out everywhere](#signing-in-and-keys) |
 | `GET` | `/api/auth/profile` | viewer | [Your profile](#you) |
 | `PATCH` | `/api/auth/profile` | viewer | [Change your name](#you) |
 | `POST` | `/api/auth/change-password` | viewer | [Change your password](#you) |

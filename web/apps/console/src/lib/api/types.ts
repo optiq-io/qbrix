@@ -161,6 +161,13 @@ export interface ChangePasswordRequest {
   new_password: string;
 }
 
+export interface ChangePasswordResponse {
+  message: string;
+  access_token: string;
+  refresh_token: string;
+  token_type: string;
+}
+
 export interface DeleteAccountRequest {
   password: string;
 }

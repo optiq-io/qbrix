@@ -33,6 +33,7 @@ ROUTES = frozenset(
         "/api/auth/invites/{token}",
         "/api/auth/invites/{token}/accept",
         "/api/auth/login",
+        "/api/auth/logout",
         "/api/auth/profile",
         "/api/auth/refresh",
         "/api/auth/register",
