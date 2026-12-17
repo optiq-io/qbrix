@@ -1,0 +1,83 @@
+---
+title: Measure qbrix against your current site
+description: Keep part of your people on the site you have today, roll qbrix out in steps, and compare the two groups in your own analytics.
+order: 5.9
+---
+
+A loop's results compare its options with each other. To see what qbrix adds to your product as a whole, keep part of your people on the site you have today, and compare the two groups in your own analytics.
+
+## Two ways to split
+
+- **Your own flag covers every loop.** One group sees your current site everywhere. Use it to measure qbrix across your product.
+- **A loop's rollout covers one loop.** Nothing to add to your stack. Use it to measure a single place, like the checkout headline.
+
+## Split with your own flag
+
+Split people half and half: it gives you an answer soonest. Put each person in a group once, by the same id you send to qbrix as the `unit`, and keep them there. In the group that keeps your current site, don't ask qbrix: render what you render today. Everyone else calls `select` as usual. Tag each person with their group in your analytics.
+
+```ts
+const group = flags.variant("current-site", userId); // "current" or "qbrix"
+analytics.identify(userId, { site_group: group });
+
+const headline = group === "current"
+  ? currentHeadline
+  : (await qbrix.select("checkout-headline", { unit: userId })).option?.config;
+```
+
+Keep calling `track` for both groups. qbrix credits only the decisions it made, so the current-site group never reaches a loop's results.
+
+## Split with a loop's rollout
+
+Set the loop's [rollout](/docs/loops#rollout) to 50:
+
+```bash
+curl -X PUT "$QBRIX_BASE_URL/api/v1/loops/checkout-headline/delivery" \
+  -H "Authorization: Bearer $QBRIX_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"rollout": 50}'
+```
+
+The other half get the fallback, with the [reason](/docs/sdks#reasons) `outside_delivery` and no `request_id`. A person keeps their place on a loop, so log the reason with them and your analytics knows their group.
+
+```ts
+const decision = await qbrix.select("checkout-headline", { unit: userId });
+analytics.track("headline_seen", {
+  site_group: decision.reason === "outside_delivery" ? "current" : "qbrix",
+});
+```
+
+Each loop places people on its own, so a rollout measures one loop, not your whole site. Leave the loop's audience and schedule empty while you measure: they answer `outside_delivery` too.
+
+## Compare the groups
+
+Compare conversion or revenue per person, for both groups over the same weeks. Never compare before and after: seasons, campaigns and prices change in between, and the difference stops meaning anything.
+
+## Roll out in steps
+
+You don't have to start at half. Start qbrix small and give it more people as you see it doing no harm. A loop learns from every decision, so the more people it decides for, the sooner it finds what works.
+
+1. **10% for a week.** See qbrix answer on your pages and your events arrive, with little at stake.
+2. **25%, then 50%.** Take each step once the qbrix group isn't behind your current site. Hold at 50 for at least two weeks: this is where you measure.
+3. **Up to 100.** When the numbers hold, give qbrix everyone. Or keep 5 to 10% on your current site, to keep seeing the difference.
+
+Raising a loop's rollout only adds people: everyone in at 10 is still in at 50. Compare the groups within one step at a time, since people who moved saw both sites.
+
+## How long to run
+
+An even split gives you an answer soonest. At 3% conversion, with half your people on each side:
+
+| Lift you want to see | In each group | People in total |
+|---|---|---|
+| +20% | about 13,000 | about 25,000 |
+| +10% | about 51,000 | about 100,000 |
+| +5% | about 200,000 | about 400,000 |
+
+These are for 95% confidence and 80% power. Lower conversion needs more people.
+
+Run whole weeks, at least two, so weekdays and weekends both count. Expect the first days to look slower while the loops learn.
+
+## Before you start
+
+- **One id everywhere.** Send the same `unit` to `select` and to `track`, and split on it. A person with two ids can land in both groups.
+- **Signing in.** If people get a new id when they sign in, split on the one that survives it, or count them by the id they had first.
+- **Keep groups fixed within a step.** Change the split only by stepping up. Moving people back and forth mixes the groups, and the comparison stops holding.
