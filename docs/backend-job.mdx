@@ -1,0 +1,143 @@
+---
+title: A backend job
+description: Wire a loop whose decision is made in a background job, such as which reminder an email sends, and whose result arrives later, by a link, a webhook or only the customer.
+order: 5.7
+---
+
+This guide wires a loop into a background job: a job that runs on a schedule or from a queue asks for a decision per customer, acts on it, and the result arrives later, somewhere else. Acme's reminder job emails customers who left a cart, with one of three subject lines, and the loop learns which one brings them back to buy.
+
+- **Where `select` runs:** in the job, once per customer it acts for.
+- **How the decision reaches the result:** in what the job sends, such as a link, when the result comes back through it; otherwise by the customer, as the unit.
+- **The metric:** usually a conversion, with a window as long as the result takes: days rather than minutes.
+
+## Before you start
+
+- a running qbrix install, and its address in `QBRIX_BASE_URL`, such as `https://qbrix.example.com`;
+- a loop, here `cart-reminder`, improving a metric named `reminder-purchase` (see [loops](/docs/loops) and [metrics and outcomes](/docs/metrics-and-outcomes));
+- an API key for the job in `QBRIX_API_KEY`, from **Settings**, **Keys**;
+- the [Python SDK](/docs/python-sdk) or the [JavaScript SDK](/docs/javascript-sdk) in the job.
+
+## The metric
+
+The reminder works if the customer comes back and buys, so the metric is a **conversion**. Use a metric of its own rather than the checkout's `purchase`: an event credits every loop that improves its metric, and a reminder judged on every purchase would take credit for orders it had nothing to do with.
+
+The window is how long after the email a purchase still counts. People open reminders hours or days later, so 3 days fits here.
+
+```bash
+curl -X POST $QBRIX_BASE_URL/api/v1/metrics \
+  -H "Authorization: Bearer $QBRIX_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "reminder-purchase",
+    "semantic": "A customer who was sent a cart reminder completes that order.",
+    "type": "conversion",
+    "window_seconds": 259200
+  }'
+```
+
+## Ask for a decision per customer
+
+The `unit` is the customer the email is for. Carry the decision's `request_id` in what you send, here in the link back to the cart:
+
+<CodeTabs>
+<CodeTab label="python">
+```python
+from urllib.parse import quote
+
+from qbrix import Qbrix
+
+client = Qbrix()
+
+OFFLINE = {"key": "plain", "config": {"subject": "You left something in your cart"}}
+
+
+def send_reminders(carts) -> None:
+    for cart in carts:
+        decision = client.select(
+            "cart-reminder",
+            context={"unit": cart.customer_id},
+            settings={"offline": OFFLINE},
+        )
+        link = f"https://shop.example.com/cart/{cart.id}"
+        if decision.request_id:
+            link += f"?qd={quote(decision.request_id)}"
+        send_email(cart.email, subject=decision.option.config["subject"], link=link)
+```
+</CodeTab>
+<CodeTab label="typescript">
+```typescript
+import { Qbrix } from "@optiqio/qbrix";
+
+const qbrix = new Qbrix({ apiKey: process.env.QBRIX_API_KEY });
+
+const OFFLINE = { key: "plain", config: { subject: "You left something in your cart" } };
+
+export async function sendReminders(carts: Cart[]) {
+  for (const cart of carts) {
+    const decision = await qbrix.select("cart-reminder", { unit: cart.customerId }, { offline: OFFLINE });
+    const link = new URL(`https://shop.example.com/cart/${cart.id}`);
+    if (decision.requestId) link.searchParams.set("qd", decision.requestId);
+    await sendEmail(cart.email, { subject: decision.option?.config.subject, link: link.toString() });
+  }
+}
+```
+</CodeTab>
+</CodeTabs>
+
+- **A job has no page waiting on it,** so it can keep the client's default timeout. The `offline` option still means a reminder goes out when qbrix can't be reached.
+- **A `request_id` is signed,** so it is safe in a link: nobody can turn it into a decision they never got.
+
+## Report the result
+
+When the link brings the customer back, keep the token on their cart as you would any decision, and track the order with it, as in [a checkout on your server](/docs/server-checkout#track-the-order):
+
+<CodeTabs>
+<CodeTab label="python">
+```python
+def on_order_paid(order) -> None:
+    client.track("reminder-purchase", 1, decisions=order.metadata.get("qbrix_reminder"), id=f"order-{order.id}")
+```
+</CodeTab>
+<CodeTab label="typescript">
+```typescript
+export async function onOrderPaid(order: Order) {
+  await qbrix.track("reminder-purchase", 1, { decisions: order.metadata.qbrix_reminder, id: `order-${order.id}` });
+}
+```
+</CodeTab>
+</CodeTabs>
+
+### When the result doesn't come back through what you sent
+
+Some results only know the customer, such as an order placed in a store or on another device. Track them with the same `unit` the job sent to `select`:
+
+<CodeTabs>
+<CodeTab label="python">
+```python
+client.track("reminder-purchase", 1, unit=order.customer_id, at=order.placed_at, id=f"order-{order.id}")
+```
+</CodeTab>
+<CodeTab label="typescript">
+```typescript
+await qbrix.track("reminder-purchase", 1, { unit: order.customerId, at: order.placedAt, id: `order-${order.id}` });
+```
+</CodeTab>
+</CodeTabs>
+
+- **qbrix credits the customer's most recent open decision** in each loop that improves the metric, about a minute after the event arrives.
+- **An order sent both ways counts once.** A match by unit to a decision that a token already credited is a duplicate.
+- **`at`** is when the order was placed. Send it when the event reaches you late, so the window is judged by when it happened.
+
+### When the job sees the result itself
+
+If the result happens in the job that made the decision, such as a retry that succeeds or a message that bounces, report it there with `outcome(request_id, value)`; see [outcomes](/docs/metrics-and-outcomes#outcomes).
+
+## Check it works
+
+Open the metric in the console, or `GET /api/v1/metrics/reminder-purchase`. Orders show in the pulse, and the arrival chart shows how long after the email they happen. Many **unattributed** events mean the `unit` you track with isn't the one the job sent to `select`. Many **late** ones mean customers take longer than the window.
+
+## Next steps
+
+- [An event pipeline](/docs/event-pipeline): when results reach qbrix in batches.
+- [Events from anywhere](/docs/metrics-and-outcomes#events-from-anywhere-track): how qbrix credits a token and a unit.
+- [Python SDK](/docs/python-sdk): `track_many`, for a job that reports many results at once.

@@ -1,0 +1,98 @@
+---
+title: A click in the browser
+description: Wire a loop whose decision and result both happen in the browser, such as which call to action a component shows and whether it is clicked.
+order: 5.4
+---
+
+This guide wires a loop into a single-page app: a component asks for a decision when it renders, and the result is a click in the same browser, on that page or a later one. Acme's product page shows one of three calls to action, and the loop learns which one gets clicked.
+
+- **Where `select` runs:** in the browser, when the component renders.
+- **How the decision reaches the result:** the JavaScript SDK remembers it, and `track` carries it.
+- **The metric:** a conversion with a short window, such as 30 minutes.
+
+## Before you start
+
+- a running qbrix install, and its address, such as `https://qbrix.example.com`;
+- a loop, here `product-cta`, with an option per call to action, each with a config such as `{"label": "Add to bag"}`, improving a metric named `cta-click` (see [loops](/docs/loops) and [metrics and outcomes](/docs/metrics-and-outcomes));
+- an API key for the page, from **Settings**, **Keys**;
+- the [JavaScript SDK](/docs/javascript-sdk) in your app.
+
+## The metric
+
+A click either happens or it doesn't, so the metric is a **conversion**. Its window is how long after the decision a click still counts. A click on a call to action comes within minutes of the page showing it or not at all, so 30 minutes is plenty. A short window seals the decisions nobody clicked sooner, so the loop learns faster.
+
+```bash
+curl -X POST $QBRIX_BASE_URL/api/v1/metrics \
+  -H "Authorization: Bearer $QBRIX_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "cta-click",
+    "semantic": "The visitor clicks the call to action on a product page.",
+    "type": "conversion",
+    "window_seconds": 1800
+  }'
+```
+
+If the click you care about is several steps away, such as a sign-up two pages later, make the window as long as that usually takes. See [the window](/docs/metrics-and-outcomes#the-window).
+
+## Ask for a decision
+
+Create one client for the page, and ask for a decision when the component renders. The `unit` is who sees the decision, such as your own visitor id. Keep it stable for as long as a click can arrive.
+
+```ts
+import { Qbrix } from "@optiqio/qbrix";
+
+const qbrix = new Qbrix({ apiKey: "optiq_...", baseUrl: "https://qbrix.example.com" });
+
+const decision = await qbrix.select(
+  "product-cta",
+  { unit: visitorId, properties: { device: "mobile" } },
+  { offline: { key: "control", config: { label: "Add to bag" } }, timeout: 300 },
+);
+
+renderButton(decision.option?.config.label ?? "Add to bag");
+```
+
+- **`offline`** is what the component shows when qbrix can't be reached in time. `select` never throws because qbrix is down.
+- **`timeout`** keeps the call within the component's budget: 300 milliseconds here, instead of the client's default of 5 seconds.
+
+## Report the click
+
+Track the click when it happens. The client remembers the decision it served, so `track` carries it, on this page or any later one, after a reload too:
+
+```ts
+button.addEventListener("click", () => {
+  qbrix.track("cta-click", 1);
+});
+```
+
+- **No `request_id` to pass around.** The client keeps the latest decision per loop until its metric's window closes, and every `track` carries the ones made for its metric.
+- **No zeros.** A decision nobody clicked is sealed with 0 when the window closes.
+- **A second click counts once.** A conversion counts its first outcome.
+- **Leaving the page doesn't lose it.** Events wait up to a second to go out together, and a page that is hidden or left sends them at once.
+
+The client stores the decision ids in `localStorage`, and no personal data. Until your visitors' consent covers it, create the client with `storage: "memory"`, and switch with `qbrix.setStorage("local")` once consent is given. See [storage and consent](/docs/javascript-sdk#storage-and-consent).
+
+## When the page is rendered on your server
+
+If your server renders the page and calls `select`, the browser doesn't need to remember anything. Put the decision's `requestId` in the page with the option, and track with it:
+
+```ts
+const qbrix = new Qbrix({ apiKey: "optiq_...", storage: "none" });
+
+button.addEventListener("click", () => {
+  qbrix.track("cta-click", 1, { decisions: token });
+});
+```
+
+See [where to report the result](/docs/sdks#where-to-report-the-result).
+
+## Check it works
+
+Open the metric in the console, or `GET /api/v1/metrics/cta-click`. Its health shows clicks arriving in the pulse, and how long after each decision they happened. Many **unattributed** events mean `track` runs in a browser that never got a decision, such as a page without the component. Many **late** ones mean the window is too short for how long clicks really take.
+
+## Next steps
+
+- [A purchase in the browser](/docs/purchase-in-the-browser): when the result is an order your server records.
+- [Metrics and outcomes](/docs/metrics-and-outcomes): every metric type and how outcomes are sealed.
+- [JavaScript SDK](/docs/javascript-sdk): every option the client takes.

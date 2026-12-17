@@ -78,6 +78,8 @@ Which fits: when `select` runs on your server, carry its token to where the resu
 
 A result sent with decisions is never also matched by its unit, so the same order sent both ways counts once. See [events from anywhere](/docs/metrics-and-outcomes#events-from-anywhere-track) for how qbrix credits each.
 
+For a walkthrough of each setup, with the metric and window that fit it, see [a click in the browser](/docs/click-in-the-browser), [a purchase in the browser](/docs/purchase-in-the-browser), [a checkout on your server](/docs/server-checkout), [a backend job](/docs/backend-job) and [an event pipeline](/docs/event-pipeline).
+
 Your agent wires this for you: `loop_get` over [MCP](/docs/mcp-server) gives each loop's calls, by where `select` runs, with the exact SDK version your install works with.
 
 ## When qbrix can't be reached
