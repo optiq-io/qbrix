@@ -1,0 +1,174 @@
+---
+title: Search and recommendations
+description: Let a loop choose which ranking your search engine uses for each search, or which recommendation strategy fills a slot, judged by the orders that follow.
+order: 5.32
+---
+
+This guide builds a loop that chooses which of four rankings a store's search uses for each category search, and learns which one brings in the most order value. The same shape works for a recommendation slot that can be filled by several strategies, such as "bought together", "best-sellers" and "new in".
+
+qbrix doesn't search and doesn't rank products. Your search engine keeps doing both, with everything you have set up in it. The loop only chooses which of your rankings runs for each search.
+
+## Before you start
+
+- A running qbrix install, and your sign-in token in `QBRIX_TOKEN`. See [signing in and keys](/docs/api-reference#signing-in-and-keys).
+- A key for your server in `QBRIX_API_KEY`, and your install's address in `QBRIX_BASE_URL`.
+- The [Python SDK](/docs/python-sdk) in the server that runs your searches: `pip install "qbrix[http]"`.
+- Several rankings your search engine can already run: replicas or sort orders in Algolia, rescoring or function scores in Elasticsearch or OpenSearch, or whatever yours calls them.
+
+## How a ranking loop is shaped
+
+| Part | In this guide |
+|---|---|
+| Options | One per ranking, each with a config naming what your search engine should use: an index, a replica, a sort. |
+| Metric | `search-order-value`, a value metric: what the shopper ordered in the seven days after a search. |
+| Engine | Spinoza, the default: it finds the ranking that earns most for everyone in the delivery. |
+| Delivery | Category searches only, for half of shoppers to start. |
+| Fallback | `relevance`, the ranking every search uses today. |
+
+### Orders, not clicks
+
+The ranking that gets the most clicks isn't always the one that sells. A shopper who clicks the first result and leaves when it says "ships in 9 weeks" counted as a click and brought in nothing. So the metric is a **value**: what the shopper ordered after the search. A search with no order counts as 0 when its window closes.
+
+### The window
+
+Furniture, electronics and other considered purchases take days. This guide uses seven days: long enough for most orders that follow a search, short enough that the loop learns within a week. Orders after that are late and teach nothing, and an order finished in a shop never reaches qbrix at all. A metric's health shows when its outcomes really arrive, so you can set the window from that; see [the window](/docs/metrics-and-outcomes#the-window).
+
+<Steps>
+
+## Create the metric
+
+```bash
+curl -X POST $QBRIX_BASE_URL/api/v1/metrics \
+  -H "Authorization: Bearer $QBRIX_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "search-order-value",
+    "semantic": "What a shopper ordered after a search, in euros after any discount, from the order confirmation.",
+    "type": "value",
+    "window_seconds": 604800
+  }'
+```
+
+## Create the loop
+
+Each option's config names the ranking your search code should use. Keep the matching, synonyms, filters and pinned products in your search engine, so every ranking gets them.
+
+```bash
+curl -X POST $QBRIX_BASE_URL/api/v1/loops \
+  -H "Authorization: Bearer $QBRIX_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "Category search ranking",
+    "purpose": "bring in more from category searches",
+    "metric": "search-order-value",
+    "options": [
+      {"key": "relevance", "name": "Relevance only", "config": {"index": "products"}},
+      {"key": "best-sellers", "name": "Best-sellers lifted", "config": {"index": "products_best_sellers"}},
+      {"key": "quick-delivery", "name": "Quick delivery first", "config": {"index": "products_quick_delivery"}},
+      {"key": "new-in", "name": "New in first", "config": {"index": "products_new_in"}}
+    ],
+    "fallback": "relevance"
+  }'
+```
+
+The loop is a draft with the key `category-search-ranking`. Until it launches, every search gets `relevance` with the reason `draft`.
+
+## Keep it to category searches
+
+Someone typing a product's name knows what they want, and any ranking puts it first. Leave those searches out, and start with half of shoppers. Your search code knows which kind of search it is running, and sends it with every request:
+
+```bash
+curl -X PUT $QBRIX_BASE_URL/api/v1/loops/category-search-ranking/delivery \
+  -H "Authorization: Bearer $QBRIX_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "audience": [
+      {"property": "search_kind", "operator": "in", "value": ["category"]}
+    ],
+    "rollout": 50,
+    "reason": "category searches, half of shoppers to start"
+  }'
+```
+
+A search outside the delivery gets `relevance` with the reason `outside_delivery`, carries no `request_id` and teaches nothing.
+
+## Choose the ranking, and report the order
+
+Ask the loop once per search, on your server, with the shopper's id as the `unit`. Report the order for the same unit when it is placed:
+
+```python
+from qbrix import Qbrix
+
+client = Qbrix()
+
+RELEVANCE = {"key": "relevance", "config": {"index": "products"}}
+
+
+def ranking_for(shopper, search_kind):
+    decision = client.select(
+        "category-search-ranking",
+        context={"unit": shopper.id, "properties": {"search_kind": search_kind}},
+        settings={"offline": RELEVANCE, "timeout": 0.15},
+    )
+    return decision.option.config["index"]
+
+
+def order_placed(order):
+    client.track("search-order-value", order.total, unit=order.shopper_id, id=order.id)
+```
+
+- `ranking_for` returns the index to query. Your search code runs the search there, exactly as it does today.
+- `order_placed` reports the order's total. In each loop that improves the metric, an event with a unit credits the shopper's most recent open decision: the last ranking they searched with before ordering. The order's id makes a retried webhook count once.
+
+A shopper's earlier searches in the same week stay open and seal at 0 when their windows close. That is what you want: a ranking that brought the shopper back to search again didn't get the order.
+
+Use a `unit` that lasts across visits, such as the account id once a shopper signs in, or a long-lived cookie before. An order placed under a different unit than the search never finds it.
+
+## Launch
+
+```bash
+curl -X POST $QBRIX_BASE_URL/api/v1/loops/category-search-ranking/launch \
+  -H "Authorization: Bearer $QBRIX_TOKEN"
+```
+
+Preview a search to see what a shopper would get. It records nothing:
+
+```bash
+curl -X POST $QBRIX_BASE_URL/api/v1/loops/category-search-ranking/preview \
+  -H "Authorization: Bearer $QBRIX_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"unit": "shopper-4410", "properties": {"search_kind": "product_name"}}'
+```
+
+A name search is left out by the audience, with `"excluded_by": {"part": "audience", ...}`, and keeps the usual ranking.
+
+</Steps>
+
+## Reading results
+
+Results arrive seven days after the first searches, when their windows close:
+
+```bash
+curl "$QBRIX_BASE_URL/api/v1/loops/category-search-ranking/results" \
+  -H "Authorization: Bearer $QBRIX_TOKEN"
+```
+
+In `lift.options`, each option's `mean` is the order value per search for that ranking, counting searches without an order as 0. `share` shows how the loop splits searches now. It keeps every ranking running on a small share, so if stock or the range changes which ranking sells, it shows. See [read a loop's results](/docs/loops#read-a-loops-results) for every field.
+
+## Recommendation slots
+
+A slot that recommends products, such as "you might also like" on a product page, has the same shape. Each option is a strategy your recommender can already run, the config names it, and the metric is what the shopper ordered after seeing the slot. Ask once per page view, and report the order by unit as above. Several slots on the same page each get their own loop, and one order credits every loop that improves its metric.
+
+## Things to get right
+
+- **One decision per search.** Keep the ranking for the search and its next pages. Asking again for page two is a new decision, and can be a different ranking.
+- **Searches with no results.** Every ranking returns nothing for them. Fix those in your search engine; the loop can't.
+- **Single products.** The loop chooses a whole ranking. Where each product sits within it is your search engine's work.
+- **Traffic.** A value metric moves with a few large orders. At a few hundred category searches a week, four rankings take months to tell apart: start with two.
+
+## Next steps
+
+- [Loops](/docs/loops): delivery, conditions, rollout, previewing, and every change you can make to a loop
+- [Metrics and outcomes](/docs/metrics-and-outcomes): metric types, windows, and crediting by unit
+- [Personalization](/docs/personalization): let the loop learn which ranking suits which shopper, from what your app knows about them
+- [Python SDK](/docs/python-sdk): `select`, `track` and `outcome` in full
