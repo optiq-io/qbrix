@@ -70,7 +70,11 @@ claude mcp add --transport http qbrix http://localhost:8000/mcp
 Run `/mcp`, sign in, and ask it to set up a loop, or start the `start-loop` prompt:
 it proposes the options, creates the loop as a draft, and opens a pull request that
 wires it into your code. Your app asks for decisions with a key, created under
-**Settings → Keys**:
+**Settings → Keys**, through the [Python SDK](https://qbrix.io/docs/python-sdk):
+
+```bash
+pip install "qbrix[http]"
+```
 
 ```python
 import os
@@ -86,7 +90,8 @@ headline = decision.option.config["headline"]
 client.track("purchase", 1, decisions=decision.request_id, id=f"order-{order_id}")
 ```
 
-Launch the loop from your agent or the console, and it starts deciding.
+Launch the loop from the console, or from your agent once you approve it in your
+inbox, and it starts deciding.
 [Getting started](https://qbrix.io/docs/getting-started) walks the whole way.
 
 ### Kubernetes
