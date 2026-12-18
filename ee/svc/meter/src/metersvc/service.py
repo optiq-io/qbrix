@@ -4,8 +4,6 @@ import time
 from typing import Sequence
 
 from qbrixlog import get_logger
-from qbrixstore.config import PostgresSettings
-from qbrixstore.config import RedisSettings
 from qbrixstore.postgres.session import init_db
 from qbrixstore.redis.streams import RedisStreamConsumer
 from qbrixstore.event import SelectionEvent
@@ -94,22 +92,9 @@ class MeterService:
         self._running = False
 
     async def start(self) -> None:
-        init_db(
-            PostgresSettings(
-                host=self._settings.postgres_host,
-                port=self._settings.postgres_port,
-                user=self._settings.postgres_user,
-                password=self._settings.postgres_password,
-                database=self._settings.postgres_database,
-            )
-        )
+        init_db(self._settings.postgres_settings())
 
-        redis_settings = RedisSettings(
-            host=self._settings.redis_host,
-            port=self._settings.redis_port,
-            password=self._settings.redis_password,
-            db=self._settings.redis_db,
-        )
+        redis_settings = self._settings.redis_settings()
         self._consumer = RedisStreamConsumer(
             topology.SELECTION,
             CONSUMER_GROUP,

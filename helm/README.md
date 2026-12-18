@@ -54,6 +54,26 @@ Generated values are read back from the cluster, which render-only tools cannot 
 
 For anything beyond a single-node install, point the chart at managed Postgres, Redis and ClickHouse. `examples/values-external-services.yaml` shows how; layer it on top of the self-host values. With in-cluster Postgres disabled, a Postgres secret (or password) is required, and rendering fails without one.
 
+What each store has to be:
+
+- **Postgres**: any Postgres you can reach directly, such as RDS, Aurora, Neon, Supabase or Cloud SQL. Use the instance's direct endpoint, not a transaction-mode pooler (PgBouncer in transaction mode, a pooled Neon or Supabase endpoint): qbrix uses prepared statements, which those break. The user must be able to create tables in the database, which on Postgres 15 and later means owning it or holding `CREATE` on the `public` schema.
+- **Redis**: one endpoint, not Redis Cluster. qbrix runs transactions across keys that a cluster spreads over different shards, so cluster-mode ElastiCache is not supported; use cluster mode disabled. An ACL user needs `+@all ~* &*`: streams, transactions and pub/sub, on all keys and channels (Redis 7 gives a new user no channel access unless granted).
+- **ClickHouse**: reached over HTTP or HTTPS. qbrix creates its database only when it doesn't exist, so a user without `CREATE DATABASE` works once you create the database and grant `SELECT, INSERT, ALTER, CREATE TABLE, DROP TABLE` on it.
+
+TLS and credentials are values under `global`, rendered into every service that uses the store and into the migration Job:
+
+| Parameter | Description | Default |
+|---|---|---|
+| `global.postgres.sslmode` | `disable`, `allow`, `prefer`, `require`, `verify-ca` or `verify-full`. Empty is `prefer`, which encrypts when offered and checks nothing; use `verify-full` for a managed database | `""` |
+| `global.redis.username` | ACL user; empty authenticates with the password alone | `""` |
+| `global.redis.ssl` | Connect over TLS | `false` |
+| `global.redis.sslVerify` | `false` encrypts without checking the certificate or its host name | `true` |
+| `global.clickhouse.secure` | Connect over HTTPS; ClickHouse Cloud serves it on `8443` | `false` |
+| `global.clickhouse.verify` | `false` encrypts without checking the certificate | `true` |
+| `global.<store>.sslCa.existingSecret` / `existingConfigMap` / `key` | A CA bundle for a certificate that public roots don't cover (the RDS bundle, a private CA): a secret or configmap holding it under `key`. It is mounted into every service that talks to the store | `""` / `""` / `ca.crt` |
+
+Without a CA, qbrix verifies against the system's trusted roots, which cover Neon, Supabase, ClickHouse Cloud and the public Redis providers. Passwords are read as typed; characters such as `@` and `/` need no escaping.
+
 Redis is not a cache here: it holds what every loop has learned, and nothing else has a copy. Your own Redis must run `maxmemory-policy noeviction` with `appendonly yes` and `appendfsync everysec`, the settings the in-cluster one uses, and needs at least 1 GB of `maxmemory`, which the event streams are sized to fit. An eviction policy silently resets learning and takes loops offline. When Redis is full, writes fail loudly instead, learning pauses, and selection keeps working.
 
 ## Email

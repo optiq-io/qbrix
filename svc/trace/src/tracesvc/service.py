@@ -17,7 +17,6 @@ from qbrixstore.event import SelectionEvent
 from qbrixstore.redis.streams import RedisStreamConsumer
 from qbrixstore.redis.streams import stream_ms
 from qbrixstore.config import RedisSettings
-from qbrixstore.config import ClickHouseSettings
 from qbrixstore.stream import topology
 from qbrixstore.stream.topology import StreamSpec
 from qbrixstore.stream.worker import Handler
@@ -104,12 +103,7 @@ class TraceService:
 
     async def _open(self) -> None:
         await self._open_ledger()
-        redis_settings = RedisSettings(
-            host=self._settings.redis_host,
-            port=self._settings.redis_port,
-            password=self._settings.redis_password,
-            db=self._settings.redis_db,
-        )
+        redis_settings = self._settings.redis_settings()
         await self._start_worker(
             topology.SELECTION, redis_settings, self._handle_selection
         )
@@ -123,15 +117,7 @@ class TraceService:
 
     async def _open_ledger(self) -> None:
         """connect and create the tables, retrying with backoff until both work."""
-        self._clickhouse = ClickHouseClient(
-            ClickHouseSettings(
-                host=self._settings.clickhouse_host,
-                port=self._settings.clickhouse_port,
-                user=self._settings.clickhouse_user,
-                password=self._settings.clickhouse_password,
-                database=self._settings.clickhouse_database,
-            )
-        )
+        self._clickhouse = ClickHouseClient(self._settings.clickhouse_settings())
         address = f"{self._settings.clickhouse_host}:{self._settings.clickhouse_port}"
         backoff = _BACKOFF_INITIAL_SEC
         waiting_since: float | None = None

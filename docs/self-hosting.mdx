@@ -112,11 +112,9 @@ Any release name works. By default the chart runs Postgres, Redis and ClickHouse
 
 The chart's [README](https://github.com/optiq-io/qbrix/tree/main/helm) lists every value, the secrets and their keys, and how to use your own Postgres, Redis and ClickHouse.
 
-### Your own databases
+### Database values
 
-For anything beyond a single node, point the chart at managed Postgres, Redis and ClickHouse; `examples/values-external-services.yaml` shows how.
-
-Your own Redis must run `maxmemory-policy noeviction`, with `appendonly yes` and `appendfsync everysec`, and needs at least 1 GB of `maxmemory`, which the event streams are sized to fit. An eviction policy would silently drop what loops have learned. With `noeviction`, a full Redis refuses writes loudly instead: learning pauses, and decisions keep being answered.
+For anything beyond a single node, point the chart at managed Postgres, Redis and ClickHouse; `examples/values-external-services.yaml` shows how. [Your own databases](#your-own-databases) says what each store has to be, and the chart's [README](https://github.com/optiq-io/qbrix/tree/main/helm) lists the values: `global.postgres.sslmode`, `global.redis.ssl` and `username`, `global.clickhouse.secure`, and a `sslCa` under each for a certificate authority your nodes don't already trust.
 
 ### Scaling
 
@@ -127,6 +125,63 @@ Your own Redis must run `maxmemory-policy noeviction`, with `appendonly yes` and
 | Console | Horizontally | Stateless |
 | Analytics writer (`trace`) | Horizontally | Writes are append-only, and the replicas share one consumer group. Give each its own `TRACE_CONSUMER_NAME` |
 | Learning (`cortex`) | **One instance** | It seals decisions and trains each loop in order; two would race on the same learning. Scale it vertically |
+
+## Your own databases
+
+qbrix runs on managed Postgres, Redis and ClickHouse through configuration alone: the bundled stores are a convenience, not a requirement. Each store has its own connection settings, shared by every service that uses it.
+
+| Store | Supported | Not supported |
+|---|---|---|
+| **Postgres** | Any Postgres you can reach directly, over TLS or not: Amazon RDS and Aurora, Neon, Supabase, Cloud SQL. The bundled one is Postgres 16 | A transaction-mode pooler in front of it (PgBouncer in transaction mode, a pooled Neon or Supabase endpoint). qbrix uses prepared statements, which a transaction pooler breaks. Use the instance's direct endpoint, or a session-mode pooler |
+| **Redis** | One Redis endpoint, with or without replicas, reached over TLS or not, with a password and an optional ACL user: Amazon ElastiCache with cluster mode disabled, Upstash, Redis Cloud | Redis Cluster, which includes cluster-mode ElastiCache. qbrix runs transactions across keys that a cluster spreads over different shards |
+| **ClickHouse** | ClickHouse Cloud, or your own server, over HTTP or HTTPS | A server reached only over the native protocol: qbrix speaks HTTP |
+
+Your own Redis must run `maxmemory-policy noeviction`, with `appendonly yes` and `appendfsync everysec`, and needs at least 1 GB of `maxmemory`, which the event streams are sized to fit. An eviction policy would silently drop what loops have learned. With `noeviction`, a full Redis refuses writes loudly instead: learning pauses, and decisions keep being answered.
+
+### Postgres
+
+| Setting | Effect |
+|---|---|
+| `POSTGRES_SSLMODE` | `disable`, `allow`, `prefer` (the default), `require`, `verify-ca` or `verify-full`. `prefer` encrypts when the server offers it and checks nothing. `require` encrypts without checking the certificate. `verify-ca` checks the certificate chain, and `verify-full` also checks that the certificate names the host. Use `verify-full` for a managed database |
+| `POSTGRES_SSL_CA_FILE` | The CA bundle to verify against. Leave it empty to use the system's trusted roots, which cover Neon and Supabase. Amazon RDS needs its [certificate bundle](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/UsingWithRDS.SSL.html) |
+
+The password is read as typed: characters such as `@`, `/` and `:` need no escaping. The user must be able to create tables in the database, which on Postgres 15 and later means owning it or holding `CREATE` on the `public` schema. The migrations run with the same settings as the services, so one set of variables covers both.
+
+### Redis
+
+| Setting | Effect |
+|---|---|
+| `REDIS_SSL` | `true` connects over TLS. Upstash and Redis Cloud's TLS endpoints, and ElastiCache with in-transit encryption, need it |
+| `REDIS_USERNAME` | An ACL user. Leave it empty to authenticate with the password alone |
+| `REDIS_SSL_CA_FILE` | The CA bundle to verify against. Leave it empty to use the system's trusted roots |
+| `REDIS_SSL_VERIFY` | `false` encrypts without checking the certificate or its host name. Use it to get connected, not to stay |
+
+An ACL user needs every command qbrix uses, including streams, transactions and pub/sub, on all keys and channels: `+@all ~* &*`. Redis 7 gives a new user no channel access unless you grant it. A single endpoint that is a load balancer in front of a cluster does not make a cluster supported.
+
+### ClickHouse
+
+| Setting | Effect |
+|---|---|
+| `CLICKHOUSE_SECURE` | `true` connects over HTTPS. ClickHouse Cloud serves it on port `8443` |
+| `CLICKHOUSE_VERIFY` | `false` encrypts without checking the certificate |
+| `CLICKHOUSE_CA_CERT` | The CA bundle to verify against. Leave it empty to use the system's trusted roots |
+
+qbrix creates its database only when it doesn't exist, so a user without `CREATE DATABASE` works once the database is there. Create it yourself and grant on it:
+
+```sql
+CREATE DATABASE qbrix;
+GRANT SELECT, INSERT, ALTER, CREATE TABLE, DROP TABLE ON qbrix.* TO qbrix;
+```
+
+### With Compose
+
+Compose reads the same settings from `.env`, each without a service prefix. Uncomment the "external stores" section of `.env.example` in your `.env`, set the hosts and what your servers need, and start qbrix with the override that drops the bundled stores:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.external.yml up -d
+```
+
+`POSTGRES_PASSWORD` is then the password of `POSTGRES_USER` on your server. Put a CA file in a `certs` directory next to `.env` and name it by its path inside the containers, as in `REDIS_SSL_CA_FILE=/etc/qbrix/tls/redis-ca.pem`; set `QBRIX_CA_DIR` to use another directory. The override needs Docker Compose 2.24 or later.
 
 ## The ledger
 

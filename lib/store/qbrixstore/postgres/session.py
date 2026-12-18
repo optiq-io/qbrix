@@ -24,6 +24,7 @@ def init_db(
     _engine = create_async_engine(
         settings.dsn,
         echo=False,
+        connect_args=settings.connect_args,
         pool_pre_ping=settings.pool_pre_ping,
         pool_size=settings.pool_size,
         max_overflow=settings.max_overflow,

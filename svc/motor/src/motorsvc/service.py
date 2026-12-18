@@ -1,7 +1,6 @@
 from qbrixlog import get_logger
 from qbrixcore.context import Context
 from qbrixstore.redis.client import RedisClient
-from qbrixstore.config import RedisSettings
 
 from motorsvc.cache import MotorCache
 from motorsvc.config import MotorSettings
@@ -25,12 +24,7 @@ class MotorService:
         self._agent_factory: AgentFactory | None = None
 
     async def start(self) -> None:
-        redis_settings = RedisSettings(
-            host=self._settings.redis_host,
-            port=self._settings.redis_port,
-            password=self._settings.redis_password,
-            db=self._settings.redis_db,
-        )
+        redis_settings = self._settings.redis_settings()
         self._redis = RedisClient(redis_settings)
         await self._redis.connect()
         logger.info(

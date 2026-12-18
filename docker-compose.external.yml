@@ -1,0 +1,110 @@
+# qbrix on managed postgres, redis and clickhouse
+#
+#   docker compose -f docker-compose.yml -f docker-compose.external.yml up -d
+#
+# layered over docker-compose.yml: the bundled stores move behind the `bundled`
+# profile, so they never start, and every service reads its store connection
+# from .env (the "external stores" section of .env.example). needs docker
+# compose 2.24 or later.
+
+name: qbrix
+
+services:
+  postgres:
+    profiles: [bundled]
+  redis:
+    profiles: [bundled]
+  clickhouse:
+    profiles: [bundled]
+
+  migrate:
+    depends_on: !reset []
+    environment:
+      POSTGRES_HOST: ${POSTGRES_HOST:?POSTGRES_HOST is not set, see .env.example}
+      POSTGRES_PORT: ${POSTGRES_PORT:-5432}
+      POSTGRES_SSLMODE: ${POSTGRES_SSLMODE:-prefer}
+      POSTGRES_SSL_CA_FILE: ${POSTGRES_SSL_CA_FILE:-}
+    volumes:
+      - ${QBRIX_CA_DIR:-./certs}:/etc/qbrix/tls:ro
+
+  proxy:
+    depends_on: !override
+      migrate:
+        condition: service_completed_successfully
+    environment:
+      PROXY_POSTGRES_HOST: ${POSTGRES_HOST:?POSTGRES_HOST is not set, see .env.example}
+      PROXY_POSTGRES_PORT: ${POSTGRES_PORT:-5432}
+      PROXY_POSTGRES_SSLMODE: ${POSTGRES_SSLMODE:-prefer}
+      PROXY_POSTGRES_SSL_CA_FILE: ${POSTGRES_SSL_CA_FILE:-}
+      PROXY_REDIS_HOST: ${REDIS_HOST:?REDIS_HOST is not set, see .env.example}
+      PROXY_REDIS_PORT: ${REDIS_PORT:-6379}
+      PROXY_REDIS_USERNAME: ${REDIS_USERNAME:-}
+      PROXY_REDIS_PASSWORD: ${REDIS_PASSWORD:-}
+      PROXY_REDIS_SSL: ${REDIS_SSL:-false}
+      PROXY_REDIS_SSL_VERIFY: ${REDIS_SSL_VERIFY:-true}
+      PROXY_REDIS_SSL_CA_FILE: ${REDIS_SSL_CA_FILE:-}
+      PROXY_CLICKHOUSE_HOST: ${CLICKHOUSE_HOST:?CLICKHOUSE_HOST is not set, see .env.example}
+      PROXY_CLICKHOUSE_PORT: ${CLICKHOUSE_PORT:-8123}
+      PROXY_CLICKHOUSE_USER: ${CLICKHOUSE_USER:-default}
+      PROXY_CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:-}
+      PROXY_CLICKHOUSE_DATABASE: ${CLICKHOUSE_DATABASE:-qbrix}
+      PROXY_CLICKHOUSE_SECURE: ${CLICKHOUSE_SECURE:-false}
+      PROXY_CLICKHOUSE_VERIFY: ${CLICKHOUSE_VERIFY:-true}
+      PROXY_CLICKHOUSE_CA_CERT: ${CLICKHOUSE_CA_CERT:-}
+    volumes:
+      - ${QBRIX_CA_DIR:-./certs}:/etc/qbrix/tls:ro
+
+  motor:
+    depends_on: !reset []
+    environment:
+      MOTOR_REDIS_HOST: ${REDIS_HOST:?REDIS_HOST is not set, see .env.example}
+      MOTOR_REDIS_PORT: ${REDIS_PORT:-6379}
+      MOTOR_REDIS_USERNAME: ${REDIS_USERNAME:-}
+      MOTOR_REDIS_PASSWORD: ${REDIS_PASSWORD:-}
+      MOTOR_REDIS_SSL: ${REDIS_SSL:-false}
+      MOTOR_REDIS_SSL_VERIFY: ${REDIS_SSL_VERIFY:-true}
+      MOTOR_REDIS_SSL_CA_FILE: ${REDIS_SSL_CA_FILE:-}
+    volumes:
+      - ${QBRIX_CA_DIR:-./certs}:/etc/qbrix/tls:ro
+
+  cortex:
+    depends_on: !reset []
+    environment:
+      CORTEX_REDIS_HOST: ${REDIS_HOST:?REDIS_HOST is not set, see .env.example}
+      CORTEX_REDIS_PORT: ${REDIS_PORT:-6379}
+      CORTEX_REDIS_USERNAME: ${REDIS_USERNAME:-}
+      CORTEX_REDIS_PASSWORD: ${REDIS_PASSWORD:-}
+      CORTEX_REDIS_SSL: ${REDIS_SSL:-false}
+      CORTEX_REDIS_SSL_VERIFY: ${REDIS_SSL_VERIFY:-true}
+      CORTEX_REDIS_SSL_CA_FILE: ${REDIS_SSL_CA_FILE:-}
+      CORTEX_CLICKHOUSE_HOST: ${CLICKHOUSE_HOST:?CLICKHOUSE_HOST is not set, see .env.example}
+      CORTEX_CLICKHOUSE_PORT: ${CLICKHOUSE_PORT:-8123}
+      CORTEX_CLICKHOUSE_USER: ${CLICKHOUSE_USER:-default}
+      CORTEX_CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:-}
+      CORTEX_CLICKHOUSE_DATABASE: ${CLICKHOUSE_DATABASE:-qbrix}
+      CORTEX_CLICKHOUSE_SECURE: ${CLICKHOUSE_SECURE:-false}
+      CORTEX_CLICKHOUSE_VERIFY: ${CLICKHOUSE_VERIFY:-true}
+      CORTEX_CLICKHOUSE_CA_CERT: ${CLICKHOUSE_CA_CERT:-}
+    volumes:
+      - ${QBRIX_CA_DIR:-./certs}:/etc/qbrix/tls:ro
+
+  trace:
+    depends_on: !reset []
+    environment:
+      TRACE_REDIS_HOST: ${REDIS_HOST:?REDIS_HOST is not set, see .env.example}
+      TRACE_REDIS_PORT: ${REDIS_PORT:-6379}
+      TRACE_REDIS_USERNAME: ${REDIS_USERNAME:-}
+      TRACE_REDIS_PASSWORD: ${REDIS_PASSWORD:-}
+      TRACE_REDIS_SSL: ${REDIS_SSL:-false}
+      TRACE_REDIS_SSL_VERIFY: ${REDIS_SSL_VERIFY:-true}
+      TRACE_REDIS_SSL_CA_FILE: ${REDIS_SSL_CA_FILE:-}
+      TRACE_CLICKHOUSE_HOST: ${CLICKHOUSE_HOST:?CLICKHOUSE_HOST is not set, see .env.example}
+      TRACE_CLICKHOUSE_PORT: ${CLICKHOUSE_PORT:-8123}
+      TRACE_CLICKHOUSE_USER: ${CLICKHOUSE_USER:-default}
+      TRACE_CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:-}
+      TRACE_CLICKHOUSE_DATABASE: ${CLICKHOUSE_DATABASE:-qbrix}
+      TRACE_CLICKHOUSE_SECURE: ${CLICKHOUSE_SECURE:-false}
+      TRACE_CLICKHOUSE_VERIFY: ${CLICKHOUSE_VERIFY:-true}
+      TRACE_CLICKHOUSE_CA_CERT: ${CLICKHOUSE_CA_CERT:-}
+    volumes:
+      - ${QBRIX_CA_DIR:-./certs}:/etc/qbrix/tls:ro

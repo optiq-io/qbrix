@@ -1,25 +1,18 @@
 from pydantic_settings import SettingsConfigDict
 
 from qbrixruntime.config import GrpcSettings
+from qbrixstore.config import PostgresConnection
+from qbrixstore.config import RedisConnection
 
 
-class MeterSettings(GrpcSettings):
+class MeterSettings(GrpcSettings, PostgresConnection, RedisConnection):
     model_config = SettingsConfigDict(env_prefix="METER_")
 
     grpc_port: int = 50054
 
-    redis_host: str = "localhost"
-    redis_port: int = 6379
-    redis_password: str | None = None
-    redis_db: int = 0
-
     consumer_name: str = "worker-0"
 
-    postgres_host: str = "localhost"
-    postgres_port: int = 5432
-    postgres_user: str = "qbrix"
     postgres_password: str = ""
-    postgres_database: str = "qbrix"
 
     stripe_secret_key: str = ""
     # the meter's event_name (Stripe MeterEvent.create keys on this, not the

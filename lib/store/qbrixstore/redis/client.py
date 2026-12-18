@@ -113,7 +113,11 @@ class RedisClient:
     async def connect(self) -> None:
         # from_url builds its own ConnectionPool, so each RedisClient holds a
         # separate pool rather than sharing one process-wide.
-        self._client = redis.from_url(self._settings.url, decode_responses=True)
+        self._client = redis.from_url(
+            self._settings.url,
+            decode_responses=True,
+            **self._settings.client_kwargs,
+        )
 
     async def close(self) -> None:
         if self._client:

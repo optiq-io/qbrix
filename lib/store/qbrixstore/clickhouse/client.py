@@ -165,21 +165,22 @@ class ClickHouseClient:
     def connect(self, create_database: bool = True) -> None:
         if create_database:
             init_client = clickhouse_connect.get_client(
-                host=self._settings.host,
-                port=self._settings.port,
-                username=self._settings.user,
-                password=self._settings.password,
+                **self._settings.connection_kwargs
             )
-            init_client.command(
-                f"CREATE DATABASE IF NOT EXISTS {self._settings.database}"
-            )
-            init_client.close()
+            try:
+                exists = init_client.command(
+                    "SELECT count() FROM system.databases WHERE name = {name:String}",
+                    parameters={"name": self._settings.database},
+                )
+                if not int(exists):
+                    init_client.command(
+                        f"CREATE DATABASE IF NOT EXISTS {self._settings.database}"
+                    )
+            finally:
+                init_client.close()
 
         self._client = clickhouse_connect.get_client(
-            host=self._settings.host,
-            port=self._settings.port,
-            username=self._settings.user,
-            password=self._settings.password,
+            **self._settings.connection_kwargs,
             database=self._settings.database,
             autogenerate_session_id=False,
         )

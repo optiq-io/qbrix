@@ -86,3 +86,98 @@ imagePullSecrets:
 {{- toYaml . | nindent 2 }}
 {{- end }}
 {{- end }}
+{{/*
+TLS and ACL settings for managed stores, as env entries. Nothing is emitted for
+a store left at its defaults, so the in-cluster install renders as before.
+prefix is the service's env prefix ("PROXY_"), empty for the migrate job, which
+reads qbrixstore's own POSTGRES_* names.
+Usage: include "qbrix.store.env" (dict "ctx" . "prefix" "PROXY_" "stores" (list "postgres" "redis" "clickhouse"))
+*/}}
+{{- define "qbrix.store.env" -}}
+{{- $g := .ctx.Values.global -}}
+{{- $p := .prefix -}}
+{{- range $store := .stores }}
+{{- if eq $store "postgres" }}
+{{- with $g.postgres.sslmode }}
+- name: {{ $p }}POSTGRES_SSLMODE
+  value: {{ . | quote }}
+{{- end }}
+{{- if or $g.postgres.sslCa.existingSecret $g.postgres.sslCa.existingConfigMap }}
+- name: {{ $p }}POSTGRES_SSL_CA_FILE
+  value: /etc/qbrix/tls/postgres/ca.pem
+{{- end }}
+{{- end }}
+{{- if eq $store "redis" }}
+{{- with $g.redis.username }}
+- name: {{ $p }}REDIS_USERNAME
+  value: {{ . | quote }}
+{{- end }}
+{{- if $g.redis.ssl }}
+- name: {{ $p }}REDIS_SSL
+  value: "true"
+{{- if not $g.redis.sslVerify }}
+- name: {{ $p }}REDIS_SSL_VERIFY
+  value: "false"
+{{- end }}
+{{- end }}
+{{- if or $g.redis.sslCa.existingSecret $g.redis.sslCa.existingConfigMap }}
+- name: {{ $p }}REDIS_SSL_CA_FILE
+  value: /etc/qbrix/tls/redis/ca.pem
+{{- end }}
+{{- end }}
+{{- if eq $store "clickhouse" }}
+{{- if $g.clickhouse.secure }}
+- name: {{ $p }}CLICKHOUSE_SECURE
+  value: "true"
+{{- if not $g.clickhouse.verify }}
+- name: {{ $p }}CLICKHOUSE_VERIFY
+  value: "false"
+{{- end }}
+{{- end }}
+{{- if or $g.clickhouse.sslCa.existingSecret $g.clickhouse.sslCa.existingConfigMap }}
+- name: {{ $p }}CLICKHOUSE_CA_CERT
+  value: /etc/qbrix/tls/clickhouse/ca.pem
+{{- end }}
+{{- end }}
+{{- end }}
+{{- end }}
+
+{{/*
+Volumes and mounts for the CA files named under global.<store>.sslCa. Each CA
+lands at /etc/qbrix/tls/<store>/ca.pem, the path qbrix.store.env points at.
+Usage: include "qbrix.store.volumes" (dict "ctx" . "stores" (list "redis"))
+*/}}
+{{- define "qbrix.store.volumes" -}}
+{{- $g := .ctx.Values.global -}}
+{{- range $store := .stores }}
+{{- $ca := (index $g $store).sslCa }}
+{{- if or $ca.existingSecret $ca.existingConfigMap }}
+- name: tls-{{ $store }}
+  {{- if $ca.existingSecret }}
+  secret:
+    secretName: {{ $ca.existingSecret }}
+    items:
+      - key: {{ $ca.key }}
+        path: ca.pem
+  {{- else }}
+  configMap:
+    name: {{ $ca.existingConfigMap }}
+    items:
+      - key: {{ $ca.key }}
+        path: ca.pem
+  {{- end }}
+{{- end }}
+{{- end }}
+{{- end }}
+
+{{- define "qbrix.store.mounts" -}}
+{{- $g := .ctx.Values.global -}}
+{{- range $store := .stores }}
+{{- $ca := (index $g $store).sslCa }}
+{{- if or $ca.existingSecret $ca.existingConfigMap }}
+- name: tls-{{ $store }}
+  mountPath: /etc/qbrix/tls/{{ $store }}
+  readOnly: true
+{{- end }}
+{{- end }}
+{{- end }}

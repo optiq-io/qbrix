@@ -4,18 +4,14 @@ from pydantic import model_validator
 from pydantic_settings import SettingsConfigDict
 
 from qbrixruntime.config import GrpcSettings
+from qbrixstore.config import RedisConnection
 
 
-class MotorSettings(GrpcSettings):
+class MotorSettings(GrpcSettings, RedisConnection):
     model_config = SettingsConfigDict(env_prefix="MOTOR_")
 
     grpc_port: int = 50051
     grpc_server_thread_pool_size: int = 100
-
-    redis_host: str = "localhost"
-    redis_port: int = 6379
-    redis_password: str | None = None
-    redis_db: int = 0
 
     param_cache_ttl: int = 60
     param_cache_maxsize: int = 1000

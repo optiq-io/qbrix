@@ -505,6 +505,7 @@ are the reference. The ones that change behaviour most:
 | `PROXY_EMAIL_PROVIDER` | `auto` (default), `resend`, `smtp` or `none`; with no provider, new accounts are auto-verified |
 | `PROXY_CONSOLE_URL` | the console origin used in email links |
 | `PROXY_CORS_ORIGINS` | browser origins beyond the localhost defaults |
+| `{SERVICE}_POSTGRES_SSLMODE`, `{SERVICE}_REDIS_SSL`, `{SERVICE}_REDIS_USERNAME`, `{SERVICE}_CLICKHOUSE_SECURE` | TLS and ACL for managed stores, with a `*_CA_FILE` / `*_CA_CERT` each; the service settings inherit them from `qbrixstore.config` (`PostgresConnection`, `RedisConnection`, `ClickHouseConnection`), and the migrate runner reads the unprefixed `POSTGRES_*` |
 | `PROXY_TRUSTED_PROXY_HOPS`, `PROXY_TRUST_CLOUDFRONT_HEADER` | how the pre-auth limiter finds the client IP |
 | `{SERVICE}_SHUTDOWN_GRACE_SEC` | drain budget on shutdown (default `20`) |
 | `*_CONSUMER_NAME` | stream consumer identity; must differ per replica |

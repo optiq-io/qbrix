@@ -80,6 +80,9 @@ spec:
                   key: trace-dsn
                   optional: true
             {{- end }}
+            {{- with include "qbrix.store.env" (dict "ctx" . "prefix" "TRACE_" "stores" (list "redis" "clickhouse")) }}
+            {{- . | nindent 12 }}
+            {{- end }}
             {{- with .Values.extraEnv }}
             {{- toYaml . | nindent 12 }}
             {{- end }}
@@ -89,13 +92,25 @@ spec:
             {{- toYaml .Values.readinessProbe | nindent 12 }}
           resources:
             {{- toYaml .Values.resources | nindent 12 }}
-          {{- with .Values.extraVolumeMounts }}
+          {{- $storeMounts := include "qbrix.store.mounts" (dict "ctx" . "stores" (list "redis" "clickhouse")) }}
+          {{- if or $storeMounts .Values.extraVolumeMounts }}
           volumeMounts:
+            {{- with $storeMounts }}
+            {{- . | nindent 12 }}
+            {{- end }}
+            {{- with .Values.extraVolumeMounts }}
             {{- toYaml . | nindent 12 }}
+            {{- end }}
           {{- end }}
-      {{- with .Values.extraVolumes }}
+      {{- $storeVolumes := include "qbrix.store.volumes" (dict "ctx" . "stores" (list "redis" "clickhouse")) }}
+      {{- if or $storeVolumes .Values.extraVolumes }}
       volumes:
+        {{- with $storeVolumes }}
+        {{- . | nindent 8 }}
+        {{- end }}
+        {{- with .Values.extraVolumes }}
         {{- toYaml . | nindent 8 }}
+        {{- end }}
       {{- end }}
       {{- with .Values.nodeSelector }}
       nodeSelector:
