@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.5.0](https://github.com/optiq-io/qbrix/compare/v0.4.0...v0.5.0) (2026-12-18)
+
+
+### Features
+
+* **store:** connect to managed postgres, redis and clickhouse over tls ([#270](https://github.com/optiq-io/qbrix/issues/270)) ([2ba4dfc](https://github.com/optiq-io/qbrix/commit/2ba4dfc8eab345b142c66ca6ed78c10c4b679b21))
+
+
+### Bug Fixes
+
+* **compose:** reuse connections from the gateway to the proxy ([#273](https://github.com/optiq-io/qbrix/issues/273)) ([6e6721a](https://github.com/optiq-io/qbrix/commit/6e6721a18945ff8c424608e949f79972781d6bb7))
+
 ## [0.4.0](https://github.com/optiq-io/qbrix/compare/v0.3.0...v0.4.0) (2026-12-18)
 
 

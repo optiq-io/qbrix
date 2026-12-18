@@ -1,6 +1,6 @@
 [project]
 name = "qbrixproto"
-version = "0.4.0"  # x-release-please-version
+version = "0.5.0"  # x-release-please-version
 description = "gRPC protocol definitions for qbrix services"
 readme = "README.md"
 requires-python = ">=3.14"
