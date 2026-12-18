@@ -29,6 +29,9 @@ class _Component:
     async def connect(self):
         pass
 
+    async def probe(self):
+        return True
+
     async def close(self):
         pass
 

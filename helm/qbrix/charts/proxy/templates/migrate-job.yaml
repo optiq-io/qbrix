@@ -83,10 +83,21 @@ spec:
                 secretKeyRef:
                   name: {{ include "proxy.postgresSecretName" . }}
                   key: password
+            {{- with include "qbrix.store.env" (dict "ctx" . "prefix" "" "stores" (list "postgres")) }}
+            {{- . | nindent 12 }}
+            {{- end }}
             - name: LOG_FORMAT
               value: {{ .Values.global.logging.format | quote }}
           resources:
             {{- toYaml .Values.migrations.resources | nindent 12 }}
+          {{- with include "qbrix.store.mounts" (dict "ctx" . "stores" (list "postgres")) }}
+          volumeMounts:
+            {{- . | nindent 12 }}
+          {{- end }}
+      {{- with include "qbrix.store.volumes" (dict "ctx" . "stores" (list "postgres")) }}
+      volumes:
+        {{- . | nindent 8 }}
+      {{- end }}
       {{- with .Values.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}

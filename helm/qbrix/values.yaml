@@ -28,14 +28,36 @@ global:
     existingSecret: ""
     username: "qbrix"
     password: ""
+    # disable, allow, prefer, require, verify-ca or verify-full. empty is
+    # prefer: encrypted when the server offers it, nothing verified
+    sslmode: ""
+    # the CA bundle for a server whose certificate public roots do not cover
+    # (a private CA, the RDS bundle): a secret or configmap holding it under key,
+    # mounted into every service that talks to this store
+    sslCa:
+      existingSecret: ""
+      existingConfigMap: ""
+      key: "ca.crt"
 
   redis:
     host: ""
     port: 6379
     db: 0
+    # acl user; empty uses the default user with the password alone
+    username: ""
     # use existingSecret in production (must have key: password)
     existingSecret: ""
     password: ""
+    # connect over tls (rediss). elasticache serverless, upstash and redis
+    # cloud require it
+    ssl: false
+    # false encrypts without checking the certificate
+    sslVerify: true
+    # as postgres.sslCa
+    sslCa:
+      existingSecret: ""
+      existingConfigMap: ""
+      key: "ca.crt"
 
   clickhouse:
     host: ""
@@ -45,6 +67,15 @@ global:
     # use existingSecret in production (must have key: password)
     existingSecret: ""
     password: ""
+    # https instead of http; clickhouse cloud serves it on 8443
+    secure: false
+    # false encrypts without checking the certificate
+    verify: true
+    # as postgres.sslCa
+    sslCa:
+      existingSecret: ""
+      existingConfigMap: ""
+      key: "ca.crt"
 
   logging:
     format: "json"

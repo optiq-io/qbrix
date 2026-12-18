@@ -83,12 +83,13 @@ SCENARIOS = [
             "qbrix-jwt",
             "qbrix-token",
             "qbrix-secret-box",
+            "qbrix-rds-ca",
         },
         expect_config={
             "PROXY_POSTGRES_HOST": "qbrix.xxxxxxxx.eu-central-1.rds.amazonaws.com",
-            "PROXY_REDIS_HOST": "qbrix.xxxxxx.cache.amazonaws.com",
-            "PROXY_CLICKHOUSE_HOST": "clickhouse.example.com",
-            "CORTEX_CLICKHOUSE_HOST": "clickhouse.example.com",
+            "PROXY_REDIS_HOST": "qbrix.xxxxxx.serverless.euc1.cache.amazonaws.com",
+            "PROXY_CLICKHOUSE_HOST": "xxxxxxxx.eu-central-1.aws.clickhouse.cloud",
+            "CORTEX_CLICKHOUSE_HOST": "xxxxxxxx.eu-central-1.aws.clickhouse.cloud",
         },
     ),
     Scenario(

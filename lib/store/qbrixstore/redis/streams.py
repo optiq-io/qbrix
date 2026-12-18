@@ -81,7 +81,11 @@ class RedisStreamPublisher:
         self._client: redis.Redis | None = None
 
     async def connect(self) -> None:
-        self._client = redis.from_url(self._settings.url, decode_responses=True)
+        self._client = redis.from_url(
+            self._settings.url,
+            decode_responses=True,
+            **self._settings.client_kwargs,
+        )
 
     async def close(self) -> None:
         if self._client:
@@ -175,7 +179,11 @@ class RedisStreamConsumer:
         return self._spec.delete_on_ack
 
     async def connect(self) -> None:
-        self._client = redis.from_url(self._settings.url, decode_responses=True)
+        self._client = redis.from_url(
+            self._settings.url,
+            decode_responses=True,
+            **self._settings.client_kwargs,
+        )
 
     async def ensure_group(self) -> None:
         """create the group if it does not exist.

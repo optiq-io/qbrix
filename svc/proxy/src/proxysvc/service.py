@@ -11,7 +11,6 @@ from qbrixstore.postgres.session import init_db
 from qbrixstore.clickhouse.client import ClickHouseClient
 from qbrixstore.redis import LoopSelectReason
 from qbrixstore.redis.client import RedisClient
-from qbrixstore.config import ClickHouseSettings, PostgresSettings, RedisSettings
 
 from proxysvc import edition
 from proxysvc.config import ProxySettings
@@ -102,36 +101,17 @@ class ProxyService:
         self._entitlements: Entitlements | None = None
 
     async def start(self) -> None:
-        pg_settings = PostgresSettings(
-            host=self._settings.postgres_host,
-            port=self._settings.postgres_port,
-            user=self._settings.postgres_user,
-            password=self._settings.postgres_password,
-            database=self._settings.postgres_database,
-        )
+        pg_settings = self._settings.postgres_settings()
         init_db(pg_settings)
 
-        redis_settings = RedisSettings(
-            host=self._settings.redis_host,
-            port=self._settings.redis_port,
-            password=self._settings.redis_password,
-            db=self._settings.redis_db,
-        )
+        redis_settings = self._settings.redis_settings()
         self._redis = RedisClient(redis_settings)
         await self._redis.connect()
 
         self._events = EventEmitter(redis_settings)
         await self._events.start()
 
-        self._clickhouse = ClickHouseClient(
-            ClickHouseSettings(
-                host=self._settings.clickhouse_host,
-                port=self._settings.clickhouse_port,
-                user=self._settings.clickhouse_user,
-                password=self._settings.clickhouse_password,
-                database=self._settings.clickhouse_database,
-            )
-        )
+        self._clickhouse = ClickHouseClient(self._settings.clickhouse_settings())
 
         self._motor_client = MotorClient(
             self._settings.motor_address, self._settings.motor_client_settings

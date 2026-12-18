@@ -34,7 +34,11 @@ class RedisPubSubPublisher:
         self._client: redis.Redis | None = None
 
     async def connect(self) -> None:
-        self._client = redis.from_url(self._settings.url, decode_responses=True)
+        self._client = redis.from_url(
+            self._settings.url,
+            decode_responses=True,
+            **self._settings.client_kwargs,
+        )
 
     async def close(self) -> None:
         if self._client:
@@ -71,7 +75,11 @@ class RedisPubSubConsumer:
         self._pubsub = None
 
     async def connect(self) -> None:
-        self._client = redis.from_url(self._settings.url, decode_responses=True)
+        self._client = redis.from_url(
+            self._settings.url,
+            decode_responses=True,
+            **self._settings.client_kwargs,
+        )
         self._pubsub = self._client.pubsub()
         await self._pubsub.subscribe(self._channel)
 

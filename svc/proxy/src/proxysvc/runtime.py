@@ -1,8 +1,6 @@
 from __future__ import annotations
 
 from qbrixlog import get_logger
-from qbrixstore.config import PostgresSettings
-from qbrixstore.config import RedisSettings
 from qbrixstore.postgres.session import init_db
 from qbrixstore.redis.client import RedisClient
 
@@ -61,24 +59,12 @@ class ProxyRuntime:
         self._verify_secrets()
         self._verify_stores()
 
-        init_db(
-            PostgresSettings(
-                host=self._settings.postgres_host,
-                port=self._settings.postgres_port,
-                user=self._settings.postgres_user,
-                password=self._settings.postgres_password,
-                database=self._settings.postgres_database,
-            )
-        )
+        init_db(self._settings.postgres_settings())
 
-        redis_settings = RedisSettings(
-            host=self._settings.redis_host,
-            port=self._settings.redis_port,
-            password=self._settings.redis_password,
-            db=self._settings.redis_db,
-        )
+        redis_settings = self._settings.redis_settings()
         self._redis = RedisClient(redis_settings)
         await self._redis.connect()
+        await self._redis.probe()
 
         self._key_invalidation = KeyInvalidation(redis_settings)
         self._proxy_service = ProxyService(

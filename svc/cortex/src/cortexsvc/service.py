@@ -3,8 +3,6 @@ from __future__ import annotations
 from qbrixlog import get_logger
 from qbrixstore.redis.client import RedisClient
 from qbrixstore.clickhouse.client import ClickHouseClient
-from qbrixstore.config import ClickHouseSettings
-from qbrixstore.config import RedisSettings
 
 from cortexsvc.config import CortexSettings
 from cortexsvc.sealer import Sealer
@@ -21,14 +19,10 @@ class CortexService:
         self._running = False
 
     async def start(self) -> None:
-        redis_settings = RedisSettings(
-            host=self._settings.redis_host,
-            port=self._settings.redis_port,
-            password=self._settings.redis_password,
-            db=self._settings.redis_db,
-        )
+        redis_settings = self._settings.redis_settings()
         self._redis = RedisClient(redis_settings)
         await self._redis.connect()
+        await self._redis.probe()
         logger.info(
             "connected to redis at %s:%s",
             self._settings.redis_host,
@@ -37,15 +31,7 @@ class CortexService:
 
         self._sealer = Sealer(
             self._redis,
-            ClickHouseClient(
-                ClickHouseSettings(
-                    host=self._settings.clickhouse_host,
-                    port=self._settings.clickhouse_port,
-                    user=self._settings.clickhouse_user,
-                    password=self._settings.clickhouse_password,
-                    database=self._settings.clickhouse_database,
-                )
-            ),
+            ClickHouseClient(self._settings.clickhouse_settings()),
             interval_sec=self._settings.seal_interval_sec,
             stall_sec=self._settings.ledger_stall_sec,
         )

@@ -50,7 +50,11 @@ def do_run_migrations(connection: Connection) -> None:
 
 
 async def run_migrations_online() -> None:
-    connectable = create_async_engine(_get_url(), poolclass=pool.NullPool)
+    connectable = create_async_engine(
+        _get_url(),
+        poolclass=pool.NullPool,
+        connect_args=PostgresSettings().connect_args,
+    )
     async with connectable.connect() as connection:
         await connection.run_sync(do_run_migrations)
     await connectable.dispose()

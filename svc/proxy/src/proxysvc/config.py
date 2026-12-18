@@ -6,6 +6,9 @@ from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from qbrixruntime.config import GrpcSettings
+from qbrixstore.config import ClickHouseConnection
+from qbrixstore.config import PostgresConnection
+from qbrixstore.config import RedisConnection
 
 
 class MotorClientSettings(BaseSettings):
@@ -33,7 +36,9 @@ class CortexClientSettings(BaseSettings):
     grpc_max_reconnect_backoff_ms: int = Field(default=2000, gt=0)
 
 
-class ProxySettings(GrpcSettings):
+class ProxySettings(
+    GrpcSettings, PostgresConnection, RedisConnection, ClickHouseConnection
+):
     model_config = SettingsConfigDict(env_prefix="PROXY_")
 
     runenv: str = "prod"
@@ -46,17 +51,6 @@ class ProxySettings(GrpcSettings):
 
     grpc_port: int = 50050
     grpc_server_thread_pool_size: int = 100
-
-    postgres_host: str = "localhost"
-    postgres_port: int = 5432
-    postgres_user: str = "qbrix"
-    postgres_password: str = "qbrix"
-    postgres_database: str = "qbrix"
-
-    redis_host: str = "localhost"
-    redis_port: int = 6379
-    redis_password: str | None = None
-    redis_db: int = 0
 
     motor_host: str = "localhost"
     motor_port: int = 50051
@@ -100,10 +94,6 @@ class ProxySettings(GrpcSettings):
     # clickhouse, read by the insight and event endpoints. required: boot
     # refuses an empty host rather than serving those routes against nothing
     clickhouse_host: str = ""
-    clickhouse_port: int = 8123
-    clickhouse_user: str = "default"
-    clickhouse_password: str = ""
-    clickhouse_database: str = "qbrix"
 
     # who may create a workspace through public registration. self-host
     # defaults to the first caller only; cloud sets "open".
@@ -174,10 +164,6 @@ class ProxySettings(GrpcSettings):
     @property
     def cors_origin_list(self) -> list[str]:
         return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
-
-    @property
-    def postgres_dsn(self) -> str:
-        return f"postgresql+asyncpg://{self.postgres_user}:{self.postgres_password}@{self.postgres_host}:{self.postgres_port}/{self.postgres_database}"
 
     @property
     def motor_address(self) -> str:
