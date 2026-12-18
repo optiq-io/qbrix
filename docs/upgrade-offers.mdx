@@ -1,0 +1,191 @@
+---
+title: Upgrade offers
+description: Let a loop choose which version of your paywall or upgrade screen a person sees, judged by what each purchase is likely worth, and keep it to people a free trial can still go to.
+order: 5.31
+---
+
+This guide builds a loop that chooses which version of an app's upgrade screen a person sees when they run out of free use: monthly first, yearly first, or yearly with a free week. It learns which version brings in the most, counted the way your business counts a subscriber.
+
+## Before you start
+
+- A running qbrix install, and your sign-in token in `QBRIX_TOKEN`. See [signing in and keys](/docs/api-reference#signing-in-and-keys).
+- A key for your backend in `QBRIX_API_KEY`, and your install's address in `QBRIX_BASE_URL`.
+- The [Python SDK](/docs/python-sdk) in your backend: `pip install "qbrix[http]"`.
+- An app that asks your backend which upgrade screen to show, and a backend that hears about purchases: from your own billing, or from the App Store's and Google Play's server notifications.
+
+## How an upgrade loop is shaped
+
+| Part | In this guide |
+|---|---|
+| Options | One per version of the screen, each with a config that says what to lead with and which product to offer. |
+| Metric | `subscription-value`, a value metric: what each purchase is likely worth. |
+| Engine | Spinoza, the default: it finds the version that earns most for everyone in the delivery. |
+| Delivery | People who haven't used a free trial, on iOS, half of them to start. |
+| Fallback | `current-screen`, the screen everyone sees today. |
+
+### What a purchase is worth
+
+A yearly plan pays its whole price on day one. A monthly plan pays one month and then keeps paying, or doesn't. Counting the money that arrives in the first days would always favour the yearly plan, so report what each purchase is likely worth instead:
+
+- **A yearly purchase:** its price.
+- **A monthly purchase:** its price times the months a monthly subscriber stays on average. Use your own number; a guess you keep using is better than one that changes every week.
+- **A free trial:** nothing when it starts. Report the purchase when the trial turns paid, if that happens within the window.
+
+The store's commission is the same whichever screen sold the plan, so you can leave it out, or take it off every purchase alike. Keep one unit for the life of the metric: euros throughout, never euros here and cents there.
+
+### The window
+
+The window is how long a screen waits for its purchase. With a free week, a purchase arrives about eight days after the screen, so this guide uses ten days. A value decision seals only when its window closes, so the loop learns ten days behind your app. A refund that reaches your backend within the window can be reported as a negative value, and the outcomes add up. One that arrives later never counts; see [the window](/docs/metrics-and-outcomes#the-window).
+
+<Steps>
+
+## Create the metric
+
+```bash
+curl -X POST $QBRIX_BASE_URL/api/v1/metrics \
+  -H "Authorization: Bearer $QBRIX_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "subscription-value",
+    "semantic": "What a purchase is likely worth, in euros: a yearly plan at its price, a monthly plan at its price times the average months a monthly subscriber stays, minus refunds.",
+    "type": "value",
+    "window_seconds": 864000
+  }'
+```
+
+## Create the loop
+
+Each option's config holds what your app needs to draw the screen. The prices themselves stay in App Store Connect and the Play Console; the config only names the products.
+
+```bash
+curl -X POST $QBRIX_BASE_URL/api/v1/loops \
+  -H "Authorization: Bearer $QBRIX_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "Upgrade screen",
+    "purpose": "bring in more from the screen people see when they run out of free edits",
+    "metric": "subscription-value",
+    "options": [
+      {"key": "current-screen", "name": "Monthly first", "config": {"lead": "monthly", "products": ["pro_monthly", "pro_yearly"]}},
+      {"key": "yearly-first", "name": "Yearly first", "config": {"lead": "yearly", "products": ["pro_yearly", "pro_monthly"]}},
+      {"key": "free-week", "name": "Yearly, with a free week", "config": {"lead": "yearly", "trial_days": 7, "products": ["pro_yearly_trial", "pro_monthly"]}}
+    ],
+    "fallback": "current-screen"
+  }'
+```
+
+The loop is a draft with the key `upgrade-screen`. Until it launches, every call gets the fallback with the reason `draft`, so nobody sees a new screen yet.
+
+## Keep it to people a trial can go to
+
+The App Store and Google Play give a person one introductory offer per subscription group. Someone who has used theirs can't start another free week, so the loop decides only for people who haven't. Your backend knows that from the person's purchase history, and sends it with every request.
+
+```bash
+curl -X PUT $QBRIX_BASE_URL/api/v1/loops/upgrade-screen/delivery \
+  -H "Authorization: Bearer $QBRIX_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "audience": [
+      {"property": "trial_used", "operator": "is", "value": false},
+      {"property": "platform", "operator": "in", "value": ["ios"]}
+    ],
+    "rollout": 50,
+    "reason": "people who can still start a trial, on iOS, half to start"
+  }'
+```
+
+- **The audience** holds only when every condition does. A request that doesn't send `trial_used` gets the current screen: send the boolean, not `"false"` as a string.
+- **The rollout** places each person in a steady bucket, so the same person gets an answer from the loop every time, and raising it later only adds people.
+- **Everyone else gets the fallback**, `current-screen`, with the reason `outside_delivery`. Fallback answers carry no `request_id` and teach nothing.
+
+## Choose the screen, and report the purchase
+
+The app asks your backend which screen to show when a person reaches the limit. Your backend asks the loop, with the person's account id as the `unit`, and reports purchases for the same unit when the store tells it about them:
+
+```python
+from qbrix import Qbrix
+
+client = Qbrix()
+
+CURRENT = {"key": "current-screen", "config": {"lead": "monthly", "products": ["pro_monthly", "pro_yearly"]}}
+MONTHS_A_MONTHLY_SUBSCRIBER_STAYS = 4
+
+
+def upgrade_screen(user):
+    return client.select(
+        "upgrade-screen",
+        context={
+            "unit": user.id,
+            "properties": {
+                "trial_used": user.trial_used,
+                "platform": user.platform,
+            },
+        },
+        settings={"offline": CURRENT, "timeout": 0.3},
+    )
+
+
+def worth(purchase):
+    if purchase.period == "year":
+        return purchase.price
+    return round(purchase.price * MONTHS_A_MONTHLY_SUBSCRIBER_STAYS, 2)
+
+
+def purchased(purchase):
+    client.track("subscription-value", worth(purchase), unit=purchase.user_id, id=purchase.transaction_id, at=purchase.at)
+
+
+def refunded(refund):
+    client.track("subscription-value", -refund.amount, unit=refund.user_id, id=refund.transaction_id, at=refund.at)
+```
+
+- `upgrade_screen` returns the decision. Send `decision.option.config` to the app, which draws the screen from it.
+- `purchased` runs when the store says a plan was bought, or a trial turned paid. It credits the most recent screen this person saw, in every loop that improves the metric. The transaction's id makes a retried notification count once.
+- `refunded` takes a refund off, if it arrives within the window.
+
+A person outside the delivery, or anyone while qbrix can't be reached, gets the current screen, and their purchases credit nothing in this loop. While the loop is a draft, nothing changes for anyone, so you can deploy this before launch.
+
+## Launch
+
+```bash
+curl -X POST $QBRIX_BASE_URL/api/v1/loops/upgrade-screen/launch \
+  -H "Authorization: Bearer $QBRIX_TOKEN"
+```
+
+Preview what a person would get. It takes the `unit` and `properties` your backend sends, and records nothing:
+
+```bash
+curl -X POST $QBRIX_BASE_URL/api/v1/loops/upgrade-screen/preview \
+  -H "Authorization: Bearer $QBRIX_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"unit": "user-2210", "properties": {"trial_used": true, "platform": "ios"}}'
+```
+
+Someone who has used a trial is left out by the audience, with `"excluded_by": {"part": "audience", ...}`, and sees the current screen.
+
+</Steps>
+
+## Reading results
+
+The first results arrive ten days after the first screens, when their windows close. Read them from the loop's results:
+
+```bash
+curl "$QBRIX_BASE_URL/api/v1/loops/upgrade-screen/results" \
+  -H "Authorization: Bearer $QBRIX_TOKEN"
+```
+
+In `lift.options`, each option's `mean` is what a screen that showed it was worth on average, counting screens that sold nothing as 0. `share` shows how the loop is splitting screens now. It keeps showing every version now and then, so a change in who reaches the limit shows up. See [read a loop's results](/docs/loops#read-a-loops-results) for every field.
+
+## Things to get right
+
+- **One screen per visit to the limit.** Ask once when the person reaches it, and show that screen until they leave it. Asking again on every redraw is a new decision each time.
+- **Prices stay in the store.** The loop chooses which screen to show. Change a price in App Store Connect or the Play Console, and add a new screen if you want to compare it; adding an option starts a new cycle, which learns afresh.
+- **The average stay is your number.** If you change how you count a monthly subscriber, the old and new outcomes no longer compare. Change the metric's semantic with a reason, or start a new cycle.
+- **A quiet screen learns slowly.** A screen seen a few hundred times a week takes weeks to tell three versions apart. Keep to two or three.
+
+## Next steps
+
+- [Loops](/docs/loops): delivery, conditions, rollout, previewing, and every change you can make to a loop
+- [Metrics and outcomes](/docs/metrics-and-outcomes): metric types, windows, and crediting by unit
+- [Checkout optimization](/docs/checkout-optimization): choose the offer a web checkout shows
+- [Python SDK](/docs/python-sdk): `select`, `track` and `outcome` in full
