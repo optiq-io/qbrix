@@ -84,3 +84,34 @@ Every setting is also an environment variable with the `LOADTEST_` prefix. The C
 | `LOADTEST_API_KEY` | | One workspace key or several, comma-separated, for traffic |
 | `LOADTEST_CONVERSION_MIN`, `LOADTEST_CONVERSION_MAX` | `0.05`, `0.30` | The range the hidden conversion probabilities span |
 | `LOADTEST_CONVERT_DELAY_MIN_MS`, `LOADTEST_CONVERT_DELAY_MAX_MS` | `100`, `2000` | How long after its decision a conversion is sent |
+
+Locust reads its own settings from `LOCUST_` variables too. For numbers to compare, write its CSVs and count only the steady state, after every user has spawned:
+
+```bash
+LOCUST_CSV=run LOCUST_RESET_STATS=true make loadtest
+```
+
+## What your app sees
+
+The Locust run measures the server. `loadtest.budget` measures what an app sees. It calls `select` through the Python SDK with a timeout, the way an app on its request path would. It sends requests at a fixed rate, so a slow answer doesn't slow down the next request. For each rate, it counts how many answers came from qbrix in time and how many came from the SDK's fallback option. The SDK isn't a workspace dependency, so add it to the run:
+
+```bash
+cd bin
+LOADTEST_TOKEN=eyJ... LOADTEST_API_KEY=optiq_a...,optiq_b... \
+  uv run --with "qbrix[http]" python -m loadtest.budget -p 8000 --rates 100,200,400,800
+```
+
+| Option | Default | Description |
+|---|---|---|
+| `--rates` | `100,200,300,400,500` | Select rates to run, per second |
+| `--duration`, `-t` | `60` | Seconds measured per rate, after `--warmup` (default `5`) |
+| `--budget` | `250` | The SDK's select timeout, in milliseconds |
+| `--loops`, `-n`, `--options` | `3`, `3` | Loops to launch, and options per loop |
+| `--conversion` | `0.15` | Share of answered decisions that send a `track` |
+| `--workers`, `-w` | `4` | Generator processes. Each one gets an equal share of the rate and of the keys. |
+
+A key takes about 100 selects a second, and a `429` counts as a fallback. So the run refuses to start unless there's one key for every 80 selects a second at the highest rate.
+
+## Reports
+
+Measured runs are in [`report/`](report/). They are laptop numbers for comparing runs and finding limits, not figures to publish. To get the raw numbers, run the load test yourself.
