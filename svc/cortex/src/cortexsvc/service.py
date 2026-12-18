@@ -22,6 +22,7 @@ class CortexService:
         redis_settings = self._settings.redis_settings()
         self._redis = RedisClient(redis_settings)
         await self._redis.connect()
+        await self._redis.probe()
         logger.info(
             "connected to redis at %s:%s",
             self._settings.redis_host,

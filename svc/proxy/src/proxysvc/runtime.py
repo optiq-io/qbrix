@@ -64,6 +64,7 @@ class ProxyRuntime:
         redis_settings = self._settings.redis_settings()
         self._redis = RedisClient(redis_settings)
         await self._redis.connect()
+        await self._redis.probe()
 
         self._key_invalidation = KeyInvalidation(redis_settings)
         self._proxy_service = ProxyService(

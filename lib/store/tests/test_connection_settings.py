@@ -174,3 +174,26 @@ class TestServiceConnections:
         settings = CortexSettings()
         assert settings.redis_settings().url.startswith("rediss://svc@")
         assert settings.clickhouse_settings().secure is True
+
+
+class TestRedisProbe:
+    async def test_a_failing_ping_is_logged_not_raised(self, caplog):
+        from qbrixstore.redis.client import RedisClient
+
+        client = RedisClient(RedisSettings(host="r", port=1))
+        client._client = MagicMock()
+        client._client.ping = MagicMock(side_effect=ConnectionError("bad certificate"))
+
+        assert await client.probe() is False
+        assert "redis at r:1 is not answering: bad certificate" in caplog.text
+
+    async def test_an_answering_redis_passes(self):
+        from unittest.mock import AsyncMock
+
+        from qbrixstore.redis.client import RedisClient
+
+        client = RedisClient(RedisSettings())
+        client._client = MagicMock()
+        client._client.ping = AsyncMock(return_value=True)
+
+        assert await client.probe() is True

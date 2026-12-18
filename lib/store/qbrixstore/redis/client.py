@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import asyncio
 import json
+import logging
 import time
 from collections.abc import Sequence
 from dataclasses import asdict
@@ -34,7 +36,10 @@ from qbrixstore.redis.milestone import MilestoneCycle
 from qbrixstore.redis.milestone import MilestoneState
 from qbrixstore.stream import topology
 
+logger = logging.getLogger(__name__)
+
 _LEARNING_ATTEMPTS = 5
+PROBE_TIMEOUT_SEC = 5.0
 
 SEALER_MARK_KEY = "qbrix:sealer:sealed_up_to"
 LEDGER_PROGRESS_KEY = "qbrix:ledger:progress"
@@ -118,6 +123,22 @@ class RedisClient:
             decode_responses=True,
             **self._settings.client_kwargs,
         )
+
+    async def probe(self) -> bool:
+        """one ping at startup so a wrong certificate or password is logged at
+        once instead of at the first request. never raises: redis being down
+        must not stop a service from starting."""
+        try:
+            await asyncio.wait_for(self.client.ping(), PROBE_TIMEOUT_SEC)
+        except Exception as exc:
+            logger.error(
+                "redis at %s:%s is not answering: %s",
+                self._settings.host,
+                self._settings.port,
+                exc,
+            )
+            return False
+        return True
 
     async def close(self) -> None:
         if self._client:
