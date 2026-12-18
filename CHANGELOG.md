@@ -1,5 +1,25 @@
 # Changelog
 
+## [0.4.0](https://github.com/optiq-io/qbrix/compare/v0.3.0...v0.4.0) (2026-12-18)
+
+
+### Features
+
+* **brand:** add the x header, linkedin covers, a large avatar and a wide lockup ([#248](https://github.com/optiq-io/qbrix/issues/248)) ([80b01f3](https://github.com/optiq-io/qbrix/commit/80b01f32b6efa010457c70be8d70652ebf6ac654))
+* **brand:** replace the lime brick with the orb mark ([#247](https://github.com/optiq-io/qbrix/issues/247)) ([64a473d](https://github.com/optiq-io/qbrix/commit/64a473d0af43d6b11c4b5b62ef708be17dbdf2a7))
+* **console:** bring the orb into the console ([#258](https://github.com/optiq-io/qbrix/issues/258)) ([a43214f](https://github.com/optiq-io/qbrix/commit/a43214ff44f0402eef6e93351b82756e22fd6fc4))
+* **github:** point the workspace's app at a new public address ([#260](https://github.com/optiq-io/qbrix/issues/260)) ([ab3a522](https://github.com/optiq-io/qbrix/commit/ab3a52296a50f3c47d7976b124059d72df3aa066))
+* **mcp:** serve a loop, a metric and the docs as resources a client can attach ([#259](https://github.com/optiq-io/qbrix/issues/259)) ([6fa4e3c](https://github.com/optiq-io/qbrix/commit/6fa4e3cf843159d0fb91e24aa9223f73f977fd20))
+
+
+### Bug Fixes
+
+* **auth:** revoke refresh tokens on sign out, password change and reset, and deactivation ([#265](https://github.com/optiq-io/qbrix/issues/265)) ([5faa9c5](https://github.com/optiq-io/qbrix/commit/5faa9c55f6888e8252b5477bb07294867017d208))
+* **helm:** route the oauth well-known paths so current ingress-nginx accepts them ([#269](https://github.com/optiq-io/qbrix/issues/269)) ([dee24c8](https://github.com/optiq-io/qbrix/commit/dee24c842c2606b527b3bae3d0065234ae0a2116))
+* **proxy:** accept email addresses on .local, .home.arpa and .test domains, and refuse the rest in plain words ([#243](https://github.com/optiq-io/qbrix/issues/243)) ([906379f](https://github.com/optiq-io/qbrix/commit/906379f1831d7d3a54d96477e1fc6325f5af9140))
+* **proxy:** bound context properties on select so one key cannot fill the shared redis ([#262](https://github.com/optiq-io/qbrix/issues/262)) ([f43fa7c](https://github.com/optiq-io/qbrix/commit/f43fa7c1ea166fa33c64714fc94390bdc2fc1a6f))
+* **trace:** start before ClickHouse answers instead of crash-looping ([#242](https://github.com/optiq-io/qbrix/issues/242)) ([1bc85cc](https://github.com/optiq-io/qbrix/commit/1bc85ccfae3e7750ae203d1d2cf3348fb07c9ecd))
+
 ## [0.3.0](https://github.com/optiq-io/qbrix/compare/v0.2.0...v0.3.0) (2026-12-16)
 
 
