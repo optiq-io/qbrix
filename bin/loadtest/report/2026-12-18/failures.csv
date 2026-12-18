@@ -1,0 +1,5 @@
+run,method,name,error,occurrences,first_seen,last_seen
+r500,http,Select,"ConnectionError(ProtocolError('Connection aborted.', RemoteDisconnected('Remote end closed connection without response')))",1,2026-12-18T14:17:30Z,2026-12-18T14:17:30Z
+r700,http,Select,"ConnectionError(ProtocolError('Connection aborted.', RemoteDisconnected('Remote end closed connection without response')))",1,2026-12-18T14:18:10Z,2026-12-18T14:18:10Z
+r1000,http,Outcome,"ConnectionError(ProtocolError('Connection aborted.', RemoteDisconnected('Remote end closed connection without response')))",4,2026-12-18T14:18:58Z,2026-12-18T14:19:30Z
+r1000,http,Track,"ConnectionError(ProtocolError('Connection aborted.', RemoteDisconnected('Remote end closed connection without response')))",2,2026-12-18T14:19:20Z,2026-12-18T14:19:25Z

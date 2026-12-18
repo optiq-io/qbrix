@@ -84,3 +84,13 @@ Every setting is also an environment variable with the `LOADTEST_` prefix. The C
 | `LOADTEST_API_KEY` | | One workspace key or several, comma-separated, for traffic |
 | `LOADTEST_CONVERSION_MIN`, `LOADTEST_CONVERSION_MAX` | `0.05`, `0.30` | The range the hidden conversion probabilities span |
 | `LOADTEST_CONVERT_DELAY_MIN_MS`, `LOADTEST_CONVERT_DELAY_MAX_MS` | `100`, `2000` | How long after its decision a conversion is sent |
+
+Locust reads its own settings from `LOCUST_` variables too. For numbers to compare, write its CSVs and count only the steady state, after every user has spawned:
+
+```bash
+LOCUST_CSV=run LOCUST_RESET_STATS=true make loadtest
+```
+
+## Reports
+
+Measured runs are in [`report/`](report/), one page per run with its raw CSVs. They are laptop numbers for comparing runs and finding limits, not figures to publish.
