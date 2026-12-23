@@ -32,11 +32,11 @@ from urllib.parse import parse_qs
 from urllib.parse import urlsplit
 
 import httpx
+import jwt
 import pytest
 import pytest_asyncio
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
-from jose import jwt
 from sqlalchemy import func
 from sqlalchemy import select
 
@@ -123,12 +123,15 @@ class _GitHub:
 
     def _app(self, request: httpx.Request) -> int | None:
         token = request.headers.get("authorization", "").removeprefix("Bearer ")
-        claims = jwt.get_unverified_claims(token)
+        claims = jwt.decode(token, options={"verify_signature": False})
         app = self.apps.get(int(claims["iss"]))
         if app is None:
             return None
         claims = jwt.decode(
-            token, app["public"], algorithms=["RS256"], options={"verify_exp": False}
+            token,
+            app["public"],
+            algorithms=["RS256"],
+            options={"verify_exp": False, "verify_iat": False},
         )
         assert claims["exp"] - claims["iat"] <= 600
         return app["id"]

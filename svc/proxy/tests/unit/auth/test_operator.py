@@ -6,8 +6,8 @@ from datetime import datetime, timedelta, timezone
 from unittest.mock import AsyncMock
 from unittest.mock import MagicMock
 
+import jwt
 import pytest
-from jose import jwt
 
 import proxysvc.mod.auth.operator as operator_module
 from proxysvc.mod.auth.operator import TokenOperator, _UserWrapper, _APIKeyWrapper
@@ -95,6 +95,30 @@ class TestTokenOperator:
 
         result = token_op.verify_token(token)
         assert result is None
+
+    def test_a_token_from_a_clock_running_ahead_still_verifies(self, token_op):
+        now = datetime.now(timezone.utc)
+        token = jwt.encode(
+            {
+                "sub": "u-1",
+                "exp": now + timedelta(hours=1),
+                "iat": now + timedelta(seconds=30),
+            },
+            "test-jwt-secret",
+            algorithm="HS256",
+        )
+
+        assert token_op.verify_token(token)["sub"] == "u-1"
+
+    @pytest.mark.parametrize("algorithm", ["none", "HS512"])
+    def test_a_token_in_another_algorithm_is_refused(self, token_op, algorithm):
+        token = jwt.encode(
+            {"sub": "u-1", "exp": datetime.now(timezone.utc) + timedelta(hours=1)},
+            None if algorithm == "none" else "test-jwt-secret",
+            algorithm=algorithm,
+        )
+
+        assert token_op.verify_token(token) is None
 
     def test_verify_invalid_token_returns_none(self, token_op):
         result = token_op.verify_token("garbage.token.here")

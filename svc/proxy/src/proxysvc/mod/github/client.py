@@ -5,7 +5,7 @@ from datetime import datetime
 from importlib.metadata import version
 
 import httpx
-from jose import jwt
+import jwt
 
 from proxysvc.core.error import GitHubUnavailableError
 
