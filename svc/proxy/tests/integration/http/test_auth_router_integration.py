@@ -1201,6 +1201,22 @@ async def _login(client: AsyncClient, email: str, password: str):
 
 
 class TestResetLink:
+    async def test_whoever_runs_the_install_lets_the_only_admin_back_in(
+        self, no_email_client: AsyncClient, app_with_db
+    ):
+        await _admin(no_email_client, "solo@example.com")
+        service = _op_module.auth_operator._service
+
+        link = await service.make_operator_reset_link("solo@example.com")
+
+        assert (
+            await _reset(no_email_client, _token_of(link), "new-pw-1")
+        ).status_code == 200
+        assert (
+            await _login(no_email_client, "solo@example.com", "new-pw-1")
+        ).status_code == 200
+        assert await service.make_operator_reset_link("nobody@example.com") is None
+
     async def test_a_member_sets_a_new_password_from_an_admins_link_once(
         self, no_email_client: AsyncClient, app_with_db
     ):

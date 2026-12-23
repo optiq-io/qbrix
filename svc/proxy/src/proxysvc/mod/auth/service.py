@@ -454,6 +454,17 @@ class AuthService:
             "expires_at": time.time() + ADMIN_RESET_TTL_SEC,
         }
 
+    async def make_operator_reset_link(self, email: str) -> dict | None:
+        """a reset link for whoever runs the install, the way back in for an
+        only admin on an install that sends no email."""
+        async with get_session() as session:
+            user = await UserRepository(session).get_by_email(email)
+        if user is None:
+            return None
+        return await self.make_reset_link(
+            user.id, tenant_id=user.tenant_id, admin_id="operator"
+        )
+
     async def _mint_reset_token(self, user_id: str, ttl_sec: int) -> str:
         token = secrets.token_hex(32)
         await self._redis.client.set(

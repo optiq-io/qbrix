@@ -14,8 +14,14 @@ from qbrixruntime.grpc import enable_reflection
 from qbrixruntime.grpc import serve_until_shutdown
 from qbrixruntime.shutdown import shutdown_signal
 from qbrixruntime.task import drain
+from qbrixstore.postgres.session import init_db
+from qbrixstore.redis.client import RedisClient
 
 from proxysvc.config import ProxySettings
+from proxysvc.core.entitlements import UnlimitedEntitlements
+from proxysvc.core.error import MemberDeactivatedError
+from proxysvc.core.error import ResetLinkUnavailableError
+from proxysvc.mod.auth.operator import create_auth_service
 from proxysvc.runtime import ProxyRuntime
 from proxysvc.transport.grpc.auth.interceptor import AuthInterceptor
 from proxysvc.transport.grpc.loop import LoopGRPCServicer
@@ -173,6 +179,17 @@ async def _serve_both(settings: ProxySettings) -> None:
             await grpc_server.stop(grace=settings.shutdown_grace_sec)
 
 
+async def _reset_link(settings: ProxySettings, email: str) -> dict | None:
+    init_db(settings.postgres_settings())
+    redis = RedisClient(settings.redis_settings())
+    await redis.connect()
+    try:
+        auth = create_auth_service(redis, UnlimitedEntitlements())
+        return await auth.make_operator_reset_link(email)
+    finally:
+        await redis.close()
+
+
 @click.group()
 def cli():
     """proxy service cli."""
@@ -227,6 +244,19 @@ def serve(
     if http_port:
         svc_settings.http_port = http_port
     asyncio.run(_serve_both(svc_settings))
+
+
+@cli.command("reset-link")
+@click.argument("email")
+def reset_link(email: str) -> None:
+    """print a password reset link, on an install that sends no email."""
+    try:
+        link = asyncio.run(_reset_link(ProxySettings(), email))
+    except (MemberDeactivatedError, ResetLinkUnavailableError) as e:
+        raise click.ClickException(str(e)) from e
+    if link is None:
+        raise click.ClickException(f"no account with the email {email}")
+    click.echo(link["reset_url"])
 
 
 if __name__ == "__main__":
