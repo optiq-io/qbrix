@@ -92,6 +92,44 @@ async def _create(client, **overrides) -> dict:
     return resp.json()
 
 
+class TestOptionLimits:
+
+    async def test_the_largest_loop_is_accepted(self, loops):
+        # {"a":"x..."} is 8 bytes around the value
+        options = [
+            {"name": f"o{i}", "config": {"a": "x" * (4096 - 8)}} for i in range(100)
+        ]
+
+        assert len((await _create(loops, options=options))["options"]) == 100
+
+    @pytest.mark.parametrize(
+        "options, detail",
+        [
+            ([{"name": f"o{i}"} for i in range(101)], "at most 100 options, got 101"),
+            (
+                [{"name": "A"}, {"name": "B", "config": {"a": "x" * (4097 - 8)}}],
+                "at most 4096 bytes",
+            ),
+        ],
+        ids=["too many", "config too big"],
+    )
+    async def test_more_is_refused_on_create_and_on_a_new_cycle(
+        self, loops, options, detail
+    ):
+        created = await loops.post(
+            "/api/v1/loops", json={**HEADLINE, "options": options}
+        )
+        loop = await _create(loops)
+        await _launch(loops, loop["key"])
+        cycled = await loops.post(
+            f"/api/v1/loops/{loop['key']}/cycles", json={"options": options}
+        )
+
+        for refused in (created, cycled):
+            assert refused.status_code == 400, refused.text
+            assert detail in refused.json()["detail"]
+
+
 async def _launch(client, ref: str) -> dict:
     resp = await client.post(f"/api/v1/loops/{ref}/launch")
     assert resp.status_code == 200, resp.text
