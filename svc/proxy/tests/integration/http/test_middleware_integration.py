@@ -130,13 +130,14 @@ class TestPublicPathsWithoutAuth:
         assert response.json() == {"status": "healthy"}
 
     async def test_register_endpoint_reachable_without_auth_in_non_dev_mode(
-        self, non_dev_client, app_with_db
+        self, non_dev_client, app_with_db, monkeypatch
     ):
         """
         invariant: /api/auth/register is in public_paths — new user sign-up must
         work without any prior credentials.  a regression here silently locks out
         all new users.
         """
+        monkeypatch.setattr(_config_module.settings, "signup_mode", "first-user")
         body = {
             "email": "new-user@example.com",
             "password": "secure-password-123",
@@ -176,11 +177,19 @@ class TestPublicPathsWithoutAuth:
         # non-dev registration leaves the user unverified; consume the verification
         # token (issued to redis) so login can succeed and prove the public path.
         redis = _op_module.auth_operator._service._redis.client
-        user_id = reg.json()["id"]
+        from qbrixstore.postgres.session import get_session
+
+        from proxysvc.mod.auth.repository import UserRepository
+
+        assert reg.status_code == 202
+        async with get_session() as session:
+            user = await UserRepository(session).get_by_email("login-test@example.com")
+        user_id = user.id
         for key in await redis.keys("qbrix:email_verify:*"):
             if await redis.get(key) == user_id:
                 await _op_module.auth_operator.verify_email(
-                    key.removeprefix("qbrix:email_verify:")
+                    key.removeprefix("qbrix:email_verify:"),
+                    "password-for-login-test",
                 )
                 break
 

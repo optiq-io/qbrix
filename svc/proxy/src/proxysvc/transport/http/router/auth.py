@@ -6,10 +6,12 @@ from typing import Optional
 from fastapi import APIRouter
 from fastapi import status
 from fastapi import Depends
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
 from proxysvc.core.address import EmailAddress
 from proxysvc.core.error import AlreadyMemberError
+from proxysvc.core.error import EmailTakenError
 from proxysvc.core.error import IncorrectPasswordError
 from proxysvc.core.error import InvalidIdentityError
 from proxysvc.core.error import InviteLimitError
@@ -213,6 +215,7 @@ class ResetPasswordRequest(BaseModel):
 
 class VerifyEmailRequest(BaseModel):
     token: str
+    password: str
 
 
 class ResendVerificationRequest(BaseModel):
@@ -268,10 +271,21 @@ async def auth_config():
     )
 
 
+_CHECK_INBOX = {"message": "check your email to finish signing up"}
+
+
 @router.post(
-    "/register", status_code=status.HTTP_201_CREATED, response_model=UserResponse
+    "/register",
+    status_code=status.HTTP_201_CREATED,
+    response_model=UserResponse,
+    responses={202: {"description": "open sign-up with email: check the inbox"}},
 )
 async def register_user(body: UserRegisterRequest):
+    # where anyone may register, the answer must not say whether the address
+    # already has an account
+    private = settings.signup_mode == "open" and operator.auth_operator.email_enabled
+    if private:
+        await _throttle_email("register", body.email, constant.REGISTER_EMAIL_PER_MIN)
     try:
         user = await operator.auth_operator.create_user(
             email=body.email,  # noqa
@@ -283,11 +297,22 @@ async def register_user(body: UserRegisterRequest):
         )
 
         logger.info(f"user registered successfully: {user.email}")
+        if private:
+            return JSONResponse(_CHECK_INBOX, status_code=status.HTTP_202_ACCEPTED)
         return _user_response(user, usage=await _tenant_usage(user.tenant_id))
     except SignupClosedError as e:
         raise SignupClosedException(str(e))
     except InvalidIdentityError as e:
         raise InvalidIdentityException(str(e))
+    except EmailTakenError as e:
+        if not private:
+            raise UserAlreadyExistsException(str(e))
+        try:
+            await operator.auth_operator.send_already_registered(body.email)
+        except Exception as e:
+            logger.error(f"registration notice error: {str(e)}")
+            raise InternalServerException("registration failed")
+        return JSONResponse(_CHECK_INBOX, status_code=status.HTTP_202_ACCEPTED)
     except ValueError as e:
         raise UserAlreadyExistsException(str(e))
     except UserAlreadyExistsException:
@@ -535,10 +560,12 @@ async def reset_password(body: ResetPasswordRequest):
 async def verify_email(body: VerifyEmailRequest):
     """confirm an email address using a verification token."""
     try:
-        success = await operator.auth_operator.verify_email(body.token)
+        success = await operator.auth_operator.verify_email(body.token, body.password)
         if not success:
             raise BadRequestException("invalid or expired verification token")
         return {"message": "email verified"}
+    except IncorrectPasswordError as e:
+        raise IncorrectPasswordException(str(e))
     except BadRequestException:
         raise
     except Exception as e:

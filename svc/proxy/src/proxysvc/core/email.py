@@ -131,6 +131,20 @@ class EmailService:
             f"<p>This link expires in 24 hours. If you didn't create a qbrix account, ignore this email.</p>",
         )
 
+    async def send_already_registered(self, to: str, reset_url: str) -> None:
+        if not self._sender.enabled:
+            logger.info("email not configured — no registration notice sent")
+            return
+
+        await self._send(
+            to,
+            "You already have a qbrix account",
+            "<p>Someone tried to create a qbrix account with this address, "
+            "which already has one.</p>"
+            f'<p>If it was you, sign in, or <a href="{escape(reset_url)}">set a new '
+            "password</a>. If it wasn't, ignore this email: nothing changed.</p>",
+        )
+
     async def send_workspace_invite(
         self,
         to: str,

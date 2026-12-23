@@ -152,6 +152,10 @@ class SummaryRangeError(BaseAPIError):
     """raised when a summary's since is in the future or further back than it reaches."""
 
 
+class EmailTakenError(ValueError):
+    """raised when registering an address that already has an account."""
+
+
 class SignupClosedError(BaseAPIError):
     """raised when public registration is closed by the deployment's signup mode."""
 

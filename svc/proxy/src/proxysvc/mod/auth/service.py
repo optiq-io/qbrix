@@ -22,6 +22,8 @@ from qbrixstore.redis.client import RedisClient
 from proxysvc.config import settings
 from proxysvc.core.email import EmailService
 from proxysvc.core.entitlements import Entitlements
+from proxysvc.core.error import EmailTakenError
+from proxysvc.core.error import InvalidIdentityError
 from proxysvc.core.error import AlreadyMemberError
 from proxysvc.core.error import IncorrectPasswordError
 from proxysvc.core.error import InviteLimitError
@@ -48,6 +50,9 @@ from proxysvc.mod.auth.scope import INVITES_PER_TENANT_PER_DAY
 logger = logging.getLogger(__name__)
 
 _DAY_SEC = 86400
+# checked when a sign-in names no account, so that answer takes as long as a
+# wrong password
+_NOBODY_HASH = bcrypt.hashpw(b"nobody", bcrypt.gensalt())
 _INVITE_TTL_HOURS = 72
 
 EMAIL_RESET_TTL_SEC = 900
@@ -156,13 +161,18 @@ class AuthService:
         # provider there is no way to deliver a verification link, so requiring
         # one would only lock every new account out.
         auto_verify = settings.runenv == "dev" or not self._email.enabled
+        if len(password.encode("utf-8")) > 72:
+            raise InvalidIdentityError("password can be at most 72 bytes")
+        password_hash = bcrypt.hashpw(
+            password.encode("utf-8"), bcrypt.gensalt()
+        ).decode("utf-8")
         try:
             async with get_session() as session:
                 user_repo = UserRepository(session)
 
                 existing = await user_repo.get_by_email(email)
                 if existing:
-                    raise ValueError(f"user with email {email} already exists")
+                    raise EmailTakenError(f"user with email {email} already exists")
 
                 if tenant_id is None:
                     tenant_repo = TenantRepository(session)
@@ -182,10 +192,6 @@ class AuthService:
                     role = "admin"  # founding user is always admin
                     logger.info(f"created tenant {tenant_id} with slug {slug}")
 
-                password_hash = bcrypt.hashpw(
-                    password.encode("utf-8"), bcrypt.gensalt()
-                ).decode("utf-8")
-
                 user = await user_repo.create(
                     email=email,
                     password_hash=password_hash,
@@ -197,7 +203,7 @@ class AuthService:
                 logger.info(f"created user {user.id} with email {email}")
                 user_dict = self._user_to_dict(user)
         except IntegrityError:
-            raise ValueError(f"user with email {email} already exists")
+            raise EmailTakenError(f"user with email {email} already exists")
 
         # issue verification after the user is committed, so the token never
         # outlives a rolled-back registration.
@@ -211,14 +217,11 @@ class AuthService:
             repo = UserRepository(session)
             user = await repo.get_by_email(email)
 
-            if not user or not user.is_active:
+            password_hash = user.password_hash.encode() if user else _NOBODY_HASH
+            matches = bcrypt.checkpw(password.encode("utf-8"), password_hash)
+            if not user or not user.is_active or not matches:
                 return None
-
-            if bcrypt.checkpw(
-                password.encode("utf-8"), user.password_hash.encode("utf-8")
-            ):
-                return self._user_to_dict(user)
-            return None
+            return self._user_to_dict(user)
 
     async def get_user(self, user_id: str) -> dict | None:
         """get user by id."""
@@ -492,10 +495,19 @@ class AuthService:
             updated = await repo.update(user_id, password_hash=new_hash)
             if updated is not None:
                 await repo.bump_token_version(updated)
+                # the link reached the mailbox, so the address is theirs: how the
+                # owner takes back one that someone else registered
+                if not updated.email_verified and self.email_enabled:
+                    await repo.update(
+                        user_id,
+                        email_verified=True,
+                        email_verified_at=datetime.now(timezone.utc),
+                    )
 
         if updated is None:
             return False
 
+        self._user_cache.pop(user_id, None)
         logger.info(f"password reset completed for user {user_id}")
         return True
 
@@ -518,8 +530,12 @@ class AuthService:
         await self._email.send_email_verification(email, verify_url)
         logger.info(f"email verification requested for user {user_id}")
 
-    async def verify_email(self, token: str) -> bool:
-        """validate a verification token and mark the user's email verified."""
+    async def verify_email(self, token: str, password: str) -> bool:
+        """validate a verification token and mark the user's email verified.
+
+        the password must match too: the link alone would let whoever registered
+        someone else's address have its owner switch the account on.
+        """
         redis_key = f"qbrix:email_verify:{token}"
         user_id = await self._redis.client.get(redis_key)
 
@@ -531,6 +547,13 @@ class AuthService:
 
         async with get_session() as session:
             repo = UserRepository(session)
+            user = await repo.get(user_id)
+            if user is None:
+                return False
+            if not bcrypt.checkpw(
+                password.encode("utf-8"), user.password_hash.encode("utf-8")
+            ):
+                raise IncorrectPasswordError("password is incorrect")
             updated = await repo.update(
                 user_id,
                 email_verified=True,
@@ -544,6 +567,12 @@ class AuthService:
         self._user_cache.pop(user_id, None)
         logger.info(f"email verified for user {user_id}")
         return True
+
+    async def send_already_registered(self, email: str) -> None:
+        """tell an address's owner that someone tried to register it."""
+        await self._email.send_already_registered(
+            email, f"{settings.console_origin}/forgot-password"
+        )
 
     async def resend_verification(
         self, email: str, redirect: str | None = None

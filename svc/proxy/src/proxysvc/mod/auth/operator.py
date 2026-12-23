@@ -285,9 +285,12 @@ class AuthOperator:
         """complete password reset with token."""
         return await self._service.reset_password(token, new_password)
 
-    async def verify_email(self, token: str) -> bool:
-        """confirm a user's email with a verification token."""
-        return await self._service.verify_email(token)
+    async def verify_email(self, token: str, password: str) -> bool:
+        """confirm a user's email with a verification token and the password."""
+        return await self._service.verify_email(token, password)
+
+    async def send_already_registered(self, email: str) -> None:
+        await self._service.send_already_registered(email)
 
     async def resend_verification(
         self, email: str, redirect: str | None = None
