@@ -56,7 +56,7 @@ spec:
                 fieldRef:
                   fieldPath: metadata.name
             # redis password from secret (if configured)
-            {{- if or .Values.global.redis.password .Values.global.redis.existingSecret }}
+            {{- if include "qbrix.store.auth" (dict "ctx" . "store" "redis") }}
             - name: TRACE_REDIS_PASSWORD
               valueFrom:
                 secretKeyRef:
@@ -64,7 +64,7 @@ spec:
                   key: password
             {{- end }}
             # clickhouse password from secret (if configured)
-            {{- if or .Values.global.clickhouse.password .Values.global.clickhouse.existingSecret }}
+            {{- if include "qbrix.store.auth" (dict "ctx" . "store" "clickhouse") }}
             - name: TRACE_CLICKHOUSE_PASSWORD
               valueFrom:
                 secretKeyRef:

@@ -63,6 +63,16 @@ subcharts resolve these same names locally, and a fullname would expand
 {{- end }}
 
 {{/*
+Whether a store takes a password: one was given, or it is the in-cluster one
+(an empty host), whose password the chart generates. Non-empty means yes.
+Usage: include "qbrix.store.auth" (dict "ctx" . "store" "redis")
+*/}}
+{{- define "qbrix.store.auth" -}}
+{{- $store := index .ctx.Values.global .store }}
+{{- if or $store.password $store.existingSecret (not $store.host) }}true{{ end }}
+{{- end }}
+
+{{/*
 A generated secret value that survives upgrades: the value already stored under
 key in the named secret, else a fresh random one. lookup returns nothing under
 helm template, so render-only tools get a new value on every render.

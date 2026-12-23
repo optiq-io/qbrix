@@ -65,7 +65,7 @@ spec:
                   name: {{ include "proxy.postgresSecretName" . }}
                   key: password
             # redis password from secret (if configured)
-            {{- if or .Values.global.redis.password .Values.global.redis.existingSecret }}
+            {{- if include "qbrix.store.auth" (dict "ctx" . "store" "redis") }}
             - name: PROXY_REDIS_PASSWORD
               valueFrom:
                 secretKeyRef:
@@ -118,7 +118,7 @@ spec:
                   name: {{ .Values.config.stripe.existingSecret }}
                   key: {{ .Values.config.stripe.existingWebhookSecretKey }}
             {{- end }}
-            {{- if or .Values.global.clickhouse.password .Values.global.clickhouse.existingSecret }}
+            {{- if include "qbrix.store.auth" (dict "ctx" . "store" "clickhouse") }}
             - name: PROXY_CLICKHOUSE_PASSWORD
               valueFrom:
                 secretKeyRef:

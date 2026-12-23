@@ -57,6 +57,10 @@ qbrix needs to know the address people and agents open, such as `https://qbrix.e
 
 After you change `.env`, run `docker compose up -d` again.
 
+## Store passwords
+
+`bin/selfhost-init` gives the bundled Redis and ClickHouse passwords of their own, as it does Postgres. An `.env` written before 0.5.0 has neither, and those two stores keep running without one. To add them, set `REDIS_PASSWORD` and `CLICKHOUSE_PASSWORD` in `.env` to long random strings (`openssl rand -hex 32`), then run `docker compose up -d`.
+
 ## Who can sign up
 
 `SIGNUP_MODE` decides who may create a workspace through the registration page:

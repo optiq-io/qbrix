@@ -54,14 +54,14 @@ spec:
                 name: {{ include "cortex.fullname" . }}
           env:
             # redis password from secret (if configured)
-            {{- if or .Values.global.redis.password .Values.global.redis.existingSecret }}
+            {{- if include "qbrix.store.auth" (dict "ctx" . "store" "redis") }}
             - name: CORTEX_REDIS_PASSWORD
               valueFrom:
                 secretKeyRef:
                   name: {{ include "cortex.redisSecretName" . }}
                   key: password
             {{- end }}
-            {{- if or .Values.global.clickhouse.password .Values.global.clickhouse.existingSecret }}
+            {{- if include "qbrix.store.auth" (dict "ctx" . "store" "clickhouse") }}
             - name: CORTEX_CLICKHOUSE_PASSWORD
               valueFrom:
                 secretKeyRef:

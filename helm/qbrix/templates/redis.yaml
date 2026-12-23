@@ -57,12 +57,18 @@ spec:
             - "yes"
             - --appendfsync
             - everysec
-            {{- if or .Values.global.redis.password .Values.global.redis.existingSecret }}
+            {{- if include "qbrix.store.auth" (dict "ctx" . "store" "redis") }}
             - --requirepass
             - $(REDIS_PASSWORD)
             {{- end }}
-          {{- if or .Values.global.redis.password .Values.global.redis.existingSecret }}
+          {{- if include "qbrix.store.auth" (dict "ctx" . "store" "redis") }}
           env:
+            # what redis-cli authenticates with in the probes
+            - name: REDISCLI_AUTH
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "qbrix.redisSecretName" . }}
+                  key: password
             - name: REDIS_PASSWORD
               valueFrom:
                 secretKeyRef:
@@ -75,10 +81,6 @@ spec:
             exec:
               command:
                 - redis-cli
-                {{- if or .Values.global.redis.password .Values.global.redis.existingSecret }}
-                - -a
-                - $(REDIS_PASSWORD)
-                {{- end }}
                 - ping
             initialDelaySeconds: 30
             periodSeconds: 10
@@ -88,10 +90,6 @@ spec:
             exec:
               command:
                 - redis-cli
-                {{- if or .Values.global.redis.password .Values.global.redis.existingSecret }}
-                - -a
-                - $(REDIS_PASSWORD)
-                {{- end }}
                 - ping
             initialDelaySeconds: 5
             periodSeconds: 5

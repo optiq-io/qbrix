@@ -265,6 +265,31 @@ def infrastructure_image_problems() -> list[str]:
     return problems
 
 
+def store_protection_problems(manifest: str) -> list[str]:
+    """the default install gives redis and clickhouse a password, and lets only
+    the release reach the stores."""
+    docs = {
+        (doc["kind"], doc["metadata"]["name"]): doc
+        for doc in yaml.safe_load_all(manifest)
+        if doc
+    }
+
+    def container(store: str) -> dict:
+        spec = docs["StatefulSet", f"{RELEASE}-{store}"]["spec"]["template"]["spec"]
+        return spec["containers"][0]
+
+    problems = []
+    if "--requirepass" not in container("redis").get("args", []):
+        problems.append("redis starts without --requirepass")
+    names = {entry["name"] for entry in container("clickhouse").get("env", [])}
+    if "CLICKHOUSE_PASSWORD" not in names:
+        problems.append("clickhouse starts without CLICKHOUSE_PASSWORD")
+    for store in ("postgres", "redis", "clickhouse"):
+        if ("NetworkPolicy", f"{RELEASE}-{store}") not in docs:
+            problems.append(f"no NetworkPolicy for {store}")
+    return problems
+
+
 def main() -> int:
     failed = False
     problems = infrastructure_image_problems()
@@ -289,6 +314,7 @@ def main() -> int:
             problems += check(scenario, rendered.stdout)
             if scenario.name == "defaults":
                 problems += kept_secret_problems(rendered.stdout)
+                problems += store_protection_problems(rendered.stdout)
 
         print(f"{'FAIL' if problems else 'ok'}  {scenario.name}")
         for problem in problems:

@@ -69,7 +69,7 @@ spec:
                   name: {{ include "meter.postgresSecretName" . }}
                   key: password
             # redis password from secret (if configured)
-            {{- if or .Values.global.redis.password .Values.global.redis.existingSecret }}
+            {{- if include "qbrix.store.auth" (dict "ctx" . "store" "redis") }}
             - name: METER_REDIS_PASSWORD
               valueFrom:
                 secretKeyRef:
