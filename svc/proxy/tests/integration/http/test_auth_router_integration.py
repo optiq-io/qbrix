@@ -17,6 +17,7 @@ from __future__ import annotations
 
 from typing import Any, AsyncGenerator
 
+import pytest
 import pytest_asyncio
 from httpx import ASGITransport
 from httpx import AsyncClient
@@ -24,6 +25,7 @@ from httpx import AsyncClient
 import proxysvc.config as _config_module
 import proxysvc.mod.auth.operator as _op_module
 import proxysvc.mod.auth.service as _service_module
+import proxysvc.transport.http.auth.constant as constant
 
 
 @pytest_asyncio.fixture
@@ -39,7 +41,17 @@ async def auth_client(wired_app, monkeypatch) -> AsyncGenerator[AsyncClient, Any
 # ── helpers ───────────────────────────────────────────────────────────────────
 
 
-async def _verify_email_for_user(user_id: str) -> None:
+async def _user_id(email: str) -> str:
+    """open sign-up answers without the user, so look the id up."""
+    from qbrixstore.postgres.session import get_session
+
+    from proxysvc.mod.auth.repository import UserRepository
+
+    async with get_session() as session:
+        return (await UserRepository(session).get_by_email(email)).id
+
+
+async def _verify_email_for_user(user_id: str, password: str) -> None:
     """consume the verification token issued at registration so the user can log
     in. non-dev mode does not auto-verify, so this mirrors the real onboarding
     step (clicking the emailed link) by reading the token straight from redis."""
@@ -47,7 +59,7 @@ async def _verify_email_for_user(user_id: str) -> None:
     for key in await redis.keys("qbrix:email_verify:*"):
         if await redis.get(key) == user_id:
             token = key.removeprefix("qbrix:email_verify:")
-            await _op_module.auth_operator.verify_email(token)
+            await _op_module.auth_operator.verify_email(token, password)
             return
 
 
@@ -89,8 +101,8 @@ async def _register_and_login(
         "/api/auth/register",
         json={"email": email, "password": password, "name": name},
     )
-    if reg.status_code == 201:
-        await _verify_email_for_user(reg.json()["id"])
+    if reg.status_code in (201, 202):
+        await _verify_email_for_user(await _user_id(email), password)
     resp = await client.post(
         "/api/auth/login",
         json={"email": email, "password": password},
@@ -103,6 +115,11 @@ async def _register_and_login(
 
 
 class TestRegisterLoginProfile:
+    @pytest.fixture(autouse=True)
+    def _founding_signup(self, monkeypatch):
+        """the founding sign-up answers with the user; open sign-up does not."""
+        monkeypatch.setattr(_config_module.settings, "signup_mode", "first-user")
+
     async def test_register_returns_201_with_user_shape(
         self, auth_client: AsyncClient, app_with_db
     ):
@@ -182,7 +199,7 @@ class TestRegisterLoginProfile:
             "/api/auth/register",
             json={"email": "bob@example.com", "password": "pass-word-456"},
         )
-        await _verify_email_for_user(reg.json()["id"])
+        await _verify_email_for_user(await _user_id("bob@example.com"), "pass-word-456")
 
         response = await auth_client.post(
             "/api/auth/login",
@@ -597,7 +614,7 @@ class TestEmailVerification:
             "/api/auth/register",
             json={"email": "carol@example.com", "password": "carol-pw-123"},
         )
-        assert reg.status_code == 201
+        assert reg.status_code == 202
 
         blocked = await auth_client.post(
             "/api/auth/login",
@@ -606,9 +623,11 @@ class TestEmailVerification:
         assert blocked.status_code == 403
         assert blocked.json()["code"] == "EMAIL_NOT_VERIFIED"
 
-        token = await _verification_token_for_user(reg.json()["id"])
+        token = await _verification_token_for_user(await _user_id("carol@example.com"))
         assert token is not None
-        verify = await auth_client.post("/api/auth/verify-email", json={"token": token})
+        verify = await auth_client.post(
+            "/api/auth/verify-email", json={"token": token, "password": "carol-pw-123"}
+        )
         assert verify.status_code == 200
 
         ok = await auth_client.post(
@@ -626,12 +645,16 @@ class TestEmailVerification:
             "/api/auth/register",
             json={"email": "dave@example.com", "password": "dave-pw-123"},
         )
-        token = await _verification_token_for_user(reg.json()["id"])
+        token = await _verification_token_for_user(await _user_id("dave@example.com"))
 
-        first = await auth_client.post("/api/auth/verify-email", json={"token": token})
+        first = await auth_client.post(
+            "/api/auth/verify-email", json={"token": token, "password": "dave-pw-123"}
+        )
         assert first.status_code == 200
 
-        second = await auth_client.post("/api/auth/verify-email", json={"token": token})
+        second = await auth_client.post(
+            "/api/auth/verify-email", json={"token": token, "password": "dave-pw-123"}
+        )
         assert second.status_code == 400
 
     async def test_verify_invalid_token_returns_400(
@@ -639,9 +662,67 @@ class TestEmailVerification:
     ):
         """invariant: an unknown/expired token is rejected with a clear 400."""
         resp = await auth_client.post(
-            "/api/auth/verify-email", json={"token": "not-a-real-token"}
+            "/api/auth/verify-email",
+            json={"token": "not-a-real-token", "password": "pw-123456"},
         )
         assert resp.status_code == 400
+
+    async def test_wrong_password_verifies_nothing(
+        self, auth_client: AsyncClient, app_with_db
+    ):
+        """invariant: the emailed link alone cannot switch an account on."""
+        reg = await auth_client.post(
+            "/api/auth/register",
+            json={"email": "gina@example.com", "password": "gina-pw-123"},
+        )
+        token = await _verification_token_for_user(await _user_id("gina@example.com"))
+
+        wrong = await auth_client.post(
+            "/api/auth/verify-email",
+            json={"token": token, "password": "not-hers-123"},
+        )
+        assert wrong.status_code == 400
+        assert wrong.json()["code"] == "INCORRECT_PASSWORD"
+
+        login = await auth_client.post(
+            "/api/auth/login",
+            json={"email": "gina@example.com", "password": "gina-pw-123"},
+        )
+        assert login.json()["code"] == "EMAIL_NOT_VERIFIED"
+        # the link still works for whoever knows the password
+        assert (
+            await _verification_token_for_user(await _user_id("gina@example.com"))
+            == token
+        )
+
+    async def test_password_reset_takes_back_a_pre_registered_address(
+        self, auth_client: AsyncClient, app_with_db
+    ):
+        reg = await auth_client.post(
+            "/api/auth/register",
+            json={"email": "hugo@example.com", "password": "squatter-pw-1"},
+        )
+        await auth_client.post(
+            "/api/auth/forgot-password", json={"email": "hugo@example.com"}
+        )
+        redis = _op_module.auth_operator._service._redis.client
+        token = None
+        for key in await redis.keys("qbrix:password_reset:*"):
+            if await redis.get(key) == await _user_id("hugo@example.com"):
+                token = key.removeprefix("qbrix:password_reset:")
+
+        reset = await auth_client.post(
+            "/api/auth/reset-password",
+            json={"token": token, "new_password": "owner-pw-123"},
+        )
+        assert reset.status_code == 200, reset.text
+
+        ok = await auth_client.post(
+            "/api/auth/login",
+            json={"email": "hugo@example.com", "password": "owner-pw-123"},
+        )
+        assert ok.status_code == 200, ok.text
+        assert ok.json()["user"]["email_verified"] is True
 
     async def test_resend_is_enumeration_safe_for_unknown_email(
         self, auth_client: AsyncClient, app_with_db
@@ -666,9 +747,11 @@ class TestEmailVerification:
         )
         assert resp.status_code == 200
 
-        token = await _verification_token_for_user(reg.json()["id"])
+        token = await _verification_token_for_user(await _user_id("erin@example.com"))
         assert token is not None
-        verify = await auth_client.post("/api/auth/verify-email", json={"token": token})
+        verify = await auth_client.post(
+            "/api/auth/verify-email", json={"token": token, "password": "erin-pw-123"}
+        )
         assert verify.status_code == 200
 
     async def test_resend_is_noop_for_already_verified_user(
@@ -679,14 +762,19 @@ class TestEmailVerification:
             "/api/auth/register",
             json={"email": "frank@example.com", "password": "frank-pw-123"},
         )
-        await _verify_email_for_user(reg.json()["id"])
+        await _verify_email_for_user(
+            await _user_id("frank@example.com"), "frank-pw-123"
+        )
 
         resp = await auth_client.post(
             "/api/auth/resend-verification", json={"email": "frank@example.com"}
         )
         assert resp.status_code == 200
         # no new token issued for a verified user
-        assert await _verification_token_for_user(reg.json()["id"]) is None
+        assert (
+            await _verification_token_for_user(await _user_id("frank@example.com"))
+            is None
+        )
 
     async def test_invite_accepted_user_is_pre_verified(
         self, auth_client: AsyncClient, app_with_db
@@ -1376,3 +1464,47 @@ class TestResetLink:
 
         assert limited.status_code == 429
         assert "Retry-After" in limited.headers
+
+
+# ── scenario: sign-up gives nothing away ──────────────────────────────────────
+
+
+class TestOpenSignup:
+    @pytest.fixture(autouse=True)
+    def _open(self, monkeypatch):
+        monkeypatch.setattr(_config_module.settings, "signup_mode", "open")
+
+    async def test_new_and_taken_addresses_get_the_same_answer(
+        self, auth_client: AsyncClient, app_with_db
+    ):
+        body = {"email": "ida@example.com", "password": "ida-pw-1234"}
+
+        first = await auth_client.post("/api/auth/register", json=body)
+        second = await auth_client.post("/api/auth/register", json=body)
+
+        assert first.status_code == second.status_code == 202
+        assert first.json() == second.json()
+        assert set(first.json()) == {"message"}
+
+    async def test_an_overlong_password_is_refused_as_such(
+        self, auth_client: AsyncClient, app_with_db
+    ):
+        resp = await auth_client.post(
+            "/api/auth/register",
+            json={"email": "kim@example.com", "password": "k" * 73},
+        )
+
+        assert resp.status_code == 422
+        assert resp.json()["code"] == "INVALID_IDENTITY"
+
+    async def test_register_is_limited_per_address(
+        self, auth_client: AsyncClient, app_with_db
+    ):
+        body = {"email": "jon@example.com", "password": "jon-pw-1234"}
+
+        codes = [
+            (await auth_client.post("/api/auth/register", json=body)).status_code
+            for _ in range(constant.REGISTER_EMAIL_PER_MIN + 1)
+        ]
+
+        assert codes[-1] == 429

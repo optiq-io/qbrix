@@ -122,7 +122,7 @@ The routes used before signing in are limited by address, and some by email too,
 | Route | A minute, per address | A minute, per email |
 |---|---|---|
 | `POST /api/auth/login` | 10 | 10 |
-| `POST /api/auth/register` | 5 | |
+| `POST /api/auth/register` | 5 | 3, on open sign-up with email |
 | `POST /api/auth/refresh` | 30 | |
 | `POST /api/auth/forgot-password` | 10 | 3 |
 | `POST /api/auth/reset-password` | 10 | |

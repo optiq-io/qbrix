@@ -65,8 +65,8 @@ class TestSignupMode:
     async def test_open_accepts_every_registration(self, public_client, monkeypatch):
         _signup_mode(monkeypatch, "open")
 
-        assert (await _register(public_client, "one@example.com")).status_code == 201
-        assert (await _register(public_client, "two@example.com")).status_code == 201
+        assert (await _register(public_client, "one@example.com")).status_code == 202
+        assert (await _register(public_client, "two@example.com")).status_code == 202
 
     async def test_invite_only_refuses_the_very_first_registration(
         self, public_client, monkeypatch
@@ -186,7 +186,7 @@ class TestAutoVerify:
         monkeypatch.setattr(service, "_email", EmailService(sender))
 
         registered = await _register(public_client, "solo@example.com")
-        assert registered.json()["email_verified"] is False
+        assert registered.status_code == 202
 
         login = await public_client.post(
             "/api/auth/login",

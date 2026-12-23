@@ -67,6 +67,10 @@ After you change `.env`, run `docker compose up -d` again.
 | `invite-only` | Registration is always closed; accounts are created only by accepting an invite |
 | `open` | Anyone who can reach the console may create a workspace |
 
+Under `open` with [email](#email) set up, registering answers the same whether or not the address already has an account: check your inbox. A new address gets a verification link, and one that is taken gets a note saying so.
+
+A verification link asks for the password chosen at sign-up, so nobody can register your address and have you switch the account on. If someone registered yours, set a new password from "Forgot password": that makes the account yours.
+
 Invites work in every mode. An admin invites people from the members page in the console's settings, and the invite link lets them create an account in that workspace.
 
 ## Email

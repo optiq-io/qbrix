@@ -175,10 +175,10 @@ export const auth = {
     });
   },
 
-  async verifyEmail(token: string): Promise<{ message: string }> {
+  async verifyEmail(token: string, password: string): Promise<{ message: string }> {
     return apiFetch<{ message: string }>("/auth/verify-email", {
       method: "POST",
-      body: JSON.stringify({ token }),
+      body: JSON.stringify({ token, password }),
     });
   },
 

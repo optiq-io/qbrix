@@ -42,12 +42,12 @@ async def auth_client(wired_app, monkeypatch) -> AsyncGenerator[AsyncClient, Any
         yield c
 
 
-async def _verify_email(user_id: str) -> None:
+async def _verify_email(user_id: str, password: str) -> None:
     redis = _op_module.auth_operator._service._redis.client
     for key in await redis.keys("qbrix:email_verify:*"):
         if await redis.get(key) == user_id:
             await _op_module.auth_operator.verify_email(
-                key.removeprefix("qbrix:email_verify:")
+                key.removeprefix("qbrix:email_verify:"), password
             )
             return
 
@@ -65,8 +65,14 @@ async def _founding_admin(client: AsyncClient) -> dict:
         "/api/auth/register",
         json={"email": "admin@example.com", "password": "admin-pw-123"},
     )
-    assert reg.status_code == 201, reg.text
-    await _verify_email(reg.json()["id"])
+    assert reg.status_code == 202, reg.text
+    from qbrixstore.postgres.session import get_session
+
+    from proxysvc.mod.auth.repository import UserRepository
+
+    async with get_session() as session:
+        user = await UserRepository(session).get_by_email("admin@example.com")
+    await _verify_email(user.id, "admin-pw-123")
     login = await _login(client, "admin@example.com", "admin-pw-123")
     return {"Authorization": f"Bearer {login['access_token']}"}
 

@@ -1,48 +1,97 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Button, buttonClass } from "@qbrix/ui/components/button";
 import { TextField } from "@qbrix/ui/components/field";
-import { SkeletonText } from "@qbrix/ui/components/skeleton";
 import { safeRedirect, withRedirect } from "@/lib/auth/redirect";
 import { useDeployment } from "@/lib/deployment";
 import { auth } from "@/lib/api/auth";
+import { ApiError } from "@/lib/api/types";
 import { routes } from "@/config/routes";
 import { countdown } from "./copy";
-import { AuthBody, AuthTitle } from "./page";
+import { AsideLink, AuthAside, AuthBody, AuthTitle } from "./page";
 import { TooManyTries } from "./too-many-tries";
 import { useHost } from "./use-host";
 import { useRetryAfter } from "./use-retry-after";
 
-type Verifying = "verifying" | "verified" | "expired";
+type Verifying = "asking" | "verified" | "expired";
 
 export function VerifyEmail() {
   const params = useSearchParams();
   const token = params.get("token");
   const redirect = safeRedirect(params.get("redirect"));
-  const [state, setState] = useState<Verifying>(token ? "verifying" : "expired");
+  const [state, setState] = useState<Verifying>(token ? "asking" : "expired");
 
-  useEffect(() => {
-    if (!token) return;
-    // a bad, used or expired token all answer 400, so any refusal reads as expired
-    auth
-      .verifyEmail(token)
-      .then(() => setState("verified"))
-      .catch(() => setState("expired"));
-  }, [token]);
-
-  if (state === "verifying") {
-    return (
-      <div className="flex flex-col gap-3" aria-busy>
-        <SkeletonText type="lead" width={200} />
-        <SkeletonText width={300} />
-      </div>
-    );
+  if (state === "asking" && token) {
+    return <Confirm token={token} redirect={redirect} onDone={setState} />;
   }
   if (state === "verified") return <Verified redirect={redirect} />;
   return <Expired redirect={redirect} />;
+}
+
+function Confirm({
+  token,
+  redirect,
+  onDone,
+}: {
+  token: string;
+  redirect: string;
+  onDone: (state: Verifying) => void;
+}) {
+  const limit = useRetryAfter();
+  const [password, setPassword] = useState("");
+  const [wrong, setWrong] = useState(false);
+  const [checking, setChecking] = useState(false);
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    setWrong(false);
+    setChecking(true);
+    try {
+      await auth.verifyEmail(token, password);
+      onDone("verified");
+    } catch (err) {
+      if (limit.capture(err)) return;
+      if (err instanceof ApiError && err.code === "INCORRECT_PASSWORD") setWrong(true);
+      // a bad, used or expired token all answer 400, so any other refusal reads as expired
+      else onDone("expired");
+    } finally {
+      setChecking(false);
+    }
+  }
+
+  return (
+    <>
+      <AuthTitle title="Confirm your address">Enter the password you chose when you signed up.</AuthTitle>
+      <form onSubmit={submit}>
+        <AuthBody>
+          {limit.blocked && <TooManyTries />}
+          <TextField
+            label="Password"
+            type="password"
+            autoComplete="current-password"
+            required
+            autoFocus
+            value={password}
+            error={wrong ? "That isn't the password for this account." : undefined}
+            onChange={(e) => {
+              setPassword(e.target.value);
+              setWrong(false);
+            }}
+          />
+          <Button type="submit" size="lg" className="mt-1 w-full" disabled={checking || limit.blocked}>
+            {limit.blocked ? `Try again in ${countdown(limit.remaining)}` : "Verify"}
+          </Button>
+          <AuthAside>
+            Didn&apos;t choose one?{" "}
+            <AsideLink href={withRedirect("/forgot-password", redirect)}>Set a new password</AsideLink>
+          </AuthAside>
+        </AuthBody>
+      </form>
+    </>
+  );
 }
 
 function Verified({ redirect }: { redirect: string }) {

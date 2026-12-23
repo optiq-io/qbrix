@@ -418,7 +418,8 @@ class TestAuthServiceAuthenticate:
 
     @pytest.mark.asyncio
     @patch("proxysvc.mod.auth.service.get_session")
-    async def test_inactive_user(self, mock_get_session, auth_service):
+    @patch("proxysvc.mod.auth.service.bcrypt.checkpw", return_value=True)
+    async def test_inactive_user(self, mock_checkpw, mock_get_session, auth_service):
         mock_session = AsyncMock()
         mock_get_session.return_value.__aenter__ = AsyncMock(return_value=mock_session)
         mock_get_session.return_value.__aexit__ = AsyncMock(return_value=False)
@@ -448,6 +449,23 @@ class TestAuthServiceAuthenticate:
             )
 
         assert result is None
+
+    @pytest.mark.asyncio
+    @patch("proxysvc.mod.auth.service.get_session")
+    @patch("proxysvc.mod.auth.service.bcrypt.checkpw", return_value=False)
+    async def test_unknown_email_costs_a_password_check(
+        self, mock_checkpw, mock_get_session, auth_service
+    ):
+        mock_get_session.return_value.__aenter__ = AsyncMock(return_value=AsyncMock())
+        mock_get_session.return_value.__aexit__ = AsyncMock(return_value=False)
+        mock_repo = AsyncMock()
+        mock_repo.get_by_email = AsyncMock(return_value=None)
+
+        with patch("proxysvc.mod.auth.service.UserRepository", return_value=mock_repo):
+            result = await auth_service.authenticate_user("no@example.com", "pw")
+
+        assert result is None
+        mock_checkpw.assert_called_once()
 
 
 class TestAuthServiceAPIKey:
@@ -772,12 +790,16 @@ class TestAuthServiceEmailVerification:
         mock_get_session.return_value.__aexit__ = AsyncMock(return_value=False)
 
         mock_repo = AsyncMock()
+        mock_repo.get = AsyncMock(return_value=_make_user_record())
         mock_repo.update = AsyncMock(
             return_value=_make_user_record(email_verified=True)
         )
 
-        with patch("proxysvc.mod.auth.service.UserRepository", return_value=mock_repo):
-            result = await auth_service.verify_email("tok-123")
+        with (
+            patch("proxysvc.mod.auth.service.UserRepository", return_value=mock_repo),
+            patch("proxysvc.mod.auth.service.bcrypt.checkpw", return_value=True),
+        ):
+            result = await auth_service.verify_email("tok-123", "pw-123456")
 
         assert result is True
         # token consumed (single-use)
@@ -794,7 +816,7 @@ class TestAuthServiceEmailVerification:
     ):
         mock_redis_client.client.get = AsyncMock(return_value=None)
 
-        result = await auth_service.verify_email("bad-token")
+        result = await auth_service.verify_email("bad-token", "pw-123456")
 
         assert result is False
         mock_redis_client.client.delete.assert_not_called()
@@ -811,10 +833,10 @@ class TestAuthServiceEmailVerification:
         mock_get_session.return_value.__aexit__ = AsyncMock(return_value=False)
 
         mock_repo = AsyncMock()
-        mock_repo.update = AsyncMock(return_value=None)
+        mock_repo.get = AsyncMock(return_value=None)
 
         with patch("proxysvc.mod.auth.service.UserRepository", return_value=mock_repo):
-            result = await auth_service.verify_email("tok-123")
+            result = await auth_service.verify_email("tok-123", "pw-123456")
 
         assert result is False
         mock_redis_client.client.delete.assert_not_called()
