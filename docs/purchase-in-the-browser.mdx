@@ -101,7 +101,7 @@ export async function onOrderPaid(order: { id: string; metadata: Record<string, 
 </CodeTab>
 </CodeTabs>
 
-- **Track from the server.** A page's key can send any event, so anyone can fake one from the browser. An order your server confirmed can't be faked, and a revenue figure must come from there.
+- **Track from the server.** Anyone can read [a page's key](/docs/getting-started#keys-in-a-browser) and send any event with it, so never let it be your server's key. An order your server confirmed can't be faked, and a revenue figure must come from there.
 - **`id` is the order's.** A retried webhook, or the same order sent twice, counts once.
 - **An order without a token sends nothing.** `track` with neither decisions nor a unit is a no-op, so a webhook needs no special case for orders placed without a decision.
 - **For revenue,** track the order's total under `revenue` with the same token. The token holds decisions for every metric, and each event credits only the decisions whose loop improves its own metric, so ask for `decisions()` without a metric when you track both.
