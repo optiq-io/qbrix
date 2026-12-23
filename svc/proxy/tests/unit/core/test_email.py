@@ -114,6 +114,27 @@ class TestEmailService:
         assert service.enabled is False
         sender.send.assert_not_called()
 
+    async def test_an_unsent_link_is_never_logged(self, caplog):
+        service = EmailService(NullSender())
+        caplog.set_level("DEBUG")
+
+        await service.send_email_verification(
+            "to@example.com", "https://x/verify?token=s3cret"
+        )
+        await service.send_password_reset(
+            "to@example.com", "https://x/reset?token=s3cret"
+        )
+        await service.send_workspace_invite(
+            to="to@example.com",
+            invite_url="https://x/invite?token=s3cret",
+            inviter_name="Ada",
+            workspace_name="Acme",
+            expires_at=datetime.now(timezone.utc),
+        )
+
+        assert len(caplog.records) == 3
+        assert "s3cret" not in caplog.text
+
     async def test_every_message_goes_through_the_sender(self, recording_sender):
         service = EmailService(recording_sender)
 

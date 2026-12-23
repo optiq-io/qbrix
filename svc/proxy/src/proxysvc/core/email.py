@@ -20,16 +20,13 @@ class EmailSender(Protocol):
 
 
 class NullSender:
-    """logs the link instead of sending it.
-
-    the only transport a self-hoster gets for free, so the links stay readable
-    in the proxy log rather than disappearing.
-    """
+    """sends nothing, and never logs a message: each one carries a link that
+    signs its holder in, and logs are read by more people than the inbox."""
 
     enabled = False
 
     async def send(self, to: str, subject: str, html: str) -> None:
-        logger.info(f"email not configured — would send '{subject}' to {to}")
+        logger.info(f"email not configured — '{subject}' not sent")
 
 
 class ResendSender:
@@ -107,7 +104,10 @@ class EmailService:
 
     async def send_password_reset(self, to: str, reset_url: str) -> None:
         if not self._sender.enabled:
-            logger.info(f"email not configured — password reset url: {reset_url}")
+            logger.info(
+                "email not configured — no reset link sent; an admin makes one "
+                "on the members page, or run: python -m proxysvc.cli reset-link"
+            )
             return
 
         await self._send(
@@ -120,7 +120,7 @@ class EmailService:
 
     async def send_email_verification(self, to: str, verify_url: str) -> None:
         if not self._sender.enabled:
-            logger.info(f"email not configured — email verification url: {verify_url}")
+            logger.info("email not configured — no verification link sent")
             return
 
         await self._send(
@@ -140,7 +140,7 @@ class EmailService:
         expires_at: datetime,
     ) -> None:
         if not self._sender.enabled:
-            logger.info(f"email not configured — workspace invite url: {invite_url}")
+            logger.info("email not configured — no invite sent")
             return
 
         expiry = expires_at.strftime("%B %-d, %Y")
@@ -194,7 +194,6 @@ def create_email_sender(settings) -> EmailSender:
 
     logger.warning(
         "no email provider configured — new accounts are auto-verified and "
-        "reset/invite links are written to this log. set PROXY_SMTP_HOST or "
-        "PROXY_RESEND_API_KEY to send mail"
+        "nothing is sent. set PROXY_SMTP_HOST or PROXY_RESEND_API_KEY to send mail"
     )
     return NullSender()

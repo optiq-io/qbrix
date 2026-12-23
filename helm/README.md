@@ -78,7 +78,7 @@ Redis is not a cache here: it holds what every loop has learned, and nothing els
 
 ## Email
 
-Without an email provider, new accounts are verified automatically, and reset and invite links are written to the proxy log. To send mail, set `proxy.config.emailProvider: smtp`, `proxy.config.emailFrom` and `proxy.config.smtp.*`, with the SMTP password in `proxy.config.smtp.existingSecret`.
+Without an email provider, new accounts are verified automatically and nothing is sent: admins make invite and reset links in the console, and an only admin who forgot their password runs `kubectl exec deploy/<release>-proxy -- python -m proxysvc.cli reset-link you@example.com`. To send mail, set `proxy.config.emailProvider: smtp`, `proxy.config.emailFrom` and `proxy.config.smtp.*`, with the SMTP password in `proxy.config.smtp.existingSecret`.
 
 ## Values
 
