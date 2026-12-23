@@ -224,7 +224,7 @@ def check(scenario: Scenario, manifest: str) -> list[str]:
     return sorted(set(problems))
 
 
-GENERATED_SECRETS = ("-postgres", "-jwt", "-token", "-secret-box")
+GENERATED_SECRETS = ("-postgres", "-redis", "-clickhouse", "-jwt", "-token", "-secret-box")
 
 
 def kept_secret_problems(manifest: str) -> list[str]:
