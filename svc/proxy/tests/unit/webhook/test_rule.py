@@ -133,3 +133,79 @@ async def test_the_cloud_names_a_wrong_scheme_alone():
         )
 
     assert str(refused.value).endswith(" This one is http.")
+
+
+STORES = ("redis", "db.internal", "10.0.0.9")
+
+
+def _table(**addresses):
+    async def resolve(host: str) -> list[str]:
+        found = addresses.get(host.replace(".", "_").replace("-", "_"))
+        if found is None:
+            raise OSError(host)
+        return found
+
+    return resolve
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "http://redis:6379/",
+        "http://REDIS./",
+        "http://db.internal/x",
+        "http://10.0.0.9:8123/",
+        "http://[::ffff:10.0.0.9]:8123/",
+        "http://alias.example:8123/",
+    ],
+)
+async def test_no_edition_posts_to_qbrixs_own_stores(url):
+    resolver = _table(redis=["10.0.0.7"], alias_example=["10.0.0.7"])
+
+    with pytest.raises(WebhookURLError, match="own database or cache"):
+        await route(url, public_only=False, resolver=resolver, own_hosts=STORES)
+
+
+async def test_the_cloud_refuses_a_store_on_a_public_address():
+    with pytest.raises(WebhookURLError, match="own database or cache"):
+        await route(
+            "https://alias.example/",
+            public_only=True,
+            resolver=_table(alias_example=[PUBLIC], db_internal=[PUBLIC]),
+            own_hosts=STORES,
+        )
+
+
+async def test_every_name_of_the_loopback_is_the_same_store():
+    with pytest.raises(WebhookURLError, match="own database or cache"):
+        await route(
+            "http://[::1]:8123/",
+            public_only=False,
+            resolver=_table(localhost=["127.0.0.1"]),
+            own_hosts=("localhost",),
+        )
+
+
+async def test_a_self_hosted_name_is_connected_to_as_checked():
+    where = await route(
+        "https://hooks.internal:9000/x",
+        public_only=False,
+        resolver=_table(hooks_internal=["10.0.0.20", "10.0.0.21"]),
+        own_hosts=STORES,
+    )
+
+    assert where.target == "https://10.0.0.20:9000/x"
+    assert where.fallbacks == ("https://10.0.0.21:9000/x",)
+    assert where.host == "hooks.internal:9000"
+    assert where.server_name == "hooks.internal"
+
+
+async def test_a_name_with_no_address_saves_but_has_nowhere_to_connect():
+    where = await route(
+        "http://later.example/x",
+        public_only=False,
+        resolver=_table(),
+        own_hosts=STORES,
+    )
+
+    assert where.target is None

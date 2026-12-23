@@ -34,13 +34,51 @@ async def resolve(host: str) -> list[str]:
     return list(dict.fromkeys(info[4][0] for info in infos))
 
 
-def is_public(address: str) -> bool:
+def _unwrapped(address: str) -> ipaddress.IPv4Address | ipaddress.IPv6Address:
     ip = ipaddress.ip_address(address)
     if isinstance(ip, ipaddress.IPv6Address) and any(
         ip in network for network in _IPV4_IN_IPV6
     ):
-        ip = ipaddress.IPv4Address(int(ip) & 0xFFFFFFFF)
-    return ip.is_global
+        return ipaddress.IPv4Address(int(ip) & 0xFFFFFFFF)
+    return ip
+
+
+def is_public(address: str) -> bool:
+    return _unwrapped(address).is_global
+
+
+def _reaches(address: str) -> str:
+    """one name for every way of writing the same destination."""
+    for ip in (ipaddress.ip_address(address), _unwrapped(address)):
+        if ip.is_loopback or ip.is_unspecified:
+            return "loopback"
+    return str(_unwrapped(address))
+
+
+async def addresses_of(host: str, resolver: Resolver) -> list[str]:
+    """the host's addresses, or none when it has none."""
+    try:
+        return [str(ipaddress.ip_address(host))]
+    except ValueError:
+        pass
+    try:
+        return await resolver(host)
+    except OSError:
+        return []
+
+
+async def shares_address(
+    host: str, addresses: list[str], others: tuple[str, ...], resolver: Resolver
+) -> bool:
+    """whether the host is one of the others, by name or by address."""
+    name = host.lower().rstrip(".")
+    reached = {_reaches(a) for a in addresses}
+    for other in others:
+        if name == other.lower().rstrip("."):
+            return True
+        if reached & {_reaches(a) for a in await addresses_of(other, resolver)}:
+            return True
+    return False
 
 
 async def public_address(host: str, resolver: Resolver) -> str:

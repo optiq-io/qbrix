@@ -84,7 +84,17 @@ class WebhookService:
     ):
         self._box = SecretBox(settings.derived_key(SECRET_LABEL))
         self._entitlements = entitlements
-        self._sender = sender or WebhookSender()
+        self._sender = sender or WebhookSender(
+            own_hosts=tuple(
+                host
+                for host in (
+                    settings.redis_host,
+                    settings.postgres_host,
+                    settings.clickhouse_host,
+                )
+                if host
+            )
+        )
         self._clock = clock
 
     @property

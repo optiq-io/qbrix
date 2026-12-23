@@ -46,6 +46,18 @@ def encode(body: dict) -> bytes:
     return json.dumps(body, separators=(",", ":"), ensure_ascii=False).encode()
 
 
+async def _post(
+    http: httpx.AsyncClient, targets: tuple[str, ...], **request
+) -> httpx.Response:
+    """try each of a host's addresses until one takes the connection."""
+    for target in targets[:-1]:
+        try:
+            return await http.post(target, **request)
+        except httpx.ConnectError, httpx.ConnectTimeout:
+            continue
+    return await http.post(targets[-1], **request)
+
+
 class WebhookSender:
     """posts one signed message to a webhook and reports what came back.
 
@@ -61,7 +73,9 @@ class WebhookSender:
         resolver: Resolver = resolve,
         transport: httpx.AsyncBaseTransport | None = None,
         clock: Callable[[], float] = time.time,
+        own_hosts: tuple[str, ...] = (),
     ):
+        self._own_hosts = own_hosts
         self._resolver = resolver
         self._transport = transport
         self._clock = clock
@@ -69,7 +83,12 @@ class WebhookSender:
 
     async def check(self, url: str, *, public_only: bool) -> Route:
         """raises WebhookURLError when the url breaks the edition's rule."""
-        return await route(url, public_only=public_only, resolver=self._resolver)
+        return await route(
+            url,
+            public_only=public_only,
+            resolver=self._resolver,
+            own_hosts=self._own_hosts,
+        )
 
     async def send(
         self,
@@ -97,7 +116,9 @@ class WebhookSender:
         extensions = {}
         if where.host is not None:
             headers["host"] = where.host
-            extensions["sni_hostname"] = where.host
+            extensions["sni_hostname"] = where.server_name
+        if where.target is None:
+            return Attempt(at=at, error="couldn't connect")
         try:
             async with httpx.AsyncClient(
                 transport=self._transport,
@@ -105,8 +126,12 @@ class WebhookSender:
                 follow_redirects=False,
                 trust_env=False,
             ) as http:
-                response = await http.post(
-                    where.target, content=raw, headers=headers, extensions=extensions
+                response = await _post(
+                    http,
+                    (where.target, *where.fallbacks),
+                    content=raw,
+                    headers=headers,
+                    extensions=extensions,
                 )
         except httpx.TimeoutException:
             return Attempt(at=at, error="no answer within 10 seconds")

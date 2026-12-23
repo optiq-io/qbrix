@@ -145,7 +145,7 @@ Outside the console, alerts reach your team through one webhook per workspace. U
 
 An admin adds the webhook in the console, under Settings · Alerts. It is a setting, not a change: it doesn't appear in any loop's history, and it can't be set over MCP or with a key, because it carries a secret that should never pass through a chat or a script.
 
-The address may be any `http` or `https` URL, including one on your own network, such as an incident tool you run yourself.
+The address may be any `http` or `https` URL, including one on your own network, such as an incident tool you run yourself. The one exception is the Postgres, Redis and ClickHouse that qbrix runs on: an address that names one of them, or resolves to the same address, is refused.
 
 A Slack incoming webhook link works as it is. So does any tool that accepts a JSON post.
 
