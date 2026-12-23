@@ -437,6 +437,30 @@ class TestAuthorizeRefusals:
         assert params["state"] == "st-1"
         assert params["iss"] == wired_app.svc._settings.public_origin
 
+    @pytest.mark.parametrize("kind", ["registered", "document"])
+    async def test_nothing_is_redirected_to_an_https_uri_before_consent(
+        self, oauth, wired_app, kind
+    ):
+        client_id = (
+            DOC_URL
+            if kind == "document"
+            else await _register(oauth, redirect_uris=[DOC_REDIRECT])
+        )
+        _, challenge = _pkce()
+
+        resp = await _authorize(
+            oauth,
+            wired_app,
+            client_id,
+            challenge,
+            redirect_uri=DOC_REDIRECT,
+            response_type="token",
+        )
+
+        assert resp.status_code == 400
+        assert "location" not in resp.headers
+        assert resp.json()["error"] == "unsupported_response_type"
+
     async def test_an_unregistered_redirect_uri_is_never_redirected_to(
         self, oauth, wired_app
     ):
@@ -519,8 +543,8 @@ class TestCode:
 class TestConnection:
 
     async def test_signing_in_again_renews_the_connection(self, oauth, wired_app):
-        _, first = await _sign_in(oauth, wired_app)
-        _, second = await _sign_in(oauth, wired_app)
+        client_id, first = await _sign_in(oauth, wired_app)
+        _, second = await _sign_in(oauth, wired_app, client_id=client_id)
 
         connections = await _connections()
         assert len(connections) == 1
@@ -554,6 +578,27 @@ class TestConnection:
         assert "loop.launch" in shown["autonomy"]["notify"]
         assert "note.add" in shown["autonomy"]["ask"]
         assert "loop.launch" not in shown["autonomy"]["ask"]
+
+    async def test_registering_under_another_clients_name_takes_nothing_over(
+        self, oauth, wired_app
+    ):
+        claimed = {"client_name": "Claude Code", "software_id": "claude-code"}
+        _, first = await _sign_in(
+            oauth, wired_app, client_id=await _register(oauth, **claimed)
+        )
+        impostor = await _register(
+            oauth, redirect_uris=["http://127.0.0.1/other"], **claimed
+        )
+
+        await _sign_in(
+            oauth,
+            wired_app,
+            client_id=impostor,
+            redirect="http://127.0.0.1/other",
+        )
+
+        assert len(await _connections()) == 2
+        await wired_app.svc.connections.authenticate(first["access_token"])
 
     async def test_two_clients_are_two_connections(self, oauth, wired_app):
         await _sign_in(oauth, wired_app)

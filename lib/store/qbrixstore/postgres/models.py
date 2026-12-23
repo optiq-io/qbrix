@@ -682,8 +682,8 @@ class OAuthClient(Base):
 class Connection(Base):
     """a client acting for one person. client_identity is what makes two
     sign-ins the same client: the metadata document url, or for a registered
-    client its software_id, else its name. client_id is the registration it
-    last signed in with, which its refresh tokens are bound to."""
+    client the client_id this server gave it. client_id is what it last signed
+    in with, which its refresh tokens are bound to."""
 
     __tablename__ = "connections"
     __table_args__ = (

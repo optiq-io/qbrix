@@ -118,13 +118,14 @@ def _display_name(name: str | None, uri: str | None, fallback: str) -> str:
 
 
 def registered_client(client_id: str, metadata: dict) -> ClientIdentity:
-    """a client that registered itself. every registration mints a new
-    client_id, so the same client is recognised by its software_id or name."""
+    """a client that registered itself. its software_id and name are whatever
+    the registrant typed, so only the client_id this server minted can say that
+    two sign-ins are the same client."""
     name = metadata.get("client_name")
     uri = metadata.get("client_uri")
     return ClientIdentity(
         client_id=client_id,
-        identity=metadata.get("software_id") or name or client_id,
+        identity=client_id,
         name=_display_name(name, uri, "an unnamed client"),
         uri=uri,
         redirect_uris=tuple(metadata["redirect_uris"]),

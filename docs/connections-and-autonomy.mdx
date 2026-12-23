@@ -47,7 +47,7 @@ You add qbrix to your client with one address, the [MCP server](/docs/mcp-server
 
 Nobody registers an app first: clients identify themselves, either by publishing a description of themselves at a URL or by registering when they first sign in. The access a client receives works only for your qbrix's MCP server, never for the API or anything else.
 
-There is one connection per client per person. Signing in again from the same client renews that connection instead of adding a second one, and the access it had before stops working.
+There is one connection per client per person. Signing in again from the same client renews that connection instead of adding a second one, and the access it had before stops working. A client that registers itself is the same client only while it keeps its registration: if it registers again, you get a new connection at the default levels, and you can revoke the old one.
 
 ## How long a connection lasts
 

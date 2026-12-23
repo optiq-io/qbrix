@@ -179,7 +179,11 @@ class OAuthService:
             )
         state = params.get("state", "")
 
-        def refuse(error: str, description: str) -> OAuthRedirectError:
+        # anyone can register an https uri, and nobody has approved anything
+        # yet: redirecting there would lend this origin to whoever did
+        def refuse(error: str, description: str) -> OAuthError:
+            if urlsplit(redirect_uri).scheme == "https":
+                return OAuthError(error, description)
             return OAuthRedirectError(error, description, redirect_uri, state)
 
         if params.get("response_type") != "code":
