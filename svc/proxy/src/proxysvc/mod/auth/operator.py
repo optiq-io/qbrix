@@ -6,8 +6,7 @@ from datetime import timedelta
 from datetime import timezone
 from typing import Any
 
-from jose import JWTError
-from jose import jwt
+import jwt
 
 from proxysvc.mod.auth.service import AuthService
 from proxysvc.config import settings
@@ -357,20 +356,18 @@ class TokenOperator:
     def verify_token(self, token: str) -> dict[str, Any] | None:
         """verify and decode token."""
         try:
-            payload = jwt.decode(
+            return jwt.decode(
                 token,
                 self._secret_key,
                 algorithms=[self._algorithm],
-                options={"verify_exp": False},
+                # another replica's clock may run ahead of this one's, and a
+                # token it has just issued must still open here
+                options={"require": ["exp"], "verify_iat": False},
             )
-            exp = payload.get("exp")
-            if exp and datetime.fromtimestamp(exp, tz=timezone.utc) < datetime.now(
-                timezone.utc
-            ):
-                logger.warning("token has expired")
-                return None
-            return payload
-        except JWTError as e:
+        except jwt.ExpiredSignatureError:
+            logger.warning("token has expired")
+            return None
+        except jwt.PyJWTError as e:
             logger.warning(f"jwt validation error: {e}")
             return None
         except Exception as e:

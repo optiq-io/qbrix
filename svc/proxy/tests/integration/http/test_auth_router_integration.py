@@ -461,7 +461,7 @@ class TestRefreshRevocation:
         from datetime import timedelta
         from datetime import timezone
 
-        from jose import jwt
+        import jwt
 
         login = await _register_and_login(
             auth_client, email="ivan@example.com", password="ivan-pass-333"
