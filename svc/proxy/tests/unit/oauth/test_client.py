@@ -63,14 +63,16 @@ def test_refused_redirect_uris(uris, native):
     assert refused.value.error == "invalid_redirect_uri"
 
 
-def test_registrations_of_one_client_share_an_identity():
-    meta = {"client_name": "Claude Code", "redirect_uris": ["http://127.0.0.1/cb"]}
+@pytest.mark.parametrize("claimed", [{}, {"software_id": "cc"}])
+def test_a_registration_cannot_claim_another_ones_identity(claimed):
+    meta = {
+        "client_name": "Claude Code",
+        "redirect_uris": ["http://127.0.0.1/cb"],
+        **claimed,
+    }
 
-    first = registered_client("id-1", meta)
-    second = registered_client("id-2", meta)
-
-    assert first.identity == second.identity == "Claude Code"
-    assert registered_client("id-3", {**meta, "software_id": "cc"}).identity == "cc"
+    assert registered_client("id-1", meta).identity == "id-1"
+    assert registered_client("id-2", meta).identity == "id-2"
 
 
 def test_a_nameless_registration_is_its_own_client():
