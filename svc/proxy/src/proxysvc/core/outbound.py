@@ -10,6 +10,14 @@ from urllib.parse import urlunsplit
 
 Resolver = Callable[[str], Awaitable[list[str]]]
 
+# prefixes whose last 32 bits are an ipv4 address: a mapped one, a compatible
+# one, and one a nat64 gateway translates to. python calls the last two global
+# whatever that address is.
+_IPV4_IN_IPV6 = tuple(
+    ipaddress.IPv6Network(network)
+    for network in ("::ffff:0:0/96", "::/96", "64:ff9b::/96")
+)
+
 
 class HostUnresolvedError(Exception):
     """the host has no address."""
@@ -28,8 +36,10 @@ async def resolve(host: str) -> list[str]:
 
 def is_public(address: str) -> bool:
     ip = ipaddress.ip_address(address)
-    if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped is not None:
-        ip = ip.ipv4_mapped
+    if isinstance(ip, ipaddress.IPv6Address) and any(
+        ip in network for network in _IPV4_IN_IPV6
+    ):
+        ip = ipaddress.IPv4Address(int(ip) & 0xFFFFFFFF)
     return ip.is_global
 
 
