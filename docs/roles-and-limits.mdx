@@ -52,6 +52,7 @@ A self-hosted qbrix has no usage limits: no cap on decisions, loops, metrics, me
 
 | What | Limit |
 |---|---|
+| Options in a loop | 100, each with a `config` of up to 4 KB |
 | `select`, `outcome` and `track` | 6000 requests a minute per key, and the same per person |
 | A connection over [MCP](/docs/mcp-server) | 120 calls a minute, at most 30 of them changes (`PROXY_MCP_CALLS_PER_MINUTE`, `PROXY_MCP_CHANGES_PER_MINUTE`) |
 | Invites | 25 a day per workspace, counted when sent, so revoking one doesn't give it back |

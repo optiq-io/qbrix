@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import re
 from collections.abc import Awaitable
 from collections.abc import Callable
@@ -68,6 +69,10 @@ from proxysvc.mod.safety.service import AlertService
 
 KEY_MAX_LENGTH = 64
 MIN_OPTIONS = 2
+# every option adds to the cycle's parameters in the redis all workspaces share,
+# and to what motor computes on each select
+MAX_OPTIONS = 100
+MAX_OPTION_CONFIG_BYTES = 4096
 
 _KEY = re.compile(r"[a-z0-9][a-z0-9_.-]*")
 _NOT_KEY = re.compile(r"[^a-z0-9]+")
@@ -253,10 +258,24 @@ def _append_cycle(loop: Loop, engine: str) -> None:
     )
 
 
+def _check_config(config: dict[str, Any], name: str) -> dict[str, Any]:
+    encoded = json.dumps(config, separators=(",", ":"), ensure_ascii=False).encode()
+    if len(encoded) > MAX_OPTION_CONFIG_BYTES:
+        raise LoopInvalidError(
+            f"an option's config is at most {MAX_OPTION_CONFIG_BYTES} bytes of "
+            f"json, the config of {name!r} is {len(encoded)}"
+        )
+    return config
+
+
 def _options(options: list[dict[str, Any]]) -> list[LoopOption]:
     if len(options) < MIN_OPTIONS:
         raise LoopInvalidError(
             f"a loop needs at least {MIN_OPTIONS} options, got {len(options)}"
+        )
+    if len(options) > MAX_OPTIONS:
+        raise LoopInvalidError(
+            f"a loop takes at most {MAX_OPTIONS} options, got {len(options)}"
         )
     given = [o["key"] for o in options if o.get("key") is not None]
     taken: set[str] = set()
@@ -276,7 +295,7 @@ def _options(options: list[dict[str, Any]]) -> list[LoopOption]:
             LoopOption(
                 key=key,
                 name=name,
-                config=option.get("config") or {},
+                config=_check_config(option.get("config") or {}, name),
                 position=position,
             )
         )

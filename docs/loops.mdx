@@ -273,7 +273,7 @@ Every `{loop}` is the loop's key or its id.
 | `key` | string | What code calls. Lowercase letters, digits, `_`, `-` and `.`, starting with a letter or digit, at most 64 characters, unique in the workspace. Made from the name when left out. |
 | `purpose` | string | What the loop is for. Optional. |
 | `metric` | string | The metric the loop improves, by name or id. Required. |
-| `options` | array | At least two, each `{"name", "key"?, "config"?}`. An option's key follows the same rules as the loop's and is made from its name when left out; `config` is any JSON object. |
+| `options` | array | 2 to 100, each `{"name", "key"?, "config"?}`. An option's key follows the same rules as the loop's and is made from its name when left out; `config` is any JSON object up to 4 KB (4096 bytes, encoded). |
 | `fallback` | string | The key of the option everyone the loop isn't deciding for gets. The first option when left out. |
 | `engine` | string | `spinoza` by default. See [Engines](/docs/engines). |
 | `context` | array | The properties its engine learns from, as in [What a loop learns from](#what-a-loop-learns-from). Leibniz needs one. |
