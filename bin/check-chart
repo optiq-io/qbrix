@@ -224,10 +224,32 @@ def check(scenario: Scenario, manifest: str) -> list[str]:
     return sorted(set(problems))
 
 
+GENERATED_SECRETS = ("-postgres", "-jwt", "-token", "-secret-box")
+
+
+def kept_secret_problems(manifest: str) -> list[str]:
+    """a generated secret must outlive an uninstall, as the database does"""
+    kept = {
+        doc["metadata"]["name"]
+        for doc in yaml.safe_load_all(manifest)
+        if doc
+        and doc["kind"] == "Secret"
+        and (doc["metadata"].get("annotations") or {}).get("helm.sh/resource-policy")
+        == "keep"
+    }
+    return [
+        f"the generated {suffix[1:]} secret is not kept across uninstall"
+        for suffix in GENERATED_SECRETS
+        if not any(name.endswith(suffix) for name in kept)
+    ]
+
+
 def infrastructure_image_problems() -> list[str]:
     values = yaml.safe_load((CHART / "values.yaml").read_text())
     pinned = {
-        spec["image"]["repository"]: f"{spec['image']['repository']}:{spec['image']['tag']}"
+        spec["image"][
+            "repository"
+        ]: f"{spec['image']['repository']}:{spec['image']['tag']}"
         for spec in values["infrastructure"].values()
         if isinstance(spec, dict) and "image" in spec
     }
@@ -265,6 +287,8 @@ def main() -> int:
             linted = helm("lint", scenario)
             problems = [] if linted.returncode == 0 else [linted.stdout.strip()]
             problems += check(scenario, rendered.stdout)
+            if scenario.name == "defaults":
+                problems += kept_secret_problems(rendered.stdout)
 
         print(f"{'FAIL' if problems else 'ok'}  {scenario.name}")
         for problem in problems:
