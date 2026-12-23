@@ -143,3 +143,30 @@ async def test_the_cloud_rechecks_the_rule_at_send_and_sends_nothing():
     assert not attempt.ok
     assert "private address" in attempt.error
     assert receiver.requests == []
+
+
+async def test_the_next_address_is_tried_when_one_refuses_the_connection():
+    seen = []
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        seen.append(request.url.host)
+        if request.url.host == "10.0.0.20":
+            raise httpx.ConnectError("refused", request=request)
+        return httpx.Response(200)
+
+    async def resolve(host: str) -> list[str]:
+        return ["10.0.0.20", "10.0.0.21"] if host == "hooks.internal" else []
+
+    sender = WebhookSender(
+        resolver=resolve,
+        transport=httpx.MockTransport(answer),
+        clock=lambda: NOW,
+        own_hosts=("redis",),
+    )
+
+    attempt = await sender.send(
+        "http://hooks.internal/x", "whsec_x", "d-1", {}, public_only=False
+    )
+
+    assert attempt.ok
+    assert seen == ["10.0.0.20", "10.0.0.21"]
