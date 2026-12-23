@@ -36,7 +36,7 @@ Agents sign in to `proxy.config.consoleUrl`, and every link qbrix sends uses it.
 
 ## Secrets
 
-With nothing configured, the chart generates the Postgres password, the JWT signing key, the selection-token secret and the secret box key on first install, and keeps them across upgrades. The Postgres secret also survives `helm uninstall`, because the database volume does. Never rotate the secret box key: what qbrix sealed or encrypted with it can't be read again.
+With nothing configured, the chart generates the Postgres password, the JWT signing key, the selection-token secret and the secret box key on first install, and keeps them across upgrades. All of them also survive `helm uninstall`, because the database volume does, and a reinstall needs the same keys to read what is in it. Never rotate the secret box key: what qbrix sealed or encrypted with it can't be read again.
 
 Generated values are read back from the cluster, which render-only tools cannot do: `helm template`, Argo CD and Flux would get fresh values on every render. For those, or to manage secrets yourself, create them and name them:
 
@@ -130,5 +130,5 @@ Set `proxy.migrations.enabled: false` to migrate out of band.
 helm upgrade qbrix oci://ghcr.io/optiq-io/charts/qbrix --version <version> -f values.yaml
 helm uninstall qbrix
 kubectl delete pvc -l app.kubernetes.io/instance=qbrix   # deletes the data
-kubectl delete secret qbrix-postgres                     # the kept, generated password
+kubectl delete secret qbrix-postgres qbrix-proxy-jwt qbrix-proxy-token qbrix-proxy-secret-box  # the kept, generated secrets
 ```
