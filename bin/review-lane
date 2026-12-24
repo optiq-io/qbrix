@@ -62,7 +62,7 @@ def decide(files: list[dict], patterns: list[str]) -> list[str]:
         for f in files
         if not is_test(f["filename"])
     )
-    if changed > MAX_CHANGED_LINES:
+    if changed >= MAX_CHANGED_LINES:
         reasons.append(
             f"{changed} changed lines outside tests (over {MAX_CHANGED_LINES})"
         )
