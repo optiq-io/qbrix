@@ -1,4 +1,4 @@
-{{- if .Values.networkPolicy.enabled }}
+{{- if (.Values.networkPolicy | default (dict "enabled" true)).enabled }}
 {{- range $store := list "postgres" "redis" "clickhouse" }}
 {{- if (index $.Values.infrastructure $store).enabled }}
 ---

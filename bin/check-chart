@@ -100,6 +100,25 @@ SCENARIOS = [
             "PROXY_REDIS_HOST": f"{RELEASE}-redis",
         },
     ),
+    # helm upgrade --reuse-values renders without keys the old release never had
+    Scenario(
+        "values from before 0.5.0",
+        sets=[
+            f"{key}=null"
+            for key in (
+                "networkPolicy",
+                "global.postgres.sslmode",
+                "global.postgres.sslCa",
+                "global.redis.username",
+                "global.redis.ssl",
+                "global.redis.sslVerify",
+                "global.redis.sslCa",
+                "global.clickhouse.secure",
+                "global.clickhouse.verify",
+                "global.clickhouse.sslCa",
+            )
+        ],
+    ),
     Scenario(
         "no postgres host and no in-cluster postgres",
         sets=["infrastructure.postgres.enabled=false", "global.postgres.password=x"],

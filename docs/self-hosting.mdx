@@ -195,7 +195,7 @@ Compose reads the same settings from `.env`, each without a service prefix. Unco
 docker compose -f docker-compose.yml -f docker-compose.external.yml up -d
 ```
 
-`POSTGRES_PASSWORD` is then the password of `POSTGRES_USER` on your server. Put a CA file in a `certs` directory next to `.env` and name it by its path inside the containers, as in `REDIS_SSL_CA_FILE=/etc/qbrix/tls/redis-ca.pem`; set `QBRIX_CA_DIR` to use another directory. The override needs Docker Compose 2.24 or later.
+`POSTGRES_PASSWORD` is then the password of `POSTGRES_USER` on your server. `REDIS_PASSWORD` and `CLICKHOUSE_PASSWORD` are those servers' passwords: `bin/selfhost-init` fills both with random ones, so replace them with yours, or empty them for a server that has none. Put a CA file in a `certs` directory next to `.env` and name it by its path inside the containers, as in `REDIS_SSL_CA_FILE=/etc/qbrix/tls/redis-ca.pem`; set `QBRIX_CA_DIR` to use another directory. The override needs Docker Compose 2.24 or later.
 
 ## The ledger
 
@@ -249,6 +249,14 @@ helm upgrade qbrix oci://ghcr.io/optiq-io/charts/qbrix --version <version> -f va
 ```
 
 Migrations run as a hook before the new pods roll out, and a failed migration fails the upgrade instead of starting new code on an old schema.
+
+**Upgrading to 0.5.0 with the bundled stores.** On Helm:
+
+- An install that set no Redis or ClickHouse password gets both turned on. The chart generates them and restarts every pod that reads them, so expect a short interruption.
+- With Argo CD or Flux, create both secrets and name them in `global.redis.existingSecret` and `global.clickhouse.existingSecret` before you upgrade. These tools only render the chart, so a generated password would change on every sync.
+- A network policy now lets only the release's own pods reach Postgres, Redis and ClickHouse. If a backup job or a metrics scraper connects to them from elsewhere, set `networkPolicy.enabled=false`.
+
+On Compose, your `.env` keeps working as it is. [Store passwords](#store-passwords) shows how to add them.
 
 ## Getting help
 
