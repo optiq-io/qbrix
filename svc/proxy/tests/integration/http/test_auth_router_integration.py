@@ -1518,9 +1518,10 @@ class TestOpenSignup:
     ):
         body = {"email": "jon@example.com", "password": "jon-pw-1234"}
 
+        # the window is a wall-clock minute, so one of two must take a full limit
         codes = [
             (await auth_client.post("/api/auth/register", json=body)).status_code
-            for _ in range(constant.REGISTER_EMAIL_PER_MIN + 1)
+            for _ in range(constant.REGISTER_EMAIL_PER_MIN * 2 + 1)
         ]
 
-        assert codes[-1] == 429
+        assert 429 in codes
