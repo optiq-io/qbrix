@@ -58,7 +58,7 @@ spec:
           env:
             - name: CLICKHOUSE_DB
               value: {{ .Values.global.clickhouse.database | quote }}
-            {{- if or .Values.global.clickhouse.password .Values.global.clickhouse.existingSecret }}
+            {{- if include "qbrix.store.auth" (dict "ctx" . "store" "clickhouse") }}
             - name: CLICKHOUSE_PASSWORD
               valueFrom:
                 secretKeyRef:

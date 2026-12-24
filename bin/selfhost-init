@@ -85,6 +85,8 @@ sed \
     -e "s|^JWT_SECRET_KEY=.*|JWT_SECRET_KEY=$(secret)|" \
     -e "s|^TOKEN_SECRET=.*|TOKEN_SECRET=$(secret)|" \
     -e "s|^SECRET_BOX_KEY=.*|SECRET_BOX_KEY=$(secret)|" \
+    -e "s|^REDIS_PASSWORD=.*|REDIS_PASSWORD=$(secret)|" \
+    -e "s|^CLICKHOUSE_PASSWORD=.*|CLICKHOUSE_PASSWORD=$(secret)|" \
     -e "s|^QBRIX_PORT=.*|QBRIX_PORT=$port|" \
     -e "s|^CONSOLE_URL=.*|CONSOLE_URL=$url|" \
     "$template" > "$tmp"

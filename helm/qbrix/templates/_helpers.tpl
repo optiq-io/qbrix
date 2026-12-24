@@ -63,6 +63,16 @@ subcharts resolve these same names locally, and a fullname would expand
 {{- end }}
 
 {{/*
+Whether a store takes a password: one was given, or it is the in-cluster one
+(an empty host), whose password the chart generates. Non-empty means yes.
+Usage: include "qbrix.store.auth" (dict "ctx" . "store" "redis")
+*/}}
+{{- define "qbrix.store.auth" -}}
+{{- $store := index .ctx.Values.global .store }}
+{{- if or $store.password $store.existingSecret (not $store.host) }}true{{ end }}
+{{- end }}
+
+{{/*
 A generated secret value that survives upgrades: the value already stored under
 key in the named secret, else a fresh random one. lookup returns nothing under
 helm template, so render-only tools get a new value on every render.
@@ -102,7 +112,8 @@ Usage: include "qbrix.store.env" (dict "ctx" . "prefix" "PROXY_" "stores" (list 
 - name: {{ $p }}POSTGRES_SSLMODE
   value: {{ . | quote }}
 {{- end }}
-{{- if or $g.postgres.sslCa.existingSecret $g.postgres.sslCa.existingConfigMap }}
+{{- $ca := $g.postgres.sslCa | default dict }}
+{{- if or $ca.existingSecret $ca.existingConfigMap }}
 - name: {{ $p }}POSTGRES_SSL_CA_FILE
   value: /etc/qbrix/tls/postgres/ca.pem
 {{- end }}
@@ -115,12 +126,13 @@ Usage: include "qbrix.store.env" (dict "ctx" . "prefix" "PROXY_" "stores" (list 
 {{- if $g.redis.ssl }}
 - name: {{ $p }}REDIS_SSL
   value: "true"
-{{- if not $g.redis.sslVerify }}
+{{- if eq (toString $g.redis.sslVerify) "false" }}
 - name: {{ $p }}REDIS_SSL_VERIFY
   value: "false"
 {{- end }}
 {{- end }}
-{{- if or $g.redis.sslCa.existingSecret $g.redis.sslCa.existingConfigMap }}
+{{- $ca := $g.redis.sslCa | default dict }}
+{{- if or $ca.existingSecret $ca.existingConfigMap }}
 - name: {{ $p }}REDIS_SSL_CA_FILE
   value: /etc/qbrix/tls/redis/ca.pem
 {{- end }}
@@ -129,12 +141,13 @@ Usage: include "qbrix.store.env" (dict "ctx" . "prefix" "PROXY_" "stores" (list 
 {{- if $g.clickhouse.secure }}
 - name: {{ $p }}CLICKHOUSE_SECURE
   value: "true"
-{{- if not $g.clickhouse.verify }}
+{{- if eq (toString $g.clickhouse.verify) "false" }}
 - name: {{ $p }}CLICKHOUSE_VERIFY
   value: "false"
 {{- end }}
 {{- end }}
-{{- if or $g.clickhouse.sslCa.existingSecret $g.clickhouse.sslCa.existingConfigMap }}
+{{- $ca := $g.clickhouse.sslCa | default dict }}
+{{- if or $ca.existingSecret $ca.existingConfigMap }}
 - name: {{ $p }}CLICKHOUSE_CA_CERT
   value: /etc/qbrix/tls/clickhouse/ca.pem
 {{- end }}
@@ -150,7 +163,7 @@ Usage: include "qbrix.store.volumes" (dict "ctx" . "stores" (list "redis"))
 {{- define "qbrix.store.volumes" -}}
 {{- $g := .ctx.Values.global -}}
 {{- range $store := .stores }}
-{{- $ca := (index $g $store).sslCa }}
+{{- $ca := (index $g $store).sslCa | default dict }}
 {{- if or $ca.existingSecret $ca.existingConfigMap }}
 - name: tls-{{ $store }}
   {{- if $ca.existingSecret }}
@@ -173,7 +186,7 @@ Usage: include "qbrix.store.volumes" (dict "ctx" . "stores" (list "redis"))
 {{- define "qbrix.store.mounts" -}}
 {{- $g := .ctx.Values.global -}}
 {{- range $store := .stores }}
-{{- $ca := (index $g $store).sslCa }}
+{{- $ca := (index $g $store).sslCa | default dict }}
 {{- if or $ca.existingSecret $ca.existingConfigMap }}
 - name: tls-{{ $store }}
   mountPath: /etc/qbrix/tls/{{ $store }}

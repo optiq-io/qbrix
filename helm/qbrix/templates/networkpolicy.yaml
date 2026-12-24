@@ -1,0 +1,27 @@
+{{- if (.Values.networkPolicy | default (dict "enabled" true)).enabled }}
+{{- range $store := list "postgres" "redis" "clickhouse" }}
+{{- if (index $.Values.infrastructure $store).enabled }}
+---
+# only this release's pods reach the store. a cni without network policy
+# support ignores it
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $.Release.Name }}-{{ $store }}
+  labels:
+    {{- include "qbrix.labels" $ | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: {{ if eq $store "clickhouse" }}clickhouse{{ else }}{{ include "qbrix.name" $ }}-{{ $store }}{{ end }}
+      app.kubernetes.io/instance: {{ $.Release.Name }}
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/instance: {{ $.Release.Name }}
+{{- end }}
+{{- end }}
+{{- end }}

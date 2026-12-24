@@ -42,11 +42,25 @@ services:
 
   redis:
     image: redis:7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
-    command: redis-server --maxmemory 1gb --maxmemory-policy noeviction --appendonly yes --appendfsync everysec
+    # an empty password leaves redis open to whatever shares its network
+    command:
+      - redis-server
+      - --maxmemory
+      - 1gb
+      - --maxmemory-policy
+      - noeviction
+      - --appendonly
+      - "yes"
+      - --appendfsync
+      - everysec
+      - --requirepass
+      - ${REDIS_PASSWORD:-}
+    environment:
+      REDISCLI_AUTH: ${REDIS_PASSWORD:-}
     volumes:
       - redis_data:/data
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      test: ["CMD-SHELL", "redis-cli ping | grep -q PONG"]
       interval: 5s
       timeout: 5s
       retries: 5
@@ -71,6 +85,7 @@ services:
       PROXY_POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is not set, run bin/selfhost-init}
       PROXY_POSTGRES_DATABASE: ${POSTGRES_DATABASE:-qbrix}
       PROXY_REDIS_HOST: redis
+      PROXY_REDIS_PASSWORD: ${REDIS_PASSWORD:-}
       PROXY_MOTOR_HOST: motor
       PROXY_CORTEX_HOST: cortex
       PROXY_JWT_SECRET_KEY: ${JWT_SECRET_KEY:?JWT_SECRET_KEY is not set, run bin/selfhost-init}
@@ -89,6 +104,7 @@ services:
       PROXY_SMTP_PASSWORD: ${SMTP_PASSWORD:-}
       PROXY_SMTP_STARTTLS: ${SMTP_STARTTLS:-true}
       PROXY_CLICKHOUSE_HOST: clickhouse
+      PROXY_CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:-}
       PROXY_LOG_LEVEL: ${LOG_LEVEL:-INFO}
       LOG_FORMAT: ${LOG_FORMAT:-text}
     depends_on:
@@ -106,6 +122,7 @@ services:
     image: ${QBRIX_REGISTRY:-ghcr.io/optiq-io}/qbrix/motor:${QBRIX_VERSION:-latest}
     environment:
       MOTOR_REDIS_HOST: redis
+      MOTOR_REDIS_PASSWORD: ${REDIS_PASSWORD:-}
       MOTOR_LOG_LEVEL: ${LOG_LEVEL:-INFO}
       LOG_FORMAT: ${LOG_FORMAT:-text}
     depends_on:
@@ -117,7 +134,9 @@ services:
     image: ${QBRIX_REGISTRY:-ghcr.io/optiq-io}/qbrix/cortex:${QBRIX_VERSION:-latest}
     environment:
       CORTEX_REDIS_HOST: redis
+      CORTEX_REDIS_PASSWORD: ${REDIS_PASSWORD:-}
       CORTEX_CLICKHOUSE_HOST: clickhouse
+      CORTEX_CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:-}
       CORTEX_LOG_LEVEL: ${LOG_LEVEL:-INFO}
       LOG_FORMAT: ${LOG_FORMAT:-text}
     depends_on:
@@ -135,10 +154,11 @@ services:
     image: clickhouse/clickhouse-server:24.1@sha256:44caeed7c81f7934c28a8ffa3a422a4ca96cf3bccc486d21311e5133ce88d49f
     environment:
       CLICKHOUSE_DB: qbrix
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:-}
     volumes:
       - clickhouse_data:/var/lib/clickhouse
     healthcheck:
-      test: ["CMD", "clickhouse-client", "--query", "SELECT 1"]
+      test: ["CMD-SHELL", 'clickhouse-client --password "$$CLICKHOUSE_PASSWORD" --query "SELECT 1"']
       interval: 5s
       timeout: 5s
       retries: 5
@@ -148,7 +168,9 @@ services:
     image: ${QBRIX_REGISTRY:-ghcr.io/optiq-io}/qbrix/trace:${QBRIX_VERSION:-latest}
     environment:
       TRACE_REDIS_HOST: redis
+      TRACE_REDIS_PASSWORD: ${REDIS_PASSWORD:-}
       TRACE_CLICKHOUSE_HOST: clickhouse
+      TRACE_CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:-}
       TRACE_LOG_LEVEL: ${LOG_LEVEL:-INFO}
       LOG_FORMAT: ${LOG_FORMAT:-text}
     depends_on:

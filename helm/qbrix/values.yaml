@@ -45,7 +45,9 @@ global:
     db: 0
     # acl user; empty uses the default user with the password alone
     username: ""
-    # use existingSecret in production (must have key: password)
+    # use existingSecret in production (must have key: password). with neither
+    # it nor password set, the in-cluster store gets a generated one, kept like
+    # postgres's. tools that only render cannot read it back, so set one there
     existingSecret: ""
     password: ""
     # connect over tls (rediss). elasticache serverless, upstash and redis
@@ -64,7 +66,7 @@ global:
     port: 8123
     user: "default"
     database: "qbrix"
-    # use existingSecret in production (must have key: password)
+    # as redis: generated for the in-cluster store when neither is set
     existingSecret: ""
     password: ""
     # https instead of http; clickhouse cloud serves it on 8443
@@ -116,6 +118,12 @@ trace:
 ee:
   meter:
     enabled: false
+
+# let only this release's pods reach the in-cluster stores. turn it off to let
+# something else in, such as a backup job or a metrics scraper. it does nothing
+# on a cni without network policy support
+networkPolicy:
+  enabled: true
 
 # in-cluster infrastructure. disable and point global.* at managed services
 # for anything beyond a single-node install (examples/values-external-services.yaml)
