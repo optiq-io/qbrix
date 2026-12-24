@@ -2,7 +2,8 @@
 
 ## Secrets and variables
 
-The test, lint and chart jobs need nothing. Only the jobs that publish do:
+The test, lint and chart jobs need nothing. Only publishing and the Claude review
+do:
 
 | Name | Kind | Used by |
 |------|------|---------|
@@ -11,6 +12,7 @@ The test, lint and chart jobs need nothing. Only the jobs that publish do:
 | `DOCS_BRIDGE_APP_PRIVATE_KEY` | secret | `docs.yml` |
 | `RELEASE_APP_ID` | variable | `release.yml` |
 | `RELEASE_APP_PRIVATE_KEY` | secret | `release.yml` |
+| `CLAUDE_CODE_OAUTH_TOKEN` | secret | `claude-review.yml`, from `claude setup-token` |
 | `CONSOLE_SENTRY_DSN` | variable | `build.yml` (console image) |
 
 The GHCR publish uses the workflow's own `GITHUB_TOKEN`.
@@ -209,6 +211,14 @@ blocks `pull_request_target` on public repositories) and checks out the base
 branch, so the script and the path list a PR is judged by are the ones on `main`.
 A fork's token cannot label, so a fork's PR stays unlabelled, and an unlabelled PR
 is one a maintainer reviews.
+
+### `claude-review.yml` — Claude Review
+
+Claude reviews each PR when it is opened, pushed to or marked ready, drafts
+included, and posts inline comments and a summary. It never approves or merges,
+and it is not a required check. Bot PRs (Dependabot, releases) and fork PRs are
+skipped. It needs the Claude GitHub App on the repository. The action refuses to
+run on a PR whose copy of this workflow differs from the one on `main`.
 
 ### `scan.yml` — Image Scan
 
