@@ -15,7 +15,7 @@ curl -fsSL -o values.yaml https://raw.githubusercontent.com/optiq-io/qbrix/main/
 helm install qbrix oci://ghcr.io/optiq-io/charts/qbrix -f values.yaml
 ```
 
-Any release name works. The in-cluster Postgres, Redis and ClickHouse services are named after the release (`<release>-postgres`, …), and the services find them there unless `global.*.host` points elsewhere.
+Any release name works. The chart names the in-cluster Postgres, Redis and ClickHouse services after the release (`<release>-postgres`, …), and the qbrix services find them there unless `global.*.host` points elsewhere.
 
 Open the host in a browser and register. The first account creates the workspace and becomes its admin. After that, public registration closes and teammates join by invite from the console (`proxy.config.signupMode: first-user`).
 
@@ -36,9 +36,9 @@ Agents sign in to `proxy.config.consoleUrl`, and every link qbrix sends uses it.
 
 ## Secrets
 
-With nothing configured, the chart generates the Postgres, Redis and ClickHouse passwords, the JWT signing key, the selection-token secret and the secret box key on first install, and keeps them across upgrades. All of them also survive `helm uninstall`, because the volumes do, and a reinstall needs the same keys to read what is in them. Never rotate the secret box key: what qbrix sealed or encrypted with it can't be read again.
+With nothing configured, the chart generates the Postgres, Redis and ClickHouse passwords, the JWT signing key, the selection-token secret and the secret box key on first install, and keeps them across upgrades. All of them also survive `helm uninstall`, because the volumes do, and a reinstall needs the same keys to read what is in them. Never rotate the secret box key: qbrix can't read what it sealed or encrypted with the old one.
 
-Generated values are read back from the cluster, which render-only tools cannot do: `helm template`, Argo CD and Flux would get fresh values on every render. For those, or to manage secrets yourself, create them and name them:
+The chart reads generated values back from the cluster, which render-only tools cannot do: `helm template`, Argo CD and Flux would get fresh values on every render. For those, or to manage secrets yourself, create them and name them:
 
 | Value | Keys |
 |---|---|
@@ -56,12 +56,12 @@ The in-cluster Postgres, Redis and ClickHouse accept connections only from this 
 
 ## External databases
 
-For anything beyond a single-node install, point the chart at managed Postgres, Redis and ClickHouse. `examples/values-external-services.yaml` shows how; layer it on top of the self-host values. With in-cluster Postgres disabled, a Postgres secret (or password) is required, and rendering fails without one.
+For anything beyond a single-node install, point the chart at managed Postgres, Redis and ClickHouse. `examples/values-external-services.yaml` shows how; layer it on top of the self-host values. With in-cluster Postgres disabled, a Postgres secret (or password) is required, and the chart fails to render without one.
 
 What each store has to be:
 
 - **Postgres**: any Postgres you can reach directly, such as RDS, Aurora, Neon, Supabase or Cloud SQL. Use the instance's direct endpoint, not a transaction-mode pooler (PgBouncer in transaction mode, a pooled Neon or Supabase endpoint): qbrix uses prepared statements, which those break. The user must be able to create tables in the database, which on Postgres 15 and later means owning it or holding `CREATE` on the `public` schema.
-- **Redis**: one endpoint, not Redis Cluster. qbrix runs transactions across keys that a cluster spreads over different shards, so cluster-mode ElastiCache is not supported; use cluster mode disabled. An ACL user needs `+@all ~* &*`: streams, transactions and pub/sub, on all keys and channels (Redis 7 gives a new user no channel access unless granted).
+- **Redis**: one endpoint, not Redis Cluster. qbrix runs transactions across keys that a cluster spreads over different shards, so it doesn't support cluster-mode ElastiCache; use cluster mode disabled. An ACL user needs `+@all ~* &*`: streams, transactions and pub/sub, on all keys and channels (Redis 7 gives a new user no channel access unless granted).
 - **ClickHouse**: reached over HTTP or HTTPS. qbrix creates its database only when it doesn't exist, so a user without `CREATE DATABASE` works once you create the database and grant `SELECT, INSERT, ALTER, CREATE TABLE, DROP TABLE` on it.
 
 TLS and credentials are values under `global`, rendered into every service that uses the store and into the migration Job:
@@ -74,15 +74,15 @@ TLS and credentials are values under `global`, rendered into every service that 
 | `global.redis.sslVerify` | `false` encrypts without checking the certificate or its host name | `true` |
 | `global.clickhouse.secure` | Connect over HTTPS; ClickHouse Cloud serves it on `8443` | `false` |
 | `global.clickhouse.verify` | `false` encrypts without checking the certificate | `true` |
-| `global.<store>.sslCa.existingSecret` / `existingConfigMap` / `key` | A CA bundle for a certificate that public roots don't cover (the RDS bundle, a private CA): a secret or configmap holding it under `key`. It is mounted into every service that talks to the store | `""` / `""` / `ca.crt` |
+| `global.<store>.sslCa.existingSecret` / `existingConfigMap` / `key` | A CA bundle for a certificate that public roots don't cover (the RDS bundle, a private CA): a secret or configmap holding it under `key`. The chart mounts it into every service that talks to the store | `""` / `""` / `ca.crt` |
 
-Without a CA, qbrix verifies against the system's trusted roots, which cover Neon, Supabase, ClickHouse Cloud and the public Redis providers. Passwords are read as typed; characters such as `@` and `/` need no escaping.
+Without a CA, qbrix verifies against the system's trusted roots, which cover Neon, Supabase, ClickHouse Cloud and the public Redis providers. qbrix reads passwords as you type them; characters such as `@` and `/` need no escaping.
 
 Redis is not a cache here: it holds what every loop has learned, and nothing else has a copy. Your own Redis must run `maxmemory-policy noeviction` with `appendonly yes` and `appendfsync everysec`, the settings the in-cluster one uses, and needs at least 1 GB of `maxmemory`, which the event streams are sized to fit. An eviction policy silently resets learning and takes loops offline. When Redis is full, writes fail loudly instead, learning pauses, and selection keeps working.
 
 ## Email
 
-Without an email provider, new accounts are verified automatically and nothing is sent: admins make invite and reset links in the console, and an only admin who forgot their password runs `kubectl exec deploy/<release>-proxy -- python -m proxysvc.cli reset-link you@example.com`. To send mail, set `proxy.config.emailProvider: smtp`, `proxy.config.emailFrom` and `proxy.config.smtp.*`, with the SMTP password in `proxy.config.smtp.existingSecret`.
+Without an email provider, qbrix verifies new accounts automatically and sends nothing: admins make invite and reset links in the console, and an only admin who forgot their password runs `kubectl exec deploy/<release>-proxy -- python -m proxysvc.cli reset-link you@example.com`. To send mail, set `proxy.config.emailProvider: smtp`, `proxy.config.emailFrom` and `proxy.config.smtp.*`, with the SMTP password in `proxy.config.smtp.existingSecret`.
 
 ## Values
 
@@ -92,7 +92,7 @@ Without an email provider, new accounts are verified automatically and nothing i
 | `global.imageTag` | Image tag for every service (per service: `<svc>.image.tag`) | chart `appVersion` |
 | `global.postgres.host` / `port` / `database` | Postgres connection; an empty host is the in-cluster service | `<release>-postgres` / `5432` / `qbrix` |
 | `global.redis.host` / `port` | Redis connection; an empty host is the in-cluster service | `<release>-redis` / `6379` |
-| `global.clickhouse.host` / `port` / `database` | ClickHouse connection, the ledger loops learn from and results are read from; an empty host is the in-cluster service | `<release>-clickhouse` / `8123` / `qbrix` |
+| `global.clickhouse.host` / `port` / `database` | ClickHouse connection, the ledger that loops learn from and qbrix reads results from; an empty host is the in-cluster service | `<release>-clickhouse` / `8123` / `qbrix` |
 | `global.logging.format` / `level` | `json` or `text` / log level | `json` / `WARNING` |
 | `infrastructure.postgres.enabled` | In-cluster Postgres | `true` |
 | `infrastructure.redis.enabled` | In-cluster Redis | `true` |
@@ -121,7 +121,7 @@ Without an email provider, new accounts are verified automatically and nothing i
 
 ## Database migrations
 
-The schema is managed by Alembic, and a hook Job runs `python -m qbrixstore.migrate upgrade head` with the proxy image:
+Alembic manages the schema, and a hook Job runs `python -m qbrixstore.migrate upgrade head` with the proxy image:
 
 - **on upgrade**, before the new pods roll out; a failed migration fails the upgrade
 - **on first install**, right after the release's resources exist, once Postgres accepts connections
