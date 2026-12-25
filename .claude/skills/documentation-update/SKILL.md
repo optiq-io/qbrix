@@ -25,6 +25,8 @@ Two modes. Infer from the request; if ambiguous, ask.
 - **CHECK** ("is the doc up to date", "audit the docs", "did X change the docs") → Steps 1–3, stop at the report.
 - **UPDATE** ("update the docs", "fix the drift") → run CHECK, then Steps 4–5.
 
+Write every doc edit the way [`WRITING.md`](../../../WRITING.md) says.
+
 ## Step 0 — Scope the run
 
 - **Full audit** (default for CHECK): every doc, every fact in the fact-map.

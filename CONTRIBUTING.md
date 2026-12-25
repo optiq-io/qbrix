@@ -10,6 +10,10 @@ Thanks for your interest. Bug reports, fixes, docs and new policies are all welc
   approach before you spend time on it.
 - **Security issues:** don't open an issue. Follow [`SECURITY.md`](SECURITY.md).
 
+## Writing
+
+Docs, READMEs and pull request text follow [`WRITING.md`](WRITING.md).
+
 ## Development setup
 
 You need Python 3.14+, [uv](https://github.com/astral-sh/uv), Docker, and for the
