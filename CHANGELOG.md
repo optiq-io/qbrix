@@ -1,5 +1,30 @@
 # Changelog
 
+## [0.5.0](https://github.com/optiq-io/qbrix/compare/v0.4.0...v0.5.0) (2026-12-24)
+
+
+### ⚠ BREAKING CHANGES
+
+* **deploy:** upgrading a helm install turns both passwords on. argo cd and flux users must name the secrets first.
+
+### Features
+
+* **store:** connect to managed postgres, redis and clickhouse over tls ([#270](https://github.com/optiq-io/qbrix/issues/270)) ([2ba4dfc](https://github.com/optiq-io/qbrix/commit/2ba4dfc8eab345b142c66ca6ed78c10c4b679b21))
+
+
+### Bug Fixes
+
+* **auth:** make sign-up and email verification give nothing away ([#280](https://github.com/optiq-io/qbrix/issues/280)) ([12c18fc](https://github.com/optiq-io/qbrix/commit/12c18fc455979be9d430f4b2cd14af3dc871cf0a))
+* **compose:** reuse connections from the gateway to the proxy ([#273](https://github.com/optiq-io/qbrix/issues/273)) ([6e6721a](https://github.com/optiq-io/qbrix/commit/6e6721a18945ff8c424608e949f79972781d6bb7))
+* **deploy:** give the bundled redis and clickhouse passwords ([#283](https://github.com/optiq-io/qbrix/issues/283)) ([9e4f21a](https://github.com/optiq-io/qbrix/commit/9e4f21a4681b6642ec85ad62ecf03e1b2db4c845))
+* **helm:** keep the generated proxy secrets when the release is uninstalled ([#278](https://github.com/optiq-io/qbrix/issues/278)) ([fb5d55a](https://github.com/optiq-io/qbrix/commit/fb5d55ae4caf528ee4bace1d9cfe7956684a2515))
+* **proxy:** cap how many options a loop takes and how large each config is ([#279](https://github.com/optiq-io/qbrix/issues/279)) ([01cde20](https://github.com/optiq-io/qbrix/commit/01cde20d2e9063829c46ec4ad43de3407c390468))
+* **proxy:** keep a registered oauth client from taking over another ([#277](https://github.com/optiq-io/qbrix/issues/277)) ([0008305](https://github.com/optiq-io/qbrix/commit/00083059f3d932786d39648c9be8168ab40ff2a9))
+* **proxy:** refuse private addresses carried inside ipv6 ones ([#274](https://github.com/optiq-io/qbrix/issues/274)) ([dea4ee5](https://github.com/optiq-io/qbrix/commit/dea4ee5d4bbbdae5e3b85414e1123130eba876b9))
+* **proxy:** stop writing sign-in links to the log when no email is set up ([#276](https://github.com/optiq-io/qbrix/issues/276)) ([7c91a54](https://github.com/optiq-io/qbrix/commit/7c91a54eeeff14a62bd065e753d1ec466be7966b))
+* **webhook:** refuse webhooks pointed at qbrix's own stores ([#281](https://github.com/optiq-io/qbrix/issues/281)) ([b8b5b7c](https://github.com/optiq-io/qbrix/commit/b8b5b7cb517c25f0d743f2203383b3b9fc498f68))
+* **web:** move vite to 8.3.8 to close a critical advisory ([#284](https://github.com/optiq-io/qbrix/issues/284)) ([82cdfd8](https://github.com/optiq-io/qbrix/commit/82cdfd8144aacd546400a776e5524b467bde9c7c))
+
 ## [0.4.0](https://github.com/optiq-io/qbrix/compare/v0.3.0...v0.4.0) (2026-12-18)
 
 
