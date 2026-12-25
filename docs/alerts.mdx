@@ -16,22 +16,22 @@ qbrix watches every loop that is deciding, live or committed. When it can't answ
 | `calls_stopped` | No `select` call since the last full hour began, after at least 60 calls in the same hour yesterday | [Warning](#calls-stopped) |
 
 - The thresholds are fixed, the same for every loop.
-- Only live and committed loops are watched. A draft, a paused loop and a retired one open no new alerts.
-- Each signal opens at most one alert per loop at a time. While it stays unhealthy, nothing new is sent.
+- qbrix watches only live and committed loops. A draft, a paused loop and a retired one open no new alerts.
+- Each signal opens at most one alert per loop at a time. While it stays unhealthy, qbrix sends nothing new.
 
 ## The safety pause
 
-qbrix pauses a loop when it fails more than 5% of the loop's `select` calls over 10 minutes, with at least 100 calls. A failure is a call qbrix couldn't answer for its own reasons. Calls your app got wrong, such as a missing `unit` or a quota, and calls for a loop that doesn't exist are counted apart and never count toward the rate or the 100 calls.
+qbrix pauses a loop when it fails more than 5% of the loop's `select` calls over 10 minutes, with at least 100 calls. A failure is a call qbrix couldn't answer for its own reasons. Calls your app got wrong, such as a missing `unit` or a quota, and calls for a loop that doesn't exist count separately, and never toward the rate or the 100 calls.
 
 The pause is a change made by qbrix itself, the only change without a person behind it. History shows "Paused by qbrix" with the share of calls that failed, the number of calls and the window, and the reasons the calls failed.
 
-- It works like any [pause](/docs/loops#states): everyone gets the fallback and no new decisions are made. Decisions already made still seal and teach.
+- It works like any [pause](/docs/loops#states): everyone gets the fallback and qbrix makes no new decisions. Decisions already made still seal and teach.
 - Your app was already serving its offline option for the calls that failed: the SDKs never throw.
 - **qbrix never resumes the loop.** A loop paused at night stays on its fallback until a person resumes it, in the console or through their client with `loop_resume`, or with `POST /api/v1/loops/{loop}/resume`. A pause that flapped on and off would be worse than a steady fallback.
 - **Resuming ends the alert,** and its recovery says who resumed the loop and how long it was on the fallback. Retiring the loop ends it too.
 - Before you resume, check that qbrix is healthy again: its services, Redis and the network between them. Resuming counts failures afresh from that moment, so earlier errors never pause it again.
 
-The safety pause always runs: it can't be turned off.
+The safety pause always runs: you can't turn it off.
 
 ## Warnings
 
@@ -67,7 +67,7 @@ It usually means a release dropped the call, or a page or route stopped reaching
 
 **What to check:** that the code calling `select` for this loop's key still runs, and with which key. The loop's results show the last hour's calls by reason.
 
-- qbrix opens it only once it has counted calls without a gap since the last full hour began, so a restart or an outage of qbrix never looks like silence. After a restart it can take one to two hours before the signal is judged again.
+- qbrix opens it only once it has counted calls without a gap since the last full hour began, so a restart or an outage of qbrix never looks like silence. After a restart, qbrix can take one to two hours to judge the signal again.
 - A loop that went live, resumed or started a new cycle within the last day isn't judged yet, because it has no hour yesterday to compare with.
 
 ## Recovering
@@ -77,7 +77,7 @@ It usually means a release dropped the call, or a page or route stopped reaching
 - **Retiring a loop ends every alert on it.**
 - **Pausing a loop yourself leaves its warnings open.** A paused loop isn't judged, so its warnings end when it is resumed and the signal clears, or when it is retired. A person's own pause is never an alert.
 
-Nobody dismisses an alert by hand. Each recovery is sent as one message, with how the alert ended: `cleared`, `resumed` or `retired`.
+Nobody dismisses an alert by hand. qbrix sends each recovery as one message, with how the alert ended: `cleared`, `resumed` or `retired`.
 
 ## Where alerts appear
 
@@ -143,19 +143,19 @@ Outside the console, alerts reach your team through one webhook per workspace. U
 
 ### Adding it
 
-An admin adds the webhook in the console, under Settings · Alerts. It is a setting, not a change: it doesn't appear in any loop's history, and it can't be set over MCP or with a key, because it carries a secret that should never pass through a chat or a script.
+An admin adds the webhook in the console, under Settings · Alerts. It is a setting, not a change: it doesn't appear in any loop's history, and you can't set it over MCP or with a key, because it carries a secret that should never pass through a chat or a script.
 
-The address may be any `http` or `https` URL, including one on your own network, such as an incident tool you run yourself. The one exception is the Postgres, Redis and ClickHouse that qbrix runs on: an address that names one of them, or resolves to the same address, is refused.
+The address may be any `http` or `https` URL, including one on your own network, such as an incident tool you run yourself. The one exception is the Postgres, Redis and ClickHouse that qbrix runs on: qbrix refuses an address that names one of them, or resolves to the same address.
 
 A Slack incoming webhook link works as it is. So does any tool that accepts a JSON post.
 
-Everyone in the workspace can see whether a webhook is set and its last deliveries. The address is shown only up to its host, because the rest of a Slack link is its credential. Only an admin can reveal the whole address or change it.
+Everyone in the workspace can see whether a webhook is set and its last deliveries. qbrix shows the address only up to its host, because the rest of a Slack link is its credential. Only an admin can reveal the whole address or change it.
 
 ### The signing secret
 
-When an admin adds the webhook, qbrix shows its signing secret once, starting with `whsec_`. Keep it in the receiving system. qbrix never shows it again, only its last four characters. If it is lost or exposed, regenerate it: the next message is signed with the new secret, and the old one stops matching.
+When an admin adds the webhook, qbrix shows its signing secret once, starting with `whsec_`. Keep it in the receiving system. qbrix never shows it again, only its last four characters. If you lose or expose it, regenerate it: qbrix signs the next message with the new secret, and the old one stops matching.
 
-On a self-hosted install the secret is stored encrypted under `PROXY_SECRET_BOX_KEY` (see [configuration](/docs/configuration)). If that key changes, qbrix can no longer read the secret. Sending then fails with "the signing secret can't be read; regenerate it", and nothing goes out unsigned until an admin regenerates it.
+A self-hosted install stores the secret encrypted under `PROXY_SECRET_BOX_KEY` (see [configuration](/docs/configuration)). If that key changes, qbrix can no longer read the secret. Sending then fails with "the signing secret can't be read; regenerate it", and nothing goes out unsigned until an admin regenerates it.
 
 ### Sending a test
 
@@ -175,7 +175,7 @@ Every message is a JSON `POST`. Its top level always has a `text` field, the one
 }
 ```
 
-A delivery counts when the receiver answers with any `2xx` status. Redirects are never followed and count as a failure, and the response body is ignored. qbrix waits up to 10 seconds for an answer.
+A delivery counts when the receiver answers with any `2xx` status. qbrix never follows a redirect, which counts as a failure, and ignores the response body. qbrix waits up to 10 seconds for an answer.
 
 Each request carries these headers:
 
@@ -237,7 +237,7 @@ An alert message also carries `blocks`, which is how Slack lays it out: the firs
 
 ### Retries
 
-If the receiver doesn't answer with a `2xx`, qbrix tries again after 30 seconds, then 1, 2, 5, 15 and 30 minutes, then every hour, until a day after the first try. After that the delivery is marked as given up. Every retry carries the same `qbrix-delivery` id, so a receiver can drop a message it has already handled. Only `sent_at` and the signature change.
+If the receiver doesn't answer with a `2xx`, qbrix tries again after 30 seconds, then 1, 2, 5, 15 and 30 minutes, then every hour, until a day after the first try. After that qbrix marks the delivery as given up. Every retry carries the same `qbrix-delivery` id, so a receiver can drop a message it has already handled. Only `sent_at` and the signature change.
 
 Messages go out in order. While one is being retried, the ones after it wait, so a recovery never arrives before its alert.
 

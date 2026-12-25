@@ -53,7 +53,7 @@ decision.reason          # "live", "committed", "draft", ... or "offline"
 
 `select(loop, context, settings=None)` takes the loop's key or id.
 
-- **`context`** holds the `unit` the decision is for, required and checked before any call, and `properties`: what your app knows about the request. Every property is recorded with the decision; the loop's [context](/docs/loops#what-a-loop-learns-from) says which ones its engine learns from.
+- **`context`** holds the `unit` the decision is for, required and checked before any call, and `properties`: what your app knows about the request. qbrix records every property with the decision; the loop's [context](/docs/loops#what-a-loop-learns-from) says which ones its engine learns from.
 - **`settings`** keeps the call within your request's budget. `offline` is the option returned when qbrix can't be reached. `timeout` and `max_retries` override the client's for this call only.
 - It returns a `Decision`: the `option` (`key`, `name`, `config`), the `request_id` when the decision can learn, and the [reason](/docs/sdks#reasons).
 

@@ -18,7 +18,7 @@ export QBRIX_TOKEN="your-sign-in-token"
 
 ## Signing in and keys
 
-A route is called either by a person or by an app.
+Either a person or an app calls a route.
 
 **A person** signs in with their email and password, and sends the `access_token` they get as a bearer token:
 
@@ -97,7 +97,7 @@ Codes every route can answer:
 | `500` | `INTERNAL_ERROR` | qbrix failed. The request's [id](#request-ids) finds it in the logs. |
 | `503` | `SERVICE_UNAVAILABLE` | A service behind the API didn't answer; retry |
 
-A body or query that doesn't parse is answered `422` with a list of what failed, and no `code`:
+qbrix answers a body or query that doesn't parse with `422` and a list of what failed, and no `code`:
 
 ```json
 {
@@ -135,7 +135,7 @@ The address is the client's as your reverse proxy reports it; see `PROXY_TRUSTED
 
 ## Pages
 
-A list that can be long comes in pages, newest first. Send `limit`, 50 by default and 200 at most, and pass each page's `next_cursor` as `cursor` to read the next. The last page has no `next_cursor`. A `cursor` no earlier page returned is refused with `400 INVALID_CURSOR`.
+A list that can be long comes in pages, newest first. Send `limit`, 50 by default and 200 at most, and pass each page's `next_cursor` as `cursor` to read the next. The last page has no `next_cursor`. qbrix refuses a `cursor` no earlier page returned with `400 INVALID_CURSOR`.
 
 The lists of people, under `/api/auth`, take `limit` (100 by default) and `offset` instead.
 
@@ -277,14 +277,14 @@ The lists of people, under `/api/auth`, take `limit` (100 by default) and `offse
 
 ## Changes
 
-Every change to a loop, a metric or a connection's levels is recorded, with who made it, through which client, why, and what it changed. A loop's own changes are in [its history](/docs/loops#read-a-loops-history); these routes read and answer them across the workspace.
+qbrix records every change to a loop, a metric or a connection's levels, with who made it, through which client, why, and what it changed. A loop's own changes are in [its history](/docs/loops#read-a-loops-history); these routes read and answer them across the workspace.
 
 A change has the fields of a history entry (`id`, `kind`, `verb`, `at`, `status`, `who`, `via`, `reason`, `request_id`, `level`, `asked_at`, `decision`), and:
 
 - `target`: what it changed: its `type`, `id`, and its `key` and `name` where it has them.
 - `before` and `after`: the changed fields as they were and became.
 - `undoable`, and `not_undoable_reason` when it isn't. `undone_by` names the change that undid it.
-- `count`, `first_at` and `ids`: changes of one kind by one person to one thing in a row are folded into one entry, with how many and their ids.
+- `count`, `first_at` and `ids`: qbrix folds changes of one kind by one person to one thing in a row into one entry, with how many and their ids.
 
 ### List changes
 
@@ -356,7 +356,7 @@ Only the person the asking client acts for answers. Approving applies the change
 
 <Endpoint method="GET" path="/api/v1/summary" description="Read the workspace since a date" />
 
-The same as `workspace_summary` over [MCP](/docs/mcp-server#tools): each loop's share of decisions then and now, its lift, alerts, milestones and changes by who made them, the drafts, and the workspace's change counts. Send `since`, an ISO 8601 time, for 7 days back by default and 30 at most. A `since` in the future or further back is refused with `400 INVALID_SUMMARY_RANGE`.
+The same as `workspace_summary` over [MCP](/docs/mcp-server#tools): each loop's share of decisions then and now, its lift, alerts, milestones and changes by who made them, the drafts, and the workspace's change counts. Send `since`, an ISO 8601 time, for 7 days back by default and 30 at most. qbrix refuses a `since` in the future or further back with `400 INVALID_SUMMARY_RANGE`.
 
 ### List milestones
 
@@ -374,7 +374,7 @@ A milestone is a moment worth a line: a cycle's first window sealing, or a new l
 
 ## Keys
 
-A key belongs to the workspace and is named by the app and environment it runs in, such as `checkout` and `production`. Every role can list keys; only admins make and change them. A key's secret is shown once, in the response that made it or rotated it, and never again.
+A key belongs to the workspace and is named by the app and environment it runs in, such as `checkout` and `production`. Every role can list keys; only admins make and change them. qbrix shows a key's secret once, in the response that made it or rotated it, and never again.
 
 <Endpoint method="POST" path="/api/v1/keys" description="Create a key" />
 
@@ -481,11 +481,11 @@ Disconnecting answers with `app_settings_url`, where the GitHub owner deletes th
 
 <Endpoint method="PATCH" path="/api/auth/profile" description="Change your name" />
 
-Send `{"name": "Ana Lima"}`. Your email can't be changed here; sending one is refused with `400 EMAIL_CHANGE_UNAVAILABLE`.
+Send `{"name": "Ana Lima"}`. You can't change your email here. qbrix refuses one with `400 EMAIL_CHANGE_UNAVAILABLE`.
 
 <Endpoint method="POST" path="/api/auth/change-password" description="Change your password" />
 
-Send `{"current_password": "...", "new_password": "..."}`. A wrong current password is refused with `400 INCORRECT_PASSWORD`.
+Send `{"current_password": "...", "new_password": "..."}`. qbrix refuses a wrong current password with `400 INCORRECT_PASSWORD`.
 
 <Endpoint method="DELETE" path="/api/auth/account" description="Delete your account" />
 
@@ -559,7 +559,7 @@ Pins are your own: the loops and metrics at the top of your navigation. `{kind}`
 
 <Endpoint method="DELETE" path="/api/v1/pins/{kind}/{ref}" description="Unpin it" />
 
-Pinning something that isn't in the workspace is refused with `404 PIN_TARGET_NOT_FOUND`. A retired loop drops out of the list.
+qbrix refuses to pin something that isn't in the workspace, with `404 PIN_TARGET_NOT_FOUND`. A retired loop drops out of the list.
 
 ## The install
 

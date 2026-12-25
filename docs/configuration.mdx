@@ -8,7 +8,7 @@ Each qbrix service reads its settings from environment variables with its own pr
 
 You rarely set these directly:
 
-- **Docker Compose** reads `.env`, whose shorter names (`CONSOLE_URL`, `SIGNUP_MODE`, `SMTP_HOST`, …) are mapped onto the variables below. [`.env.example`](https://github.com/optiq-io/qbrix/blob/main/.env.example) documents each one.
+- **Docker Compose** reads `.env`, whose shorter names (`CONSOLE_URL`, `SIGNUP_MODE`, `SMTP_HOST`, …) map onto the variables below. [`.env.example`](https://github.com/optiq-io/qbrix/blob/main/.env.example) documents each one.
 - **Helm** sets them from the chart's values, such as `proxy.config.signupMode`, and passes anything else through `<service>.extraEnv`. The chart's [README](https://github.com/optiq-io/qbrix/tree/main/helm) lists the values.
 
 This page is the reference underneath both, for when you run the images some other way or need a setting neither exposes.
@@ -154,7 +154,7 @@ Four settings decide how long an outcome takes to change the next decision. All 
 | `CORTEX_SEAL_INTERVAL_SEC` | `10` | How often a sealing pass runs |
 | `MOTOR_PARAM_CACHE_TTL` | `60` | How long decisions use what was learned before reading it again |
 
-With the defaults, a conversion changes decisions about a minute after it is reported, most of that the refresh decisions already wait for. Shorter intervals learn sooner and write smaller batches more often. Low traffic needs no tuning: writes are batched by time, so a quiet install writes at most once per interval.
+With the defaults, a conversion changes decisions about a minute after it is reported, most of that the refresh decisions already wait for. Shorter intervals learn sooner and write smaller batches more often. Low traffic needs no tuning: qbrix batches writes by time, so a quiet install writes at most once per interval.
 
 ## Every service
 

@@ -51,7 +51,7 @@ See [metrics and outcomes](/docs/metrics-and-outcomes) for the other types and f
 
 ## Create the loop on Leibniz
 
-Name the engine and declare the context in the same call. Leibniz without a context is refused.
+Name the engine and declare the context in the same call. qbrix refuses Leibniz without a context.
 
 ```bash
 curl -X POST $QBRIX_BASE_URL/api/v1/loops \
@@ -87,7 +87,7 @@ The context is the list of properties the engine learns from:
 
 - **Start with a few properties.** Every property is something the loop has to learn about, so each one you add needs more traffic before the loop tells requests apart.
 - **Keep categorical values few.** List the values that matter, and let the rest count as `other`. A visitor arriving directly, with `source` `direct`, counts as `other` here.
-- **Give a numeric property the range your requests really have.** A basket value declared from 0 to 10,000 when most baskets are between 20 and 80 squeezes the difference into a sliver of the range. Values outside are held at the nearest end.
+- **Give a numeric property the range your requests really have.** A basket value declared from 0 to 10,000 when most baskets are between 20 and 80 squeezes the difference into a sliver of the range. qbrix holds values outside at the nearest end.
 
 ## Send the properties with select
 
@@ -154,7 +154,7 @@ Tracked(id='hero-pv-8843', at=datetime.datetime(2026, 12, 16, 14, 33, 6, 36000, 
 ```
 
 - **`unit`** is the visitor. Keep it stable for as long as a click can arrive.
-- **`properties`** is everything your app knows about the request. Every property is recorded with the decision; the engine learns only from the declared ones. Send the same names and types on every call.
+- **`properties`** is everything your app knows about the request. qbrix records every property with the decision; the engine learns only from the declared ones. Send the same names and types on every call.
 - **`id`** makes a retried click count once. Use something the click already has, such as the page view's id.
 
 When the click is reported in the same code that called `select`, `client.outcome(decision.request_id, 1)` reports it for that one decision. In the browser, the JavaScript SDK remembers the decisions it served, so `qbrix.track("hero-click", 1)` on the next page needs no token. See [events from anywhere](/docs/metrics-and-outcomes#events-from-anywhere-track).

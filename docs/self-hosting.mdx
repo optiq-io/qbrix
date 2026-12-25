@@ -6,7 +6,7 @@ order: 16
 
 qbrix is open source under Apache-2.0, and the version you run yourself is the whole product: loops, metrics and engines, the console, the MCP server your agents connect to, alerts and GitHub. A self-hosted install has no usage limits, no seat or loop caps and no license key.
 
-There are two supported ways to run it. **Docker Compose** puts everything on one machine and is the fastest way to a working install. **Helm** runs it on Kubernetes, where each service scales on its own.
+We support two ways to run it. **Docker Compose** puts everything on one machine and is the fastest way to a working install. **Helm** runs it on Kubernetes, where each service scales on its own.
 
 ## Docker Compose
 
@@ -71,7 +71,7 @@ After you change `.env`, run `docker compose up -d` again.
 | `invite-only` | Registration is always closed; accounts are created only by accepting an invite |
 | `open` | Anyone who can reach the console may create a workspace |
 
-Under `open` with [email](#email) set up, registering answers the same whether or not the address already has an account: check your inbox. A new address gets a verification link, and one that is taken gets a note saying so.
+Under `open` with [email](#email) set up, registering answers the same whether or not the address already has an account: check your inbox. qbrix sends a new address a verification link, and a taken one a note saying so.
 
 A verification link asks for the password chosen at sign-up, so nobody can register your address and have you switch the account on. If someone registered yours, set a new password from "Forgot password": that makes the account yours.
 
@@ -92,7 +92,7 @@ Set `EMAIL_FROM` to an address your relay is allowed to send from, such as `qbri
 
 With no provider, qbrix verifies new accounts automatically, because a verification link that can't be delivered would only lock people out. An admin sends the links themselves: an invite's link is shown when it's made, and someone who forgets their password gets a reset link from an admin, made from the members page. A provider you name but don't configure stops the API at startup rather than failing later.
 
-These links are never written to the logs. If you're the only admin and you forgot your password, make a link on the server:
+qbrix never writes these links to the logs. If you're the only admin and you forgot your password, make a link on the server:
 
 ```bash
 docker compose exec proxy python -m proxysvc.cli reset-link you@example.com
@@ -159,7 +159,7 @@ Your own Redis must run `maxmemory-policy noeviction`, with `appendonly yes` and
 | `POSTGRES_SSLMODE` | `disable`, `allow`, `prefer` (the default), `require`, `verify-ca` or `verify-full`. `prefer` encrypts when the server offers it and checks nothing. `require` encrypts without checking the certificate. `verify-ca` checks the certificate chain, and `verify-full` also checks that the certificate names the host. Use `verify-full` for a managed database |
 | `POSTGRES_SSL_CA_FILE` | The CA bundle to verify against. Leave it empty to use the system's trusted roots, which cover Neon and Supabase. Amazon RDS needs its [certificate bundle](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/UsingWithRDS.SSL.html) |
 
-The password is read as typed: characters such as `@`, `/` and `:` need no escaping. The user must be able to create tables in the database, which on Postgres 15 and later means owning it or holding `CREATE` on the `public` schema. The migrations run with the same settings as the services, so one set of variables covers both.
+qbrix reads the password as you type it: characters such as `@`, `/` and `:` need no escaping. The user must be able to create tables in the database, which on Postgres 15 and later means owning it or holding `CREATE` on the `public` schema. The migrations run with the same settings as the services, so one set of variables covers both.
 
 ### Redis
 
@@ -199,12 +199,12 @@ docker compose -f docker-compose.yml -f docker-compose.external.yml up -d
 
 ## The ledger
 
-Every decision and every outcome is written once to a ledger in ClickHouse. Loops learn from it, and results are read from it, so what you see and what qbrix learned never disagree. See [how qbrix works](/docs/architecture#the-ledger).
+qbrix writes every decision and every outcome once to a ledger in ClickHouse. Loops learn from it, and qbrix reads results from it, so what you see and what qbrix learned never disagree. See [how qbrix works](/docs/architecture#the-ledger).
 
 The ledger is a primary store, so treat ClickHouse with the same care as Postgres. qbrix creates the ledger's tables when it starts and keeps decisions and outcomes for 90 days. You size it and back it up:
 
 - **Disk.** Size it for every decision and outcome over those 90 days: each decision is one row, each outcome one row, and each sealed decision one more.
-- **The writer.** Keep the analytics writer running. If it stops, decisions and outcomes queue in Redis and learning waits. The queue is bounded: bring the writer back before it fills, or the oldest entries are dropped before they reach the ledger.
+- **The writer.** Keep the analytics writer running. If it stops, decisions and outcomes queue in Redis and learning waits. The queue is bounded: bring the writer back before it fills, or the queue drops the oldest entries before they reach the ledger.
 
 ## Backups
 
@@ -230,7 +230,7 @@ For ClickHouse, use its [`BACKUP`](https://clickhouse.com/docs/en/operations/bac
 
 ## Upgrading
 
-Releases are tagged `vX.Y.Z` on [GitHub](https://github.com/optiq-io/qbrix/releases), and each release's notes say what changed. Images are tagged with the full version, with `X.Y` for the latest patch of a minor, and with `latest` for the newest release.
+We tag releases `vX.Y.Z` on [GitHub](https://github.com/optiq-io/qbrix/releases), and each release's notes say what changed. We tag images with the full version, with `X.Y` for the latest patch of a minor, and with `latest` for the newest release.
 
 **Compose.** Pin a version in `.env` rather than following `latest`, so an upgrade happens when you choose:
 

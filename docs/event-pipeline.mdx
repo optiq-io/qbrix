@@ -21,7 +21,7 @@ This guide feeds loops from an event pipeline you already run: your app sends it
 
 An event counts only if it happened, and reached qbrix, within its metric's window. A pipeline adds its own delay between the two, so choose the window from both: how long the result usually takes after the decision, plus how long your pipeline holds an event before the job posts it. A job that posts every minute adds a minute; a nightly export adds a day.
 
-Events that reach qbrix after the window closed are recorded as **late** and teach nothing. If many arrive late, post more often or lengthen the window; see [the window](/docs/metrics-and-outcomes#the-window).
+qbrix records events that reach it after the window closed as **late**, and they teach nothing. If many arrive late, post more often or lengthen the window; see [the window](/docs/metrics-and-outcomes#the-window).
 
 ## Put the decision on the event
 
@@ -84,7 +84,7 @@ curl -X POST $QBRIX_BASE_URL/api/v1/track \
 </CodeTabs>
 
 - **`id`** is the event's own id from your pipeline. A batch posted twice, after a crash or a retry, counts each event once.
-- **`at`** is when the event happened, not when the job posted it. An `at` earlier than the decision credits nothing, and one more than 5 minutes ahead of now is refused, so check your pipeline's clock.
+- **`at`** is when the event happened, not when the job posted it. An `at` earlier than the decision credits nothing, and qbrix refuses one more than 5 minutes ahead of now, so check your pipeline's clock.
 - **A token or a unit, not both.** An event that carries decisions is never also matched by its unit. Send the unit only on events without a token.
 - **One refused event never refuses the rest.** Each event gets its own answer, in order: what was recorded, or the error. Resend the failed ones with the same `id`.
 - **Events with neither a token nor a unit** aren't sent by `track_many`, and their result is `None`.

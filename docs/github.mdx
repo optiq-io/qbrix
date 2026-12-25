@@ -15,9 +15,9 @@ An admin connects GitHub from the console, under Settings · GitHub. It takes on
 3. GitHub asks where to install it. Choose the repositories qbrix may see.
 4. GitHub sends you back to Settings · GitHub, which lists those repositories.
 
-Each workspace creates its own app. An install that hosts several workspaces has one app per workspace, and events from an app only ever reach the workspace that created it. The app is private: it can only be installed on the account or organisation that owns it.
+Each workspace creates its own app. An install that hosts several workspaces has one app per workspace, and events from an app only ever reach the workspace that created it. The app is private: you can install it only on the account or organisation that owns it.
 
-Connecting is a setting, not a change. It doesn't appear in any loop's history, and it can't be done over MCP or with a key. Only an admin connects and disconnects. Everyone in the workspace can see whether GitHub is connected, who set it up, and which repositories it can see.
+Connecting is a setting, not a change. It doesn't appear in any loop's history, and you can't do it over MCP or with a key. Only an admin connects and disconnects. Everyone in the workspace can see whether GitHub is connected, who set it up, and which repositories it can see.
 
 To change which repositories qbrix sees, use **Change on GitHub** in Settings · GitHub, which opens the installation's page on GitHub.
 
@@ -110,4 +110,4 @@ GitHub sends its events to `PROXY_PUBLIC_URL`, which is `CONSOLE_URL` unless you
 
 The app itself stays on GitHub, owned by whoever created it. Settings · GitHub links to its page on GitHub, where its owner can delete it. Connecting again creates a new app.
 
-If GitHub doesn't answer, nothing is removed, so you can try again. If the app was already uninstalled or deleted on GitHub, disconnecting only removes the credentials.
+If GitHub doesn't answer, qbrix removes nothing, so you can try again. If the app was already uninstalled or deleted on GitHub, disconnecting only removes the credentials.

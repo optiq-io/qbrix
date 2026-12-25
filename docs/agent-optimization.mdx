@@ -22,7 +22,7 @@ The loop improves one metric, so pick the result that says an answer worked. Her
 | Your signal | Metric type | Why |
 |---|---|---|
 | The customer accepts the answer, or the ticket closes without a human | Conversion | It happened or it didn't. A decision seals at its first outcome, so the loop learns within seconds of each click. |
-| A rating from 1 to 5, or a quality grade from a reviewer | Score, with its range | Only answers someone rated teach the loop. An answer nobody rates is ignored, not counted as bad. |
+| A rating from 1 to 5, or a quality grade from a reviewer | Score, with its range | Only answers someone rated teach the loop. qbrix ignores an answer nobody rates. It doesn't count it as bad. |
 | What an answer is worth, less what it cost | Value | Outcomes for one decision add up, so cost can count against quality. See [cost and latency](#cost-and-latency). |
 
 With a conversion, silence counts as 0 once the window closes. That fits a button the customer sees under every answer: someone who leaves without clicking wasn't helped enough to say so. If most people never see the button, use a score instead, so silence teaches nothing.
@@ -176,7 +176,7 @@ export async function answer(userId: string, question: string, plan: string) {
 </CodeTabs>
 
 - **`unit`** is who asked: the customer's id. Keep it stable for as long as their feedback can arrive.
-- **`properties`** is what you know about the request, here the customer's `plan`. It is recorded with every decision and can narrow the loop's [audience](/docs/loops#conditions). To have a different option win for different plans, see [personalization](/docs/personalization).
+- **`properties`** is what you know about the request, here the customer's `plan`. qbrix records it with every decision, and you can use it to narrow the loop's [audience](/docs/loops#conditions). To have a different option win for different plans, see [personalization](/docs/personalization).
 - **`offline`** is the same option as the fallback, so an outage serves what you served before the loop. `timeout` keeps `select` a small part of the request: the model call takes far longer.
 - **`select` never raises because qbrix is down,** so every answer reaches the model. It still raises for a bad key or an unknown loop, which a deploy should catch.
 

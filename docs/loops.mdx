@@ -17,7 +17,7 @@ A loop is one choice in your product that qbrix makes on every request: which he
 - **Context.** What your app tells the loop about each request: the `unit` it is for, such as a visitor or an account, and properties such as `device` or `plan`. See [what a loop learns from](#what-a-loop-learns-from).
 - **Brief.** What the loop is for, and its owner: the person who created it, directly or through their client.
 
-Every change to a loop, from creating it to retiring it, is recorded in its [history](#history) with who made it, through which client and why.
+qbrix records every change to a loop, from creating it to retiring it, in its [history](#history), with who made it, through which client and why.
 
 ## States
 
@@ -35,7 +35,7 @@ Outside its delivery, a live or committed loop answers the fallback with the rea
 - **Live to committed, and back.** Commit a live loop to one option once you want everyone to get it. It still decides, so outcomes keep arriving and its health keeps working. Reopening returns it to live in the same cycle, with everything it learned.
 - **Paused.** Pause a live or committed loop to stop it for a while: everyone gets the fallback. Resuming returns it to the state it was paused from. qbrix pauses a loop itself when it fails its decisions; see [alerts](/docs/alerts).
 - **Retired.** Retire a loop when its choice leaves your product: you built the chosen option in and are removing the `select` call. A live, committed or paused loop can be retired. Apps that still call it get the fallback, and its history stays readable. Retiring can't be undone; to serve the choice again, create a new loop.
-- **Deleting a draft.** A draft that never launched can be deleted instead. Its key is free at once, and `select` on it returns `404 LOOP_NOT_FOUND` rather than the fallback, so code wired to a deleted draft must handle that error.
+- **Deleting a draft.** You can delete a draft that never launched instead. Its key is free at once, and `select` on it returns `404 LOOP_NOT_FOUND` rather than the fallback, so code wired to a deleted draft must handle that error.
 
 ## Asking for a decision
 
@@ -62,7 +62,7 @@ curl -X POST $QBRIX_BASE_URL/api/v1/select \
 ```
 
 - **`unit`** is required: who or what sees the decision, such as a visitor, a session or an account, at most 256 characters. Keep it stable for as long as an outcome can arrive.
-- **`properties`** is an object with what your app knows about the request. Every property is recorded with the decision and can be used in the [audience](#conditions). By default it holds at most 64 properties, each name at most 64 characters, and at most 2 KB as JSON; a self-hosted install can [change these](/docs/configuration#decisions).
+- **`properties`** is an object with what your app knows about the request. qbrix records every property with the decision, and you can use it in the [audience](#conditions). By default it holds at most 64 properties, each name at most 64 characters, and at most 2 KB as JSON; a self-hosted install can [change these](/docs/configuration#decisions).
 - **`option`** is what to show. Render it from its `config`.
 - **`request_id`**, `metric` and `window_seconds` come with a decision: send the `request_id` back with its [outcome](/docs/metrics-and-outcomes#outcomes) within `window_seconds`. A fallback answer has none of them:
 
@@ -163,7 +163,7 @@ Any role that can read the loop can preview it.
 
 ## What a loop learns from
 
-A loop's **context** is the list of properties its engine learns from. Every property a request sends is recorded with its decision and can be used in the audience; the context says which of them the engine weighs when it chooses. Leibniz learns from context and needs one. Spinoza and Buridan don't use it.
+A loop's **context** is the list of properties its engine learns from. qbrix records every property a request sends with its decision, and you can use it in the audience; the context says which of them the engine weighs when it chooses. Leibniz learns from context and needs one. Spinoza and Buridan don't use it.
 
 ```json
 [
@@ -194,7 +194,7 @@ Change your app to send the properties with `select`, deploy it, then declare th
 `context_update` over MCP, or `PUT /api/v1/loops/{loop}/context`, replaces the whole context; `null` clears it. It is one change, recorded with what it was before.
 
 - **On a draft, or on Spinoza or Buridan,** it applies at once and can be undone.
-- **On Leibniz, once launched,** it starts a new cycle, because what the loop learned no longer fits. Like any new cycle, it asks first by default and can't be undone. A committed loop is reopened first. Leibniz can't have its context cleared; start a cycle on another engine instead.
+- **On Leibniz, once launched,** it starts a new cycle, because what the loop learned no longer fits. Like any new cycle, it asks first by default and can't be undone. Reopen a committed loop first. Leibniz can't have its context cleared; start a cycle on another engine instead.
 
 ## Changing a loop
 
@@ -394,7 +394,7 @@ curl -X POST $QBRIX_BASE_URL/api/v1/loops/checkout-headline/launch \
   -H "Authorization: Bearer $QBRIX_TOKEN"
 ```
 
-Response, `200 OK`: the loop, `live`, with its first `cycle`. A loop that isn't a draft is refused with `409 LOOP_NOT_DRAFT`. Launching can't be undone.
+Response, `200 OK`: the loop, `live`, with its first `cycle`. qbrix refuses a loop that isn't a draft with `409 LOOP_NOT_DRAFT`. Launching can't be undone.
 
 ### Delete a draft
 
@@ -405,7 +405,7 @@ curl -X DELETE $QBRIX_BASE_URL/api/v1/loops/checkout-headline \
   -H "Authorization: Bearer $QBRIX_TOKEN"
 ```
 
-Response, `204 No Content`. A loop that has launched is refused with `409 LOOP_NOT_DRAFT`: retire it instead. Deleting can't be undone, and the key is free at once.
+Response, `204 No Content`. qbrix refuses a loop that has launched with `409 LOOP_NOT_DRAFT`: retire it instead. Deleting can't be undone, and the key is free at once.
 
 ### Commit and reopen
 
@@ -448,7 +448,7 @@ Pausing a draft, paused or retired loop is refused with `409 LOOP_NOT_PAUSABLE`,
 {"reason": "the urgency headline is built in"}
 ```
 
-Response, `200 OK`: the loop, `retired`, with its cycle's `ended_at` set, and `serving_within_seconds`, how soon every replica serves the fallback. Retiring ends every alert on the loop. A draft is refused with `409 LOOP_NOT_RETIRABLE`, whose detail says to delete it instead. Retiring can't be undone.
+Response, `200 OK`: the loop, `retired`, with its cycle's `ended_at` set, and `serving_within_seconds`, how soon every replica serves the fallback. Retiring ends every alert on the loop. qbrix refuses a draft with `409 LOOP_NOT_RETIRABLE`, whose detail says to delete it instead. Retiring can't be undone.
 
 ### Start or reset a cycle
 
