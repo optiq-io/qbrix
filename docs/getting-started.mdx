@@ -132,7 +132,7 @@ In the browser, the JavaScript SDK remembers the decisions it served, and `track
 
 You don't need to copy any of this: your agent reads the calls for this loop from qbrix, with the exact SDK versions your install works with, and writes them for your codebase.
 
-- **`offline`** is what your page shows when qbrix can't be reached. The SDKs return it and never throw.
+- **`offline`** is what your page shows when qbrix can't be reached. `select` returns it instead of throwing.
 - **`id`** makes a retried event count once, so use something the result already has, such as the order's id.
 
 ## Deploy, then launch

@@ -26,7 +26,7 @@ qbrix pauses a loop when it fails more than 5% of the loop's `select` calls over
 The pause is a change made by qbrix itself, the only change without a person behind it. History shows "Paused by qbrix" with the share of calls that failed, the number of calls and the window, and the reasons the calls failed.
 
 - It works like any [pause](/docs/loops#states): everyone gets the fallback and qbrix makes no new decisions. Decisions already made still seal and teach.
-- Your app was already serving its offline option for the calls that failed: the SDKs never throw.
+- Your app was already serving its offline option for the calls that failed, because `select` doesn't throw when qbrix fails.
 - **qbrix never resumes the loop.** A loop paused at night stays on its fallback until a person resumes it, in the console or through their client with `loop_resume`, or with `POST /api/v1/loops/{loop}/resume`. A pause that flapped on and off would be worse than a steady fallback.
 - **Resuming ends the alert,** and its recovery says who resumed the loop and how long it was on the fallback. Retiring the loop ends it too.
 - Before you resume, check that qbrix is healthy again: its services, Redis and the network between them. Resuming counts failures afresh from that moment, so earlier errors never pause it again.
@@ -133,7 +133,7 @@ Nobody dismisses an alert by hand. qbrix sends each recovery as one message, wit
 
 ## When qbrix itself is down
 
-If the whole install is down, it can't pause or warn about anything. Your apps keep working on their offline option, which is why the SDKs never throw. Watching qbrix itself, its services, stores and how fast it answers, is the job of whoever runs the install, with the monitoring they already use, through its health endpoints and logs. qbrix's own alerts are only about loops. See [when qbrix is down](/docs/handling-outages) for what keeps working and what to monitor.
+If the whole install is down, it can't pause or warn about anything. Your apps keep working, because `select` returns their offline option instead of throwing. `track` and `outcome` do throw, so your app can send them again. Watching qbrix itself, its services, stores and how fast it answers, is the job of whoever runs the install, with the monitoring they already use, through its health endpoints and logs. qbrix's own alerts are only about loops. See [when qbrix is down](/docs/handling-outages) for what keeps working and what to monitor.
 
 When qbrix falls behind on its ledger, the console's workspace menu says so, such as "Learning is 4 minutes behind". It sends no alert for it.
 

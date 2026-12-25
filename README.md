@@ -45,8 +45,8 @@ ledger, and learns from it in the background.
 - **A ledger** of every decision and outcome in ClickHouse, which loops learn from
   and qbrix reads results from.
 - **SDKs** for [Python](https://github.com/optiq-io/qbrix-python) and
-  [JavaScript](https://github.com/optiq-io/qbrix-js) that return your offline option
-  and never throw when qbrix can't be reached.
+  [JavaScript](https://github.com/optiq-io/qbrix-js) whose `select` returns your
+  offline option, without throwing, when qbrix can't be reached.
 
 ## Quick start
 
