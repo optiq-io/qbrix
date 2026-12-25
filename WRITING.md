@@ -29,6 +29,19 @@ about who does what.
 | Breaking change | Say it first: what changes, what to do, and what stays the same. |
 | Web page | Headings say what you can do. Each claim has a docs page behind it. |
 
+## Web pages
+
+- A heading says what the reader can do, or what qbrix does, in one plain sentence. No "X, not Y" and no two-beat slogans.
+- Stop once the fact is said. No closing flourish.
+- "User" is whoever the reader's product serves. A story or example keeps its own word, such as shopper or subscriber.
+- Two brand lines stay as they are: "Ship every idea, let your product grow" and "Learn from every interaction".
+
+| Instead of | Write |
+|---|---|
+| Building got fast. Deciding didn't. | Choosing a version takes longer than building it. |
+| Engines, not settings. | Pick an engine by name. |
+| Your app shows its own fallback. Nothing breaks. | Your app shows its own fallback. |
+
 ## Examples
 
 | Instead of | Write |
