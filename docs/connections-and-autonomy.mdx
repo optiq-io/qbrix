@@ -21,14 +21,14 @@ A connection can never do more than its person. What it may do is the person's r
 For each kind of change, a connection has one of three levels:
 
 - **On its own:** the change applies at once.
-- **Tells you:** the change applies at once, and you are told.
+- **Tells you:** the change applies at once, and qbrix tells you.
 - **Asks first:** the change waits until you approve it.
 
 A new connection asks first to launch a loop, start a cycle or retire a loop, because these put something new in front of users or can't be fully undone. It creates drafts, metrics and notes on its own, and tells you for everything else. Undoing a change runs at the level of the change it undoes. Reads have no level.
 
 You set each of your connections' levels, kind by kind, in the console under **Your connections**: open the connection, pick a level for each kind you want to change, and apply. Your edits apply together as one change, "Ana changed the levels of Claude Code", which appears in Changes and can be undone. **Return to defaults** puts every kind back. Only you change your connections' levels, and never over MCP. The same read and write are `GET` and `PUT /api/v1/connections/{id}/levels`.
 
-A change that asks first is stored, waiting, with the client's reason and what it would change, and nothing applies. You answer it in your client, when it can ask you through [MCP](/docs/mcp-server#changes), or in your inbox in qbrix. Only you answer your connections' changes, and only if your role could make the change yourself:
+qbrix stores a change that asks first, waiting, with the client's reason and what it would change, and nothing applies. You answer it in your client, when it can ask you through [MCP](/docs/mcp-server#changes), or in your inbox in qbrix. Only you answer your connections' changes, and only if your role could make the change yourself:
 
 - **Approve:** the change applies, and history records that you approved it and where, for example "approved by Ana in Claude Code" or "approved by Ana in qbrix". You can also let the connection act and tell you for that kind from now on; that is recorded as a change of its own.
 - **Decline:** the change stays in history with your reason, if you give one. Agents read a loop's declined changes before proposing again.
@@ -53,7 +53,7 @@ There is one connection per client per person. Signing in again from the same cl
 
 - **Access lasts 8 hours**, then the client refreshes it without asking you. Each refresh replaces the previous one.
 - **A connection lasts until it is revoked, or until it goes unused for 90 days.** Then you sign in again from the client. There is no maximum lifetime.
-- **A refresh can be used once.** If one is presented a second time, one of the two holders isn't your client, so qbrix revokes the connection, and you sign in again.
+- **A refresh works once.** If a client presents one a second time, one of the two holders isn't your client, so qbrix revokes the connection, and you sign in again.
 
 ## Seeing and revoking connections
 

@@ -21,20 +21,20 @@ as that choice exists in your product. There is no finished state and no winner 
 call: a loop keeps deciding as people and your product change.
 
 You run it yourself, and you and your agents set it up together. Claude Code, Cursor
-or any MCP client works with qbrix the way you do in the console, and every change
-any of you makes is recorded, with who made it and why.
+or any MCP client works with qbrix the way you do in the console, and qbrix records every
+change any of you makes, with who made it and why.
 
 Deciding and learning run apart. `select` answers from what each loop has learned so
-far, without waiting on anything else; every decision and outcome goes to a ledger,
-and qbrix learns from it in the background.
+far, without waiting on anything else; qbrix writes every decision and outcome to a
+ledger, and learns from it in the background.
 
 ## Features
 
 - **Loops**: options with the config your app renders, who a loop decides for, and
   its fallback, from draft to live, paused, committed and retired.
 - **Metrics and outcomes**: report a result with `track` wherever it happens, or
-  with `outcome` for the decision you hold. Windows, late outcomes and retries are
-  handled for you.
+  with `outcome` for the decision you hold. qbrix handles windows, late outcomes and
+  retries for you.
 - **Engines**: Spinoza by default, Leibniz when a loop learns from context, Buridan
   for an even split. You pick one by name and set nothing else.
 - **Agents as teammates**: a built-in MCP server. Your client signs in once and acts
@@ -43,7 +43,7 @@ and qbrix learns from it in the background.
   change with undo, alerts when a loop needs a look, and roles (admin, member,
   viewer).
 - **A ledger** of every decision and outcome in ClickHouse, which loops learn from
-  and results are read from.
+  and qbrix reads results from.
 - **SDKs** for [Python](https://github.com/optiq-io/qbrix-python) and
   [JavaScript](https://github.com/optiq-io/qbrix-js) that return your offline option
   and never throw when qbrix can't be reached.
@@ -69,8 +69,7 @@ claude mcp add --transport http qbrix http://localhost:8000/mcp
 
 Run `/mcp`, sign in, and ask it to set up a loop, or start the `start-loop` prompt:
 it proposes the options, creates the loop as a draft, and opens a pull request that
-wires it into your code. Your app asks for decisions with a key, created under
-**Settings → Keys**, through the [Python SDK](https://qbrix.io/docs/python-sdk):
+wires it into your code. Create a key under **Settings → Keys**. Your app asks for decisions with it through the [Python SDK](https://qbrix.io/docs/python-sdk):
 
 ```bash
 pip install "qbrix[http]"

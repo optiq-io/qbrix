@@ -4,7 +4,7 @@ description: What your app sees when qbrix can't answer, what keeps deciding and
 order: 14
 ---
 
-`select` sits on your request path, so qbrix is built for an outage to cost you learning, never a page. Your app serves its own offline option while qbrix can't answer, and qbrix catches up on what it missed once it can.
+`select` sits on your request path, so we built qbrix so that an outage costs you learning, never a page. Your app serves its own offline option while qbrix can't answer, and qbrix catches up on what it missed once it can.
 
 qbrix's [alerts](/docs/alerts) are about loops, not about qbrix itself. If the whole install is down, nothing inside it can pause a loop or send an alert, so watch its services and stores with the monitoring you already run. This page says what to point it at.
 
@@ -43,8 +43,8 @@ An install is four services and three stores (see [how qbrix works](/docs/archit
 Three of these need more than waiting for the part to come back:
 
 - **A selection outage pauses live loops.** Its failures are qbrix's own, so once more than 5% of a loop's calls fail over 10 minutes, the [safety pause](/docs/alerts#the-safety-pause) pauses the loop, and it stays on its fallback after the selection service is back, until a person resumes it.
-- **The queue is bounded.** While the analytics writer or ClickHouse is down, decisions and outcomes wait in Redis, and nothing is lost until the queue fills. Bring the writer back before then, or the oldest entries are dropped before they reach the ledger. See [the ledger](/docs/self-hosting#the-ledger).
-- **A Redis that refuses writes refuses outcomes, and loses decisions.** qbrix accepts an `outcome` or `track` only once it is queued, so when Redis refuses the write the call fails with a `503` and your app retries it with the same `id`. A `select` answers before its decision is queued, so it never waits on Redis: if Redis refuses that write, the decision is never learned from, and the API logs `failed to publish SelectionEvent`. Keep Redis below its `maxmemory`, as [your own databases](/docs/self-hosting#your-own-databases) describes.
+- **The queue is bounded.** While the analytics writer or ClickHouse is down, decisions and outcomes wait in Redis, and nothing is lost until the queue fills. Bring the writer back before then, or the queue drops the oldest entries before they reach the ledger. See [the ledger](/docs/self-hosting#the-ledger).
+- **A Redis that refuses writes refuses outcomes, and loses decisions.** qbrix accepts an `outcome` or `track` only once it is queued, so when Redis refuses the write the call fails with a `503` and your app retries it with the same `id`. A `select` answers before its decision is queued, so it never waits on Redis: if Redis refuses that write, qbrix never learns from the decision, and the API logs `failed to publish SelectionEvent`. Keep Redis below its `maxmemory`, as [your own databases](/docs/self-hosting#your-own-databases) describes.
 
 ## How far learning is behind
 

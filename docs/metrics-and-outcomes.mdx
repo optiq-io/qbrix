@@ -28,7 +28,7 @@ Each [loop](/docs/loops) improves one metric, named when the loop is created. Se
 
 A decision is **sealed** when its outcome is final. Nothing changes it after that, and only sealed decisions are learned from and counted in results.
 
-- An outcome that isn't valid for its metric is refused with an error. qbrix never rounds a revenue figure into a conversion.
+- qbrix refuses an outcome that isn't valid for its metric with an error. qbrix never rounds a revenue figure into a conversion.
 - A score metric declares its range when it is created, such as 1 to 5. No other type takes a range.
 - The type also decides how a loop learns, so you never declare a reward type or rescale values yourself.
 - An outcome sent twice with the same event id counts once, so retries are safe.
@@ -50,7 +50,7 @@ A checkout loop improves `purchase`, a conversion with a 2 day window. On Monday
 
 A new metric starts at version `1.0`. Every decision records the metric version it was made under and is sealed by that version's rules, and every cycle of a loop records the version it started with.
 
-A metric's window and semantic can change; its type and range can't. Every change is recorded on the metric and in the history of each loop using it, with the reason.
+A metric's window and semantic can change; its type and range can't. qbrix records every change on the metric and in the history of each loop using it, with the reason.
 
 - **A new window** is a minor version (`1.0` to `1.1`). Loops follow it at once, without a new cycle: decisions made from then on wait for the new window, and decisions already open keep theirs.
 - **A new semantic** is one of three:
@@ -60,7 +60,7 @@ A metric's window and semantic can change; its type and range can't. Every chang
 - When code changes what it sends for a metric, record it here, with the pull request as the reason. A semantic may link the pull request too.
 - **The name** is what code sends, so it can change only until a loop has launched with the metric.
 - **Undo** a window, a reword or the same semantic on the metric's change: it comes back as a new change, a new minor version for anything that made one.
-- **A metric can be deleted while no loop has used it.** Once a loop has, it stays.
+- **You can delete a metric while no loop has used it.** Once a loop has, it stays.
 
 To measure something of a different type, create a new metric and start a new cycle with it.
 
@@ -91,7 +91,7 @@ The value must be valid for the loop's metric (see [Metric types](#metric-types)
 ### Retries and timing
 
 - **`id`** makes an outcome safe to send again: a repeat with the same `id` counts once. Use the id of what happened, such as the order id, so a retried request or a redelivered webhook never counts twice. Without one, qbrix assigns a fresh id, and every request is a separate outcome.
-- **`at`** is when the outcome happened. Send it when outcomes wait in a queue or a batch job, so the window is judged by when they happened rather than when they arrived. It can't be earlier than the decision or more than 5 minutes ahead of now. Without it, the time of arrival is used.
+- **`at`** is when the outcome happened. Send it when outcomes wait in a queue or a batch job, so the window is judged by when they happened rather than when they arrived. It can't be earlier than the decision or more than 5 minutes ahead of now. Without it, qbrix uses the time of arrival.
 
 ### What qbrix records but never learns from
 
@@ -151,7 +151,7 @@ curl -X POST $QBRIX_BASE_URL/api/v1/track \
 
 - An event that carries decisions is never also matched by its unit. When none of its decisions is for a loop that improves its metric, it is recorded and credits nothing.
 - The same event credits every loop that improves the metric and has a decision in the token. Each loop seals its own decision.
-- A decision made after the event's `at` is never credited.
+- qbrix never credits a decision made after the event's `at`.
 - A `request_id` in the token that is altered, or from another workspace, is dropped and counted. The event is refused only when none of them verifies.
 
 ### Events with only a unit
@@ -164,7 +164,7 @@ curl -X POST $QBRIX_BASE_URL/api/v1/track \
 ```
 
 - qbrix matches the event to decisions a minute after it arrives, so a decision that reached qbrix just after the event is still found. Its outcome is judged as arriving then: an event in the last minute of a decision's window is late, and a metric whose window is under a minute can't be credited by unit. Send the decisions token when the window is that short.
-- A decision that already has an outcome naming it, from `outcome` or from a token, counts a match by unit as a duplicate, whatever the metric's type. The same order sent both ways is never counted twice.
+- A decision that already has an outcome naming it, from `outcome` or from a token, counts a match by unit as a duplicate, whatever the metric's type. qbrix never counts the same order twice, even when you send it both ways.
 - When no loop that improves the metric has an open decision for the unit, the event is counted as unattributed on the metric's health.
 - A loop fed only by events with a unit learns that outcomes arrive when they are matched. While qbrix is behind on its ledger, it waits before warning that outcomes stopped.
 
@@ -386,7 +386,7 @@ curl -X DELETE $QBRIX_BASE_URL/api/v1/metrics/signup \
   -d '{"reason": "never wired"}'
 ```
 
-Response, `204 No Content`. A metric a loop uses, or ran in an earlier cycle, is refused with `409 METRIC_IN_USE`, naming the loop. Deleting can't be undone.
+Response, `204 No Content`. qbrix refuses a metric a loop uses, or ran in an earlier cycle, with `409 METRIC_IN_USE`, naming the loop. Deleting can't be undone.
 
 ### Report an outcome
 

@@ -36,7 +36,7 @@ A loop runs Spinoza unless you name another when you create it, with `engine` on
 }
 ```
 
-Leibniz without a context is refused: "leibniz learns from context; declare the context first". Declare it in the same call, as above, or with `context_update` while the loop is a draft. Spinoza and Buridan ignore the context.
+qbrix refuses Leibniz without a context: "leibniz learns from context; declare the context first". Declare it in the same call, as above, or with `context_update` while the loop is a draft. Spinoza and Buridan ignore the context.
 
 To change a launched loop's engine, start a new cycle with it: `cycle_start` over MCP, or `engine` in `POST /api/v1/loops/{loop}/cycles`. What the loop learned doesn't carry over to another engine, so the new cycle learns afresh, and the earlier one stays readable. Like every new cycle, it can't be undone, and a connection's new cycle asks its person first by default. See [a new cycle](/docs/loops#a-new-cycle).
 
@@ -121,7 +121,7 @@ Response, `200 OK`:
 
 ## Errors
 
-An engine that can't run is refused with `400 INVALID_LOOP`, and the detail says which forms and engines are accepted:
+qbrix refuses an engine that can't run with `400 INVALID_LOOP`, and the detail says which forms and engines are accepted:
 
 | Sent | Detail |
 |---|---|

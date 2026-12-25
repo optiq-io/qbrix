@@ -44,7 +44,7 @@ A connection is a client, such as Claude Code or Cursor, acting for one person. 
 
 A key is what an app uses. It reaches three routes, `select`, `outcome` and `track`, and every other route refuses it with `403 FORBIDDEN`, so a key can never change a loop, a metric or the workspace. A key belongs to the workspace, not to the person who made it, and keeps working when they leave.
 
-Make one key per app and environment, such as `checkout` in `production`. Admins create, rename, rotate and revoke keys, in the console under the workspace's Keys or through the [API](/docs/api-reference#keys), and a key's secret is shown once. Everyone else sees the list without secrets.
+Make one key per app and environment, such as `checkout` in `production`. Admins create, rename, rotate and revoke keys, in the console under the workspace's Keys or through the [API](/docs/api-reference#keys), and qbrix shows a key's secret once. Everyone else sees the list without secrets.
 
 ## Limits
 
@@ -58,4 +58,4 @@ A self-hosted qbrix has no usage limits: no cap on decisions, loops, metrics, me
 | Invites | 25 a day per workspace, counted when sent, so revoking one doesn't give it back |
 | Signing in, registering and resetting a password | Limited per address, and some per email too |
 
-Past a limit, a request is refused with `429` and when to try again. A busy app sends more through more keys. A connection whose changes run out can still read ([when qbrix refuses](/docs/mcp-server#when-qbrix-refuses)), and a workspace out of invites can send again the next day, in UTC. The [API reference](/docs/api-reference#limits) lists each sign-in route's limits, and how qbrix finds a request's address behind your reverse proxy.
+Past a limit, qbrix refuses a request with `429` and says when to try again. A busy app sends more through more keys. A connection whose changes run out can still read ([when qbrix refuses](/docs/mcp-server#when-qbrix-refuses)), and a workspace out of invites can send again the next day, in UTC. The [API reference](/docs/api-reference#limits) lists each sign-in route's limits, and how qbrix finds a request's address behind your reverse proxy.

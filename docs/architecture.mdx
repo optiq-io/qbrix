@@ -39,7 +39,7 @@ All three hold state you can't rebuild. See [backups](/docs/self-hosting#backups
   <Step label="Decision" detail="option, request_id, reason" />
 </Flow>
 
-The API checks the key and looks at the loop. A draft, a paused or retired loop, and a request outside the loop's [delivery](/docs/loops#who-gets-what) get the fallback. Otherwise the selection service asks the loop's [engine](/docs/engines) for an option, from what the loop has learned, held in memory. The answer carries the option, a signed `request_id` and a reason, and the decision is queued for the ledger.
+The API checks the key and looks at the loop. A draft, a paused or retired loop, and a request outside the loop's [delivery](/docs/loops#who-gets-what) get the fallback. Otherwise the selection service asks the loop's [engine](/docs/engines) for an option, from what the loop has learned, held in memory. The answer carries the option, a signed `request_id` and a reason, and qbrix queues the decision for the ledger.
 
 Nothing in that path reads the ledger or waits for an outcome, so the time `select` takes doesn't grow with your traffic's outcomes.
 
@@ -51,7 +51,7 @@ The signed `request_id` is how an outcome finds its decision, so you store nothi
 
 ## The ledger
 
-Every decision and every outcome is written once to a ledger in ClickHouse. Loops learn from it and results are read from it, so what the console shows and what a loop learned never disagree.
+qbrix writes every decision and every outcome once to a ledger in ClickHouse. Loops learn from it and qbrix reads results from it, so what the console shows and what a loop learned never disagree.
 
 <Flow caption="Each step runs on its own time; select is never one of them.">
   <Step label="Queued" detail="in Redis" owned />
@@ -66,7 +66,7 @@ What that means for an install:
 
 - **Learning trails a little behind.** A few seconds normally. The console's workspace menu says so when it trails by more than 2 minutes, such as "Learning is 4 minutes behind". See [how far learning is behind](/docs/handling-outages#how-far-learning-is-behind).
 - **It catches up on its own.** If the analytics writer, ClickHouse or the learning service stops, learning waits while `select` keeps answering, and it continues from where it stopped once they are back.
-- **Nothing is counted twice.** A decision is sealed once, and its loop learns from it once, even if the learning service restarts mid-pass.
+- **Nothing counts twice.** qbrix seals a decision once, and its loop learns from it once, even if the learning service restarts mid-pass.
 
 ## Timings
 
