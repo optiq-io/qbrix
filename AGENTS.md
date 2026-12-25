@@ -438,6 +438,11 @@ lints and renders it the way CI does. See `helm/README.md`.
 
 ## Conventions
 
+### Writing
+
+Docs, READMEs, release notes, changelog lines, pull request text and web copy
+follow [`WRITING.md`](WRITING.md).
+
 ### Logging
 
 Log messages are lowercase.
