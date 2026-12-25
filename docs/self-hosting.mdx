@@ -6,7 +6,7 @@ order: 16
 
 qbrix is open source under Apache-2.0, and the version you run yourself is the whole product: loops, metrics and engines, the console, the MCP server your agents connect to, alerts and GitHub. A self-hosted install has no usage limits, no seat or loop caps and no license key.
 
-We support two ways to run it. **Docker Compose** puts everything on one machine and is the fastest way to a working install. **Helm** runs it on Kubernetes, where each service scales on its own.
+You can run qbrix with Docker Compose or Helm. **Docker Compose** puts everything on one machine and is the fastest way to a working install. **Helm** runs it on Kubernetes, where each service scales on its own.
 
 ## Docker Compose
 
@@ -230,7 +230,7 @@ For ClickHouse, use its [`BACKUP`](https://clickhouse.com/docs/en/operations/bac
 
 ## Upgrading
 
-We tag releases `vX.Y.Z` on [GitHub](https://github.com/optiq-io/qbrix/releases), and each release's notes say what changed. We tag images with the full version, with `X.Y` for the latest patch of a minor, and with `latest` for the newest release.
+qbrix tags releases `vX.Y.Z` on [GitHub](https://github.com/optiq-io/qbrix/releases), and each release's notes say what changed. It tags images with the full version, with `X.Y` for the latest patch of a minor, and with `latest` for the newest release.
 
 **Compose.** Pin a version in `.env` rather than following `latest`, so an upgrade happens when you choose:
 

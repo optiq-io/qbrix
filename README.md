@@ -69,7 +69,8 @@ claude mcp add --transport http qbrix http://localhost:8000/mcp
 
 Run `/mcp`, sign in, and ask it to set up a loop, or start the `start-loop` prompt:
 it proposes the options, creates the loop as a draft, and opens a pull request that
-wires it into your code. Create a key under **Settings → Keys**. Your app asks for decisions with it through the [Python SDK](https://qbrix.io/docs/python-sdk):
+wires it into your code. Create a key under **Settings → Keys**, and your app asks for
+decisions with it through the [Python SDK](https://qbrix.io/docs/python-sdk):
 
 ```bash
 pip install "qbrix[http]"
