@@ -62,7 +62,13 @@ async function read(dir, file, report) {
 
   let parsed;
   try {
-    parsed = matter(raw);
+    parsed = matter(raw, {
+      engines: {
+        javascript: () => {
+          throw new Error("write it as yaml");
+        },
+      },
+    });
   } catch (err) {
     report(`${file}: frontmatter does not parse: ${err.message}`);
     return page;

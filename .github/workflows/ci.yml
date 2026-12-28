@@ -66,7 +66,7 @@ jobs:
       - name: Check the docs
         if: matrix.edition == 'cloud'
         working-directory: web
-        run: pnpm check-docs
+        run: pnpm test:check-docs && pnpm check-docs
 
   # the chart renders under a release name other than `qbrix` and every host and
   # secret it references resolves inside that render. unfiltered on purpose: it
