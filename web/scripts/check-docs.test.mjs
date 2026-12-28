@@ -28,6 +28,12 @@ for (const language of ["js", "javascript"]) {
   });
 }
 
+test("refuses json frontmatter", (t) => {
+  const result = check(t, () => '---json\n{ "title": "t", "description": "d", "order": 1 }\n---\n\nbody\n');
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /page\.mdx: frontmatter does not parse: write it as yaml/);
+});
+
 test("accepts yaml frontmatter", (t) => {
   const result = check(t, () => "---\ntitle: t\ndescription: d\norder: 1\n---\n\nbody\n");
   assert.equal(result.status, 0, result.stderr);
