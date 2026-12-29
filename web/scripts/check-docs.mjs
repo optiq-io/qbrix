@@ -56,13 +56,17 @@ async function load(dir, into, report) {
   }
 }
 
+function notYaml() {
+  throw new Error("write it as yaml");
+}
+
 async function read(dir, file, report) {
   const raw = readFileSync(join(dir, file), "utf-8");
   const page = { anchors: new Set(), links: [] };
 
   let parsed;
   try {
-    parsed = matter(raw);
+    parsed = matter(raw, { engines: { javascript: notYaml, json: notYaml } });
   } catch (err) {
     report(`${file}: frontmatter does not parse: ${err.message}`);
     return page;
