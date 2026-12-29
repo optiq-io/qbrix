@@ -105,6 +105,7 @@ ROUTES = frozenset(
         "/api/v1/pins",
         "/api/v1/pins/{kind}/{ref}",
         "/api/v1/runtime/cortex/health",
+        "/api/v1/runtime/latency",
         "/api/v1/runtime/motor/health",
         "/api/v1/runtime/redis/health",
         "/api/v1/runtime/status",

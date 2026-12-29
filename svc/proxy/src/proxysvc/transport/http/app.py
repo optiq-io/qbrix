@@ -40,6 +40,7 @@ from proxysvc.transport.http.cors import AGENT_CORS_POLICY
 from proxysvc.transport.http.cors import AGENT_CORS_PREFIXES
 from proxysvc.transport.http.cors import DEFAULT_CORS_POLICY
 from proxysvc.transport.http.request_id import RequestIdMiddleware
+from proxysvc.transport.http.select_timing import SelectTimingMiddleware
 from proxysvc.transport.http.auth.seed import seed_dev_user
 from proxysvc import edition
 from proxysvc.config import settings
@@ -172,6 +173,8 @@ app.add_middleware(
 )
 
 app.add_middleware(RequestIdMiddleware)
+
+app.add_middleware(SelectTimingMiddleware)
 
 app.include_router(auth_router, prefix="/api")
 edition.register_routes(app, settings)

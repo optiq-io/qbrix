@@ -26,6 +26,7 @@ from proxysvc.runtime import ProxyRuntime
 from proxysvc.transport.grpc.auth.interceptor import AuthInterceptor
 from proxysvc.transport.grpc.loop import LoopGRPCServicer
 from proxysvc.transport.grpc.exception.interceptor import ExceptionInterceptor
+from proxysvc.transport.grpc.select_timing import SelectTimingInterceptor
 
 logger = get_logger(__name__)
 
@@ -35,7 +36,12 @@ def build_grpc_server(
 ) -> grpc.aio.Server:
     """assemble the grpc server and bind its listen address."""
     server = build_server(
-        settings, interceptors=[ExceptionInterceptor(), AuthInterceptor(settings)]
+        settings,
+        interceptors=[
+            ExceptionInterceptor(),
+            SelectTimingInterceptor(runtime.proxy_service),
+            AuthInterceptor(settings),
+        ],
     )
 
     loop_pb2_grpc.add_LoopServiceServicer_to_server(

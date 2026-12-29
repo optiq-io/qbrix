@@ -4,7 +4,10 @@ from typing import Optional
 from fastapi import APIRouter
 from fastapi import status
 from fastapi import Depends
+from fastapi import Query
 from pydantic import BaseModel
+
+from qbrixstore.redis import LATENCY_MAX_WINDOW_MINUTES
 
 from proxysvc.transport.http.auth.dependencies import get_current_user_id
 from proxysvc.transport.http.auth.dependencies import get_current_tenant_id
@@ -73,6 +76,40 @@ async def get_workspace_status(
     learning trails the ledger, in one read."""
     current = await get_proxy_service().status()
     return WorkspaceStatusResponse.model_validate(current, from_attributes=True)
+
+
+class TimingResponse(BaseModel):
+    count: int
+    p50_ms: Optional[float]
+    p95_ms: Optional[float]
+    p99_ms: Optional[float]
+
+
+class DecidingResponse(BaseModel):
+    without_context: TimingResponse
+    with_context: TimingResponse
+
+
+class WorkspaceLatencyResponse(BaseModel):
+    minutes: int
+    answering: TimingResponse
+    deciding: DecidingResponse
+
+
+@router.get(
+    "/latency",
+    status_code=status.HTTP_200_OK,
+    response_model=WorkspaceLatencyResponse,
+)
+async def get_workspace_latency(
+    minutes: int = Query(default=5, ge=1, le=LATENCY_MAX_WINDOW_MINUTES),
+    tenant_id: str = Depends(get_current_tenant_id),
+    _user=Depends(require_scopes(["runtime:read"])),
+) -> WorkspaceLatencyResponse:
+    """how long the workspace's selects on live loops took inside qbrix over
+    the last minutes, across every replica."""
+    current = await get_proxy_service().latency(tenant_id, minutes)
+    return WorkspaceLatencyResponse.model_validate(current, from_attributes=True)
 
 
 @router.get(

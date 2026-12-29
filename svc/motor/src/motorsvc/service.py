@@ -1,5 +1,9 @@
+import time
+
 from qbrixlog import get_logger
 from qbrixcore.context import Context
+from qbrixstore.redis import LatencyRecorder
+from qbrixstore.redis import LatencySeries
 from qbrixstore.redis.client import RedisClient
 
 from motorsvc.cache import MotorCache
@@ -22,6 +26,7 @@ class MotorService:
         self._redis: RedisClient | None = None
         self._param_backend: RedisBackedInMemoryParamBackend | None = None
         self._agent_factory: AgentFactory | None = None
+        self._latency: LatencyRecorder | None = None
 
     async def start(self) -> None:
         redis_settings = self._settings.redis_settings()
@@ -36,13 +41,45 @@ class MotorService:
 
         self._param_backend = RedisBackedInMemoryParamBackend(self._redis, self._cache)
         self._agent_factory = AgentFactory(self._cache, self._param_backend)
+        self._latency = LatencyRecorder(self._redis)
+        await self._latency.start()
 
     async def stop(self) -> None:
+        if self._latency:
+            await self._latency.stop()
         if self._redis:
             await self._redis.close()
             logger.info("disconnected from redis")
 
     async def select(
+        self,
+        tenant_id: str,
+        experiment_id: str,
+        context_id: str,
+        context_vector: list[float],
+        context_metadata: dict,
+    ) -> dict:
+        """a decision that failed, or that the proxy stopped waiting for, is
+        timed too: it is the slowest there is. only a cycle whose engine
+        learns from context is sent a vector."""
+        started = time.perf_counter()
+        try:
+            return await self._select(
+                tenant_id, experiment_id, context_id, context_vector, context_metadata
+            )
+        finally:
+            if self._latency is not None:
+                self._latency.record(
+                    tenant_id,
+                    (
+                        LatencySeries.DECIDE_CONTEXT
+                        if context_vector
+                        else LatencySeries.DECIDE
+                    ),
+                    time.perf_counter() - started,
+                )
+
+    async def _select(
         self,
         tenant_id: str,
         experiment_id: str,

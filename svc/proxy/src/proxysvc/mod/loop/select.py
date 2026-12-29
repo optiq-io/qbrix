@@ -82,7 +82,7 @@ _MOTOR_REASONS = {
 }
 
 
-def _classify(error: Exception) -> tuple[SelectOutcome, SelectErrorReason | None]:
+def classify(error: Exception) -> tuple[SelectOutcome, SelectErrorReason | None]:
     """whose failure a select error is: the caller's, or qbrix's and why. a
     live loop's cycle that motor can't find is qbrix's misconfiguration, never
     the caller's unknown id."""
@@ -194,7 +194,7 @@ class LoopSelectService:
         try:
             answer = await self._decide(tenant_id, route, unit, properties, reason)
         except Exception as e:
-            self._count_outcome(tenant_id, route.cycle.id, *_classify(e))
+            self._count_outcome(tenant_id, route.cycle.id, *classify(e))
             raise
         self._count_outcome(
             tenant_id,

@@ -11,7 +11,7 @@ A load test for qbrix, built on [Locust](https://locust.io/). It launches loops,
    - its share of the decisions in the run's first minute and in its last minute, counted from the select answers;
    - its decisions, and how many are sealed and how many are waiting, from `GET /api/v1/loops/{loop}/results`.
    
-   After that come the loop's outcomes (learned, late, duplicate, invalid) and its failed decisions. The report ends with the learning lag from `GET /api/v1/runtime/status`.
+   After that come the loop's outcomes (learned, late, duplicate, invalid) and its failed decisions. The report ends with the learning lag from `GET /api/v1/runtime/status`, and how long selects took inside qbrix over the last 5 minutes from `GET /api/v1/runtime/latency`.
 4. **Teardown.** It retires the loops. A launched loop can't be deleted, so each run leaves its loops behind, retired.
 
 The default run is 3 minutes with a 60-second window, which is long enough to see learning. A conversion seals at its first outcome, but a decision that never converts seals only when its window closes. Motor also refreshes the parameters it decides with about once a minute. So allocation moves from roughly the second minute on: compare the last minute's share with the first.

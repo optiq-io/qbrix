@@ -4,6 +4,8 @@ import asyncio
 import json
 import logging
 import time
+from collections import Counter
+from collections.abc import Mapping
 from collections.abc import Sequence
 from dataclasses import asdict
 from dataclasses import dataclass
@@ -32,6 +34,10 @@ from qbrixstore.redis.health import SELECT_HEALTH_TTL_SEC
 from qbrixstore.redis.health import SelectErrorReason
 from qbrixstore.redis.health import SelectHealth
 from qbrixstore.redis.health import SelectOutcome
+from qbrixstore.redis.latency import LATENCY_TTL_SEC
+from qbrixstore.redis.latency import Latency
+from qbrixstore.redis.latency import LatencySeries
+from qbrixstore.redis.latency import LatencySlot
 from qbrixstore.redis.milestone import MilestoneCycle
 from qbrixstore.redis.milestone import MilestoneState
 from qbrixstore.stream import topology
@@ -642,6 +648,47 @@ class RedisClient:
             not_found=outcomes[SelectOutcome.NOT_FOUND],
             by_reason=by_reason,
         )
+
+    @staticmethod
+    def _latency_key(tenant_id: str, series: LatencySeries, minute: int) -> str:
+        return f"qbrix:tenant:{tenant_id}:latency:{series.value}:{minute}"
+
+    async def add_latency(self, counts: Mapping[LatencySlot, int]) -> None:
+        """add a replica's counts to every replica's, in one round trip."""
+        pipe = self.client.pipeline(transaction=False)
+        keys = set()
+        for (tenant_id, series, minute, bucket), count in counts.items():
+            key = self._latency_key(tenant_id, series, minute)
+            keys.add(key)
+            # noinspection PyAsyncCall
+            pipe.hincrby(key, str(bucket), count)
+        for key in keys:
+            # noinspection PyAsyncCall
+            pipe.expire(key, LATENCY_TTL_SEC)
+        await pipe.execute()
+
+    async def latencies(
+        self, tenant_id: str, window_minutes: int, now_minute: int | None = None
+    ) -> dict[LatencySeries, Latency]:
+        """each series over the last ``window_minutes`` whole minutes and the
+        current one so far, across every replica."""
+        if now_minute is None:
+            now_minute = int(time.time()) // 60
+        slots = [
+            (series, minute)
+            for series in LatencySeries
+            for minute in range(now_minute - window_minutes, now_minute + 1)
+        ]
+        pipe = self.client.pipeline(transaction=False)
+        for series, minute in slots:
+            # noinspection PyAsyncCall
+            pipe.hgetall(self._latency_key(tenant_id, series, minute))
+        totals: dict[LatencySeries, Counter[int]] = {
+            series: Counter() for series in LatencySeries
+        }
+        for (series, _), row in zip(slots, await pipe.execute()):
+            totals[series].update({int(b): int(n) for b, n in row.items()})
+        return {series: Latency(total) for series, total in totals.items()}
 
     @staticmethod
     def _loop_select_key(

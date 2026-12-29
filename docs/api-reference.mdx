@@ -269,6 +269,7 @@ The lists of people, under `/api/auth`, take `limit` (100 by default) and `offse
 | `PUT` | `/api/v1/pins/{kind}/{ref}` | viewer | [Pin a loop or a metric](#pins) |
 | `DELETE` | `/api/v1/pins/{kind}/{ref}` | viewer | [Unpin it](#pins) |
 | `GET` | `/api/v1/runtime/status` | viewer | [The install's version, services and learning lag](#the-install) |
+| `GET` | `/api/v1/runtime/latency` | viewer | [How long your selects took inside qbrix](#the-install) |
 | `GET` | `/api/v1/runtime/redis/health` | viewer | [Whether Redis answers](#the-install) |
 | `GET` | `/api/v1/runtime/motor/health` | viewer | [Whether deciding answers](#the-install) |
 | `GET` | `/api/v1/runtime/cortex/health` | viewer | [Whether learning answers](#the-install) |
@@ -574,6 +575,26 @@ qbrix refuses to pin something that isn't in the workspace, with `404 PIN_TARGET
 ```
 
 See [how far learning is behind](/docs/handling-outages#how-far-learning-is-behind). The three health routes, `/api/v1/runtime/redis/health`, `/motor/health` and `/cortex/health`, answer `200 OK` with `{"service": "...", "status": "healthy"}` or `"unhealthy"`.
+
+<Endpoint method="GET" path="/api/v1/runtime/latency" description="How long your workspace's selects on live loops took inside qbrix, over the last minutes" />
+
+`minutes` sets how far back to look, from 1 to 60. The default is 5. The current minute so far counts on top.
+
+```json
+{
+  "minutes": 5,
+  "answering": {"count": 1200, "p50_ms": 4.0, "p95_ms": 8.0, "p99_ms": 16.0},
+  "deciding": {
+    "without_context": {"count": 1200, "p50_ms": 0.25, "p95_ms": 0.5, "p99_ms": 1.0},
+    "with_context": {"count": 0, "p50_ms": null, "p95_ms": null, "p99_ms": null}
+  }
+}
+```
+
+- `answering` is the whole answer, from the request reaching the API to its last byte sent. It includes checking the key and the rate limit. It counts live loops' answers and selects qbrix failed.
+- `deciding` is the part the loop's engine takes. qbrix times engines that learn from context apart from the others.
+
+A percentile is at most 10% above the measured time, and never below it. Counts from every replica add up, and take a few seconds to show. The network between your app and qbrix isn't included, nor is waiting for your app to send the request body, or the time a request waits before an overloaded API picks it up, so measure those in your app.
 
 `GET /health` and `GET /api/health` answer `{"status": "healthy"}` without signing in, and check nothing behind the API. `GET /info` answers the install's version without signing in. Point a load balancer at them; see [what to point a monitor at](/docs/handling-outages#what-to-point-a-monitor-at).
 

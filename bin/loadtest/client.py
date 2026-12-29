@@ -70,6 +70,9 @@ class ProxyClient:
     def status(self) -> dict:
         return self._call("GET", "/api/v1/runtime/status")
 
+    def latency(self, minutes: int) -> dict:
+        return self._call("GET", "/api/v1/runtime/latency", params={"minutes": minutes})
+
     def create_metric(self, name: str, semantic: str, window_seconds: int) -> dict:
         return self._call(
             "POST",

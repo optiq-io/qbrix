@@ -42,6 +42,7 @@ pytestmark = pytest.mark.unit
         ("GET", "/api/v1/alerts", "loop:read"),
         ("GET", "/api/v1/engines", "loop:read"),
         ("GET", "/api/v1/runtime/status", "runtime:read"),
+        ("GET", "/api/v1/runtime/latency", "runtime:read"),
     ],
 )
 def test_resolves_to_its_scope(method, path, scope):

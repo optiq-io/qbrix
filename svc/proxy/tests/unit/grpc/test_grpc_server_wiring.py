@@ -7,6 +7,7 @@ server `proxysvc.cli` actually builds, over a real channel.
 
 from __future__ import annotations
 
+import asyncio
 import socket
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
@@ -19,6 +20,7 @@ from qbrixproto import loop_pb2
 from qbrixproto import loop_pb2_grpc
 
 from proxysvc.cli import build_grpc_server
+from proxysvc.core.error import CycleNotFoundError
 from proxysvc.core.error import LoopNotFoundError
 
 
@@ -61,3 +63,58 @@ async def test_no_auth_service_is_served(served):
         await call(b"")
 
     assert caught.value.code() == grpc.StatusCode.UNIMPLEMENTED
+
+
+async def test_a_live_select_is_timed_for_its_workspace(served):
+    served.proxy_service.select_loop.return_value = {
+        "option": {"key": "a", "name": "A", "config": {}},
+        "request_id": "r1",
+        "reason": "live",
+        "metric": "purchase",
+        "window_seconds": 60,
+    }
+    stub = loop_pb2_grpc.LoopServiceStub(served.channel)
+
+    await stub.Select(loop_pb2.SelectRequest(loop="checkout"))
+
+    (tenant_id, seconds), _ = served.proxy_service.record_answer.call_args
+    assert tenant_id == "dev-tenant"
+    assert seconds > 0
+
+
+@pytest.mark.parametrize(
+    "error,counted",
+    [
+        (LoopNotFoundError("checkout"), False),
+        (CycleNotFoundError("cycle-1"), True),
+        (RuntimeError("motor"), True),
+    ],
+)
+async def test_a_failed_select_is_timed_when_the_failure_is_qbrixs(
+    served, error, counted
+):
+    served.proxy_service.select_loop.side_effect = error
+    stub = loop_pb2_grpc.LoopServiceStub(served.channel)
+
+    with pytest.raises(grpc.aio.AioRpcError):
+        await stub.Select(loop_pb2.SelectRequest(loop="checkout"))
+
+    assert served.proxy_service.record_answer.called is counted
+
+
+async def _never(*_, **__):
+    await asyncio.Event().wait()
+
+
+async def test_a_select_past_the_clients_deadline_is_timed(served):
+    recorded = asyncio.Event()
+    served.proxy_service.record_answer.side_effect = lambda *_: recorded.set()
+    served.proxy_service.select_loop.side_effect = _never
+    stub = loop_pb2_grpc.LoopServiceStub(served.channel)
+
+    with pytest.raises(grpc.aio.AioRpcError):
+        await stub.Select(loop_pb2.SelectRequest(loop="checkout"), timeout=0.1)
+
+    await asyncio.wait_for(recorded.wait(), 2)
+    (_, seconds), _ = served.proxy_service.record_answer.call_args
+    assert seconds > 0.05
