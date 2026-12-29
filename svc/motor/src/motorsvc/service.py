@@ -1,17 +1,28 @@
+import time
+
 from qbrixlog import get_logger
 from qbrixcore.context import Context
+from qbrixstore.redis import LatencyRecorder
+from qbrixstore.redis import LatencySeries
 from qbrixstore.redis.client import RedisClient
 
 from motorsvc.cache import MotorCache
 from motorsvc.config import MotorSettings
 from motorsvc.param_backend import RedisBackedInMemoryParamBackend
 from motorsvc.agent_factory import AgentFactory
+from motorsvc.agent_factory import PROTOCOL_MAP
 
 logger = get_logger(__name__)
 
 
 class CycleNotFoundError(LookupError):
     pass
+
+
+def _series(policy: str) -> LatencySeries:
+    if PROTOCOL_MAP[policy].category == "contextual":
+        return LatencySeries.DECIDE_CONTEXT
+    return LatencySeries.DECIDE
 
 
 class MotorService:
@@ -22,6 +33,7 @@ class MotorService:
         self._redis: RedisClient | None = None
         self._param_backend: RedisBackedInMemoryParamBackend | None = None
         self._agent_factory: AgentFactory | None = None
+        self._latency: LatencyRecorder | None = None
 
     async def start(self) -> None:
         redis_settings = self._settings.redis_settings()
@@ -36,13 +48,35 @@ class MotorService:
 
         self._param_backend = RedisBackedInMemoryParamBackend(self._redis, self._cache)
         self._agent_factory = AgentFactory(self._cache, self._param_backend)
+        self._latency = LatencyRecorder(self._redis)
+        await self._latency.start()
 
     async def stop(self) -> None:
+        if self._latency:
+            await self._latency.stop()
         if self._redis:
             await self._redis.close()
             logger.info("disconnected from redis")
 
     async def select(
+        self,
+        tenant_id: str,
+        experiment_id: str,
+        context_id: str,
+        context_vector: list[float],
+        context_metadata: dict,
+    ) -> dict:
+        started = time.perf_counter()
+        choice = await self._select(
+            tenant_id, experiment_id, context_id, context_vector, context_metadata
+        )
+        if self._latency is not None:
+            self._latency.record(
+                tenant_id, _series(choice["policy"]), time.perf_counter() - started
+            )
+        return choice
+
+    async def _select(
         self,
         tenant_id: str,
         experiment_id: str,

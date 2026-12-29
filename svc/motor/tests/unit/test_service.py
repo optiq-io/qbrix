@@ -3,6 +3,7 @@ from unittest.mock import AsyncMock
 from unittest.mock import Mock
 
 from qbrixcore.context import Context
+from qbrixstore.redis import LatencySeries
 
 from motorsvc.service import CycleNotFoundError
 from motorsvc.service import MotorService
@@ -340,3 +341,37 @@ class TestMotorServiceHealth:
         await service.health()
 
         mock_redis_client.client.ping.assert_awaited_once()
+
+
+class TestMotorServiceLatency:
+    @pytest.mark.parametrize(
+        "policy,series",
+        [
+            ("BetaTSPolicy", LatencySeries.DECIDE),
+            ("LinUCBPolicy", LatencySeries.DECIDE_CONTEXT),
+        ],
+    )
+    async def test_a_decision_is_timed_by_whether_its_engine_uses_context(
+        self, tenant_id, motor_settings, policy, series
+    ):
+        service = MotorService(motor_settings)
+        service._latency = Mock()
+        service._select = AsyncMock(return_value={"arm": {}, "policy": policy})
+
+        await service.select(tenant_id, "cycle-1", "unit-1", [], {})
+
+        ((tenant, recorded, seconds),) = [
+            call.args for call in service._latency.record.call_args_list
+        ]
+        assert (tenant, recorded) == (tenant_id, series)
+        assert seconds > 0
+
+    async def test_a_failed_decision_is_not_timed(self, tenant_id, motor_settings):
+        service = MotorService(motor_settings)
+        service._latency = Mock()
+        service._select = AsyncMock(side_effect=CycleNotFoundError("cycle-1"))
+
+        with pytest.raises(CycleNotFoundError):
+            await service.select(tenant_id, "cycle-1", "unit-1", [], {})
+
+        service._latency.record.assert_not_called()

@@ -110,4 +110,5 @@ async def select(
     except Exception as e:
         logger.error(f"select for loop {body.loop}: {e}")
         raise SelectionException()
+    request.state.select_reason = answer["reason"]
     return SelectResponse(**answer)

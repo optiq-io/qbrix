@@ -9,6 +9,8 @@ from qbrixcore.engine import ENGINES
 from qbrixlog import get_logger
 from qbrixstore.postgres.session import init_db
 from qbrixstore.clickhouse.client import ClickHouseClient
+from qbrixstore.redis import LatencyRecorder
+from qbrixstore.redis import LatencySeries
 from qbrixstore.redis import LoopSelectReason
 from qbrixstore.redis.client import RedisClient
 
@@ -55,6 +57,8 @@ from proxysvc.mod.metric.service import MetricService
 from proxysvc.mod.metric.service import SemanticChange
 from proxysvc.mod.oauth.cimd import CIMDFetcher
 from proxysvc.mod.oauth.service import OAuthService
+from proxysvc.mod.latency import WorkspaceLatency
+from proxysvc.mod.latency import workspace_latency
 from proxysvc.mod.status import Services
 from proxysvc.mod.status import WorkspaceStatus
 from proxysvc.mod.status import workspace_status
@@ -76,6 +80,7 @@ class ProxyService:
         self._key_announcer = key_announcer or LocalKeyInvalidation()
         self._redis: RedisClient | None = None
         self._clickhouse: ClickHouseClient | None = None
+        self._latency: LatencyRecorder | None = None
         self._events: EventEmitter | None = None
         self._motor_client: MotorClient | None = None
         self._cortex_client: CortexClient | None = None
@@ -124,6 +129,7 @@ class ProxyService:
         await self._cortex_client.connect()
 
         self._build_services()
+        await self._latency.start()
 
     def _build_services(self) -> None:
         """wire the per-domain sub-services from the constructed collaborators.
@@ -133,6 +139,7 @@ class ProxyService:
         """
         if self._entitlements is None:
             self._entitlements = edition.entitlements(self._settings, self._redis)
+        self._latency = LatencyRecorder(self._redis)
         metric_routes = MetricRouteCache(self._redis.client, self._settings)
         loop_routes = LoopRouteCache(self._redis.client, self._settings)
         self._loop_service = LoopService(redis=self._redis, routes=loop_routes)
@@ -262,6 +269,8 @@ class ProxyService:
             await self._cortex_client.close()
         if self._events:
             await self._events.stop()
+        if self._latency:
+            await self._latency.stop()
         if self._redis:
             await self._redis.close()
         if self._clickhouse:
@@ -830,6 +839,14 @@ class ProxyService:
             return await self._cortex_client.health()
         except Exception:  # noqa
             return False
+
+    def record_answer(self, tenant_id: str, seconds: float) -> None:
+        self._latency.record(tenant_id, LatencySeries.ANSWER, seconds)
+
+    async def latency(self, tenant_id: str, minutes: int) -> WorkspaceLatency:
+        return workspace_latency(
+            minutes, await self._redis.latencies(tenant_id, minutes)
+        )
 
     async def status(self) -> WorkspaceStatus:
         storage, deciding, learning = await asyncio.gather(

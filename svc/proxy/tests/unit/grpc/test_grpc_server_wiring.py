@@ -61,3 +61,34 @@ async def test_no_auth_service_is_served(served):
         await call(b"")
 
     assert caught.value.code() == grpc.StatusCode.UNIMPLEMENTED
+
+
+async def test_a_live_select_is_timed_for_its_workspace(served):
+    served.proxy_service.select_loop.return_value = {
+        "option": {"key": "a", "name": "A", "config": {}},
+        "request_id": "r1",
+        "reason": "live",
+        "metric": "purchase",
+        "window_seconds": 60,
+    }
+    stub = loop_pb2_grpc.LoopServiceStub(served.channel)
+
+    await stub.Select(loop_pb2.SelectRequest(loop="checkout"))
+
+    (tenant_id, seconds), _ = served.proxy_service.record_answer.call_args
+    assert tenant_id == "dev-tenant"
+    assert seconds > 0
+
+
+async def test_a_select_qbrix_failed_is_timed_and_a_callers_error_is_not(served):
+    stub = loop_pb2_grpc.LoopServiceStub(served.channel)
+
+    served.proxy_service.select_loop.side_effect = LoopNotFoundError("checkout")
+    with pytest.raises(grpc.aio.AioRpcError):
+        await stub.Select(loop_pb2.SelectRequest(loop="checkout"))
+    served.proxy_service.record_answer.assert_not_called()
+
+    served.proxy_service.select_loop.side_effect = RuntimeError("motor")
+    with pytest.raises(grpc.aio.AioRpcError):
+        await stub.Select(loop_pb2.SelectRequest(loop="checkout"))
+    served.proxy_service.record_answer.assert_called_once()

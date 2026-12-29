@@ -85,6 +85,10 @@ low-latency while parameter updates are eventually consistent.
 - The hot path: arm selection only. Stateless and horizontally scalable.
 - Reads parameters from Redis through a TTL cache (cachebox), so allocation moves
   on cache refresh, not per request.
+- Select latency is counted in memory and added to Redis every few seconds
+  (`LatencyRecorder`, `qbrixstore/redis/latency.py`), never per request: motor
+  times its decision, the proxy its whole answer (`select_timing.py`, outermost
+  on both transports).
 
 **cortex** (`svc/cortex`): gRPC 50052
 - Runs the **sealer** (`sealer.py`, rules in `seal.py`), how loops learn, and
@@ -149,7 +153,7 @@ or, with the plugin deleted, to `src/lib/edition-core`.
 | Prefix | Description |
 |--------|-------------|
 | `/api/auth` | login, register, profile, API keys, workspace, invites, roles, `/config` (unauthenticated) |
-| `/api/v1/runtime` | service health, `/status` |
+| `/api/v1/runtime` | service health, `/status`, `/latency` |
 | `/api/v1/metrics`, `/api/v1/engines` | metrics, and the engines a loop can run |
 | `/api/v1/loops` | loop CRUD, lifecycle, cycles, edits, history, results |
 | `/api/v1/select`, `/api/v1/outcome`, `/api/v1/track` | the request path |

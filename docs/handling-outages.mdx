@@ -64,6 +64,7 @@ Learning normally trails your traffic by a few seconds. It falls further behind 
 | `GET /ping` on port `8123` | ClickHouse | The ledger can be written and read |
 | `pg_isready` | Postgres | The console, keys and changes have their store |
 | `lag_ms` in `qbrix:ledger:progress` | Redis | How far learning trails. Alert when it grows past a few minutes, or when the key is missing |
+| `answering.p99_ms` from `GET /api/v1/runtime/latency` | The API, signed in | How long selects take inside qbrix. See [the install](/docs/api-reference#the-install) |
 | Error logs | Every service | `failed to publish`, the ledger falling behind, or the analytics writer's queue over half its cap |
 
 Set `LOG_FORMAT=json` for logs your tools can parse, or `SENTRY_DSN` to send errors to Sentry (see [configuration](/docs/configuration#every-service)).

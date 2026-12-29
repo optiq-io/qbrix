@@ -229,6 +229,21 @@ def report(client: ProxyClient, loops: list[LoopRun]) -> None:
         )
     except ProxyError as e:
         print(f"\nlearning status unavailable: {e}")
+    try:
+        latency = client.latency(minutes=5)
+        print("\ninside qbrix, last 5 minutes (ms):")
+        for name, timing in (
+            ("answering", latency["answering"]),
+            ("deciding", latency["deciding"]["without_context"]),
+            ("deciding with context", latency["deciding"]["with_context"]),
+        ):
+            if timing["count"]:
+                print(
+                    f"  {name:<22} p50 {timing['p50_ms']}, p95 {timing['p95_ms']}, "
+                    f"p99 {timing['p99_ms']} over {timing['count']}"
+                )
+    except ProxyError as e:
+        print(f"\nlatency unavailable: {e}")
 
 
 def retire_all(client: ProxyClient, loops: list[LoopRun]) -> None:
