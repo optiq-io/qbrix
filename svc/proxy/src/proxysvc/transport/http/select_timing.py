@@ -16,9 +16,10 @@ from proxysvc.transport.http.router.select import get_proxy_service
 
 class SelectTimingMiddleware:
     """times a live loop's select from its arrival to the last byte of its
-    answer, sign-in and rate limit included, so it goes outermost. a select
-    qbrix failed counts too, because a timeout is the slowest answer there
-    is; the caller's own errors don't."""
+    answer, sign-in and rate limit included, so it goes outermost. waiting
+    for the caller to send the body is left out. a select qbrix failed counts
+    too, because a timeout is the slowest answer there is; the caller's own
+    errors don't."""
 
     def __init__(self, app: ASGIApp) -> None:
         self._app = app
@@ -35,6 +36,18 @@ class SelectTimingMiddleware:
         started = time.perf_counter()
         state = scope.setdefault("state", {})
         status = 0
+        uploading = True
+        waited = 0.0
+
+        async def timed_receive() -> Message:
+            nonlocal uploading, waited
+            if not uploading:
+                return await receive()
+            asked = time.perf_counter()
+            message = await receive()
+            waited += time.perf_counter() - asked
+            uploading = message.get("more_body", False)
+            return message
 
         async def timed_send(message: Message) -> None:
             nonlocal status
@@ -48,7 +61,7 @@ class SelectTimingMiddleware:
                 live = state.get("select_reason") == LoopSelectReason.LIVE.value
                 if tenant_id and (live or status >= 500):
                     get_proxy_service().record_answer(
-                        tenant_id, time.perf_counter() - started
+                        tenant_id, time.perf_counter() - started - waited
                     )
 
-        await self._app(scope, receive, timed_send)
+        await self._app(scope, timed_receive, timed_send)

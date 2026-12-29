@@ -10,19 +10,12 @@ from motorsvc.cache import MotorCache
 from motorsvc.config import MotorSettings
 from motorsvc.param_backend import RedisBackedInMemoryParamBackend
 from motorsvc.agent_factory import AgentFactory
-from motorsvc.agent_factory import PROTOCOL_MAP
 
 logger = get_logger(__name__)
 
 
 class CycleNotFoundError(LookupError):
     pass
-
-
-def _series(policy: str) -> LatencySeries:
-    if PROTOCOL_MAP[policy].category == "contextual":
-        return LatencySeries.DECIDE_CONTEXT
-    return LatencySeries.DECIDE
 
 
 class MotorService:
@@ -66,15 +59,25 @@ class MotorService:
         context_vector: list[float],
         context_metadata: dict,
     ) -> dict:
+        """a decision that failed, or that the proxy stopped waiting for, is
+        timed too: it is the slowest there is. only a cycle whose engine
+        learns from context is sent a vector."""
         started = time.perf_counter()
-        choice = await self._select(
-            tenant_id, experiment_id, context_id, context_vector, context_metadata
-        )
-        if self._latency is not None:
-            self._latency.record(
-                tenant_id, _series(choice["policy"]), time.perf_counter() - started
+        try:
+            return await self._select(
+                tenant_id, experiment_id, context_id, context_vector, context_metadata
             )
-        return choice
+        finally:
+            if self._latency is not None:
+                self._latency.record(
+                    tenant_id,
+                    (
+                        LatencySeries.DECIDE_CONTEXT
+                        if context_vector
+                        else LatencySeries.DECIDE
+                    ),
+                    time.perf_counter() - started,
+                )
 
     async def _select(
         self,

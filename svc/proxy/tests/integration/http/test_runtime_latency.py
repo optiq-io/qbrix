@@ -8,6 +8,8 @@ invariants verified:
 
 from __future__ import annotations
 
+import asyncio
+import json
 from unittest.mock import AsyncMock
 
 import pytest
@@ -77,6 +79,21 @@ async def test_a_failed_select_is_timed(wired_app, client, live):
     assert await _select(client, live) >= 500
 
     assert (await _latency(wired_app, client))["answering"]["count"] == 1
+
+
+async def test_waiting_for_the_callers_body_is_not_timed(wired_app, client, live):
+    async def slow_body():
+        await asyncio.sleep(0.3)
+        yield json.dumps({"loop": live, "context": {"unit": "unit-1"}}).encode()
+
+    resp = await client.post(
+        "/api/v1/select",
+        content=slow_body(),
+        headers={"content-type": "application/json"},
+    )
+    assert resp.status_code == 200
+
+    assert (await _latency(wired_app, client))["answering"]["p99_ms"] < 250
 
 
 async def test_a_fallback_and_a_callers_error_are_not(wired_app, client, draft):

@@ -578,7 +578,7 @@ See [how far learning is behind](/docs/handling-outages#how-far-learning-is-behi
 
 <Endpoint method="GET" path="/api/v1/runtime/latency" description="How long your workspace's selects on live loops took inside qbrix, over the last minutes" />
 
-`minutes` sets how far back to look, from 1 to 60. The default is 5.
+`minutes` sets how far back to look, from 1 to 60. The default is 5. The current minute so far counts on top.
 
 ```json
 {
@@ -594,7 +594,7 @@ See [how far learning is behind](/docs/handling-outages#how-far-learning-is-behi
 - `answering` is the whole answer, from the request reaching the API to its last byte sent. It includes checking the key and the rate limit. It counts live loops' answers and selects qbrix failed.
 - `deciding` is the part the loop's engine takes. qbrix times engines that learn from context apart from the others.
 
-A percentile is at most 10% above the measured time, and never below it. Counts from every replica add up, and take a few seconds to show. The network between your app and qbrix isn't included, nor is the time a request waits before an overloaded API picks it up, so measure those in your app.
+A percentile is at most 10% above the measured time, and never below it. Counts from every replica add up, and take a few seconds to show. The network between your app and qbrix isn't included, nor is waiting for your app to send the request body, or the time a request waits before an overloaded API picks it up, so measure those in your app.
 
 `GET /health` and `GET /api/health` answer `{"status": "healthy"}` without signing in, and check nothing behind the API. `GET /info` answers the install's version without signing in. Point a load balancer at them; see [what to point a monitor at](/docs/handling-outages#what-to-point-a-monitor-at).
 

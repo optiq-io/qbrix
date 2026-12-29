@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import asyncio
+from unittest.mock import AsyncMock
 
 import pytest
 
+from qbrixstore.redis import latency as latency_module
 from qbrixstore.redis.client import RedisClient
 from qbrixstore.redis.latency import LATENCY_TTL_SEC
 from qbrixstore.redis.latency import Latency
@@ -72,9 +74,9 @@ async def test_replicas_add_up_and_tenants_stay_apart(store):
 @pytest.mark.integration
 async def test_only_the_window_is_read_and_minutes_expire(store):
     for minute in (NOW - 5, NOW - 1, NOW):
-        await store.add_latency({(TENANT, LatencySeries.DECIDE, 80): 3}, minute)
+        await store.add_latency({(TENANT, LatencySeries.DECIDE, minute, 80): 3})
 
-    found = await store.latencies(TENANT, window_minutes=2, now_minute=NOW)
+    found = await store.latencies(TENANT, window_minutes=1, now_minute=NOW)
 
     assert found[LatencySeries.DECIDE].count == 6
     ttl = await store.client.ttl(f"qbrix:tenant:{TENANT}:latency:decide:{NOW}")
@@ -103,3 +105,34 @@ async def test_a_redis_that_refuses_the_write_stops_nothing():
     await asyncio.sleep(0.05)
     assert not recorder._task.done()
     await recorder.stop()
+
+
+async def _never(*_, **__):
+    await asyncio.Event().wait()
+
+
+@pytest.mark.unit
+async def test_a_write_redis_never_answers_is_given_up(monkeypatch):
+    monkeypatch.setattr(latency_module, "FLUSH_TIMEOUT_SEC", 0.01)
+    store = AsyncMock()
+    store.add_latency.side_effect = _never
+    recorder = LatencyRecorder(store)
+    recorder.record(TENANT, LatencySeries.ANSWER, 0.004)
+
+    await asyncio.wait_for(recorder.flush(), 1)
+
+    store.add_latency.assert_called_once()
+
+
+@pytest.mark.unit
+async def test_a_late_flush_keeps_the_minute_a_call_was_made_in(monkeypatch):
+    store = AsyncMock()
+    recorder = LatencyRecorder(store)
+    monkeypatch.setattr(latency_module.time, "time", lambda: NOW * 60)
+    recorder.record(TENANT, LatencySeries.ANSWER, 0.004)
+    monkeypatch.setattr(latency_module.time, "time", lambda: (NOW + 9) * 60)
+
+    await recorder.flush()
+
+    ((_, _, minute, _),) = store.add_latency.call_args.args[0]
+    assert minute == NOW

@@ -1,22 +1,25 @@
 from __future__ import annotations
 
+import asyncio
 import time
 
 import grpc
 
 from qbrixstore.redis import LoopSelectReason
+from qbrixstore.redis import SelectOutcome
 
+from proxysvc.mod.loop.select import classify
 from proxysvc.service import ProxyService
 from proxysvc.transport.grpc.auth.context import get_grpc_auth_context
 
 SELECT_METHOD = "/qbrix.loop.LoopService/Select"
 
-_FAILED = frozenset({grpc.StatusCode.INTERNAL, grpc.StatusCode.UNAVAILABLE})
-
 
 class SelectTimingInterceptor(grpc.aio.ServerInterceptor):
     """times a live loop's select over grpc, as SelectTimingMiddleware does over
-    http. outermost, so sign-in and the rate limit are included."""
+    http. outside sign-in, so that is included, and inside the exception
+    interceptor, whose status codes no longer say whose failure it was. a
+    call the client stopped waiting for counts with the time it had taken."""
 
     def __init__(self, service: ProxyService):
         self._service = service
@@ -25,22 +28,31 @@ class SelectTimingInterceptor(grpc.aio.ServerInterceptor):
         if handler_call_details.method != SELECT_METHOD:
             return await continuation(handler_call_details)
 
-        started = time.perf_counter()
+        arrived = time.perf_counter()
         handler = await continuation(handler_call_details)
         if handler is None:
             return handler
+        # the message is read after this returns, at the caller's pace.
+        signing_in = time.perf_counter() - arrived
 
         async def timed(request, context):
-            live = False
+            started = time.perf_counter()
+            counted = False
             try:
                 response = await handler.unary_unary(request, context)
-                live = response.reason == LoopSelectReason.LIVE.value
+                counted = response.reason == LoopSelectReason.LIVE.value
                 return response
+            except asyncio.CancelledError:
+                counted = True
+                raise
+            except Exception as e:
+                counted = classify(e)[0] is SelectOutcome.ERROR
+                raise
             finally:
                 auth = get_grpc_auth_context()
-                if auth is not None and (live or context.code() in _FAILED):
+                if counted and auth is not None:
                     self._service.record_answer(
-                        auth.tenant_id, time.perf_counter() - started
+                        auth.tenant_id, signing_in + time.perf_counter() - started
                     )
 
         return grpc.unary_unary_rpc_method_handler(

@@ -7,6 +7,7 @@ server `proxysvc.cli` actually builds, over a real channel.
 
 from __future__ import annotations
 
+import asyncio
 import socket
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
@@ -19,6 +20,7 @@ from qbrixproto import loop_pb2
 from qbrixproto import loop_pb2_grpc
 
 from proxysvc.cli import build_grpc_server
+from proxysvc.core.error import CycleNotFoundError
 from proxysvc.core.error import LoopNotFoundError
 
 
@@ -80,15 +82,39 @@ async def test_a_live_select_is_timed_for_its_workspace(served):
     assert seconds > 0
 
 
-async def test_a_select_qbrix_failed_is_timed_and_a_callers_error_is_not(served):
+@pytest.mark.parametrize(
+    "error,counted",
+    [
+        (LoopNotFoundError("checkout"), False),
+        (CycleNotFoundError("cycle-1"), True),
+        (RuntimeError("motor"), True),
+    ],
+)
+async def test_a_failed_select_is_timed_when_the_failure_is_qbrixs(
+    served, error, counted
+):
+    served.proxy_service.select_loop.side_effect = error
     stub = loop_pb2_grpc.LoopServiceStub(served.channel)
 
-    served.proxy_service.select_loop.side_effect = LoopNotFoundError("checkout")
     with pytest.raises(grpc.aio.AioRpcError):
         await stub.Select(loop_pb2.SelectRequest(loop="checkout"))
-    served.proxy_service.record_answer.assert_not_called()
 
-    served.proxy_service.select_loop.side_effect = RuntimeError("motor")
+    assert served.proxy_service.record_answer.called is counted
+
+
+async def _never(*_, **__):
+    await asyncio.Event().wait()
+
+
+async def test_a_select_past_the_clients_deadline_is_timed(served):
+    recorded = asyncio.Event()
+    served.proxy_service.record_answer.side_effect = lambda *_: recorded.set()
+    served.proxy_service.select_loop.side_effect = _never
+    stub = loop_pb2_grpc.LoopServiceStub(served.channel)
+
     with pytest.raises(grpc.aio.AioRpcError):
-        await stub.Select(loop_pb2.SelectRequest(loop="checkout"))
-    served.proxy_service.record_answer.assert_called_once()
+        await stub.Select(loop_pb2.SelectRequest(loop="checkout"), timeout=0.1)
+
+    await asyncio.wait_for(recorded.wait(), 2)
+    (_, seconds), _ = served.proxy_service.record_answer.call_args
+    assert seconds > 0.05

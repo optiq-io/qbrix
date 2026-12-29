@@ -37,6 +37,7 @@ from qbrixstore.redis.health import SelectOutcome
 from qbrixstore.redis.latency import LATENCY_TTL_SEC
 from qbrixstore.redis.latency import Latency
 from qbrixstore.redis.latency import LatencySeries
+from qbrixstore.redis.latency import LatencySlot
 from qbrixstore.redis.milestone import MilestoneCycle
 from qbrixstore.redis.milestone import MilestoneState
 from qbrixstore.stream import topology
@@ -652,14 +653,11 @@ class RedisClient:
     def _latency_key(tenant_id: str, series: LatencySeries, minute: int) -> str:
         return f"qbrix:tenant:{tenant_id}:latency:{series.value}:{minute}"
 
-    async def add_latency(
-        self, counts: Mapping[tuple[str, LatencySeries, int], int], minute: int
-    ) -> None:
-        """add a replica's counts, keyed by tenant, series and bucket, to the
-        minute's, in one round trip."""
+    async def add_latency(self, counts: Mapping[LatencySlot, int]) -> None:
+        """add a replica's counts to every replica's, in one round trip."""
         pipe = self.client.pipeline(transaction=False)
         keys = set()
-        for (tenant_id, series, bucket), count in counts.items():
+        for (tenant_id, series, minute, bucket), count in counts.items():
             key = self._latency_key(tenant_id, series, minute)
             keys.add(key)
             # noinspection PyAsyncCall
@@ -672,14 +670,14 @@ class RedisClient:
     async def latencies(
         self, tenant_id: str, window_minutes: int, now_minute: int | None = None
     ) -> dict[LatencySeries, Latency]:
-        """each series over the last ``window_minutes`` minutes, the current
-        one included, across every replica."""
+        """each series over the last ``window_minutes`` whole minutes and the
+        current one so far, across every replica."""
         if now_minute is None:
             now_minute = int(time.time()) // 60
         slots = [
             (series, minute)
             for series in LatencySeries
-            for minute in range(now_minute - window_minutes + 1, now_minute + 1)
+            for minute in range(now_minute - window_minutes, now_minute + 1)
         ]
         pipe = self.client.pipeline(transaction=False)
         for series, minute in slots:

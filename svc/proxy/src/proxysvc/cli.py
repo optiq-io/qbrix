@@ -38,8 +38,8 @@ def build_grpc_server(
     server = build_server(
         settings,
         interceptors=[
-            SelectTimingInterceptor(runtime.proxy_service),
             ExceptionInterceptor(),
+            SelectTimingInterceptor(runtime.proxy_service),
             AuthInterceptor(settings),
         ],
     )

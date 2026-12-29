@@ -1,3 +1,5 @@
+import asyncio
+
 import pytest
 from unittest.mock import AsyncMock
 from unittest.mock import Mock
@@ -345,20 +347,17 @@ class TestMotorServiceHealth:
 
 class TestMotorServiceLatency:
     @pytest.mark.parametrize(
-        "policy,series",
-        [
-            ("BetaTSPolicy", LatencySeries.DECIDE),
-            ("LinUCBPolicy", LatencySeries.DECIDE_CONTEXT),
-        ],
+        "vector,series",
+        [([], LatencySeries.DECIDE), ([0.5], LatencySeries.DECIDE_CONTEXT)],
     )
-    async def test_a_decision_is_timed_by_whether_its_engine_uses_context(
-        self, tenant_id, motor_settings, policy, series
+    async def test_a_decision_is_timed_by_whether_it_uses_context(
+        self, tenant_id, motor_settings, vector, series
     ):
         service = MotorService(motor_settings)
         service._latency = Mock()
-        service._select = AsyncMock(return_value={"arm": {}, "policy": policy})
+        service._select = AsyncMock(return_value={})
 
-        await service.select(tenant_id, "cycle-1", "unit-1", [], {})
+        await service.select(tenant_id, "cycle-1", "unit-1", vector, {})
 
         ((tenant, recorded, seconds),) = [
             call.args for call in service._latency.record.call_args_list
@@ -366,12 +365,14 @@ class TestMotorServiceLatency:
         assert (tenant, recorded) == (tenant_id, series)
         assert seconds > 0
 
-    async def test_a_failed_decision_is_not_timed(self, tenant_id, motor_settings):
+    async def test_a_decision_the_proxy_stopped_waiting_for_is_timed(
+        self, tenant_id, motor_settings
+    ):
         service = MotorService(motor_settings)
         service._latency = Mock()
-        service._select = AsyncMock(side_effect=CycleNotFoundError("cycle-1"))
+        service._select = AsyncMock(side_effect=asyncio.CancelledError)
 
-        with pytest.raises(CycleNotFoundError):
+        with pytest.raises(asyncio.CancelledError):
             await service.select(tenant_id, "cycle-1", "unit-1", [], {})
 
-        service._latency.record.assert_not_called()
+        service._latency.record.assert_called_once()
