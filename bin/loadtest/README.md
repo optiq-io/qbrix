@@ -114,4 +114,4 @@ A key takes about 100 selects a second, and a `429` counts as a fallback. So the
 
 ## Reports
 
-Measured runs are in [`report/`](report/). They are laptop numbers for comparing runs and finding limits, not figures to publish. To get the raw numbers, run the load test yourself.
+Measured runs are in [`report/`](report/). [2026-12-30](report/2026-12-30.md) ran on Kubernetes with the load generator on its own machine, and it says which of its figures you can quote. [2026-12-18](report/2026-12-18.md) ran on a laptop, for comparing runs and finding limits, so don't publish its figures. To get the raw numbers, run the load test yourself.
