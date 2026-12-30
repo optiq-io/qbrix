@@ -83,6 +83,9 @@ class ProxySettings(
     # http settings
     http_host: str = "0.0.0.0"
     http_port: int = 8080
+    # longer than a load balancer's idle timeout (alb 60s), so the balancer
+    # closes an idle connection first and never reuses one the proxy dropped
+    http_keep_alive_sec: int = Field(default=75, gt=0)
 
     ee_enabled: bool = False
 

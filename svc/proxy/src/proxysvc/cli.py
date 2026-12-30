@@ -121,6 +121,7 @@ def build_http_server(settings: ProxySettings, runtime: ProxyRuntime) -> uvicorn
             app,
             host=settings.http_host,
             port=settings.http_port,
+            timeout_keep_alive=settings.http_keep_alive_sec,
             log_level="warning",
             timeout_graceful_shutdown=settings.shutdown_grace_sec,
         )

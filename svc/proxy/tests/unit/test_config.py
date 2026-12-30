@@ -1,8 +1,11 @@
 from __future__ import annotations
 
+from unittest.mock import MagicMock
+
 import pytest
 from pydantic import ValidationError
 
+from proxysvc.cli import build_http_server
 from proxysvc.config import ProxySettings
 
 
@@ -35,6 +38,21 @@ class TestConnectionLimits:
 
         with pytest.raises(ValidationError):
             ProxySettings()
+
+
+class TestHttpKeepAlive:
+
+    def test_outlives_a_load_balancers_idle_timeout_by_default(self, monkeypatch):
+        monkeypatch.delenv("PROXY_HTTP_KEEP_ALIVE_SEC", raising=False)
+
+        assert ProxySettings().http_keep_alive_sec == 75
+
+    def test_reaches_the_http_server(self):
+        settings = ProxySettings(http_keep_alive_sec=600)
+
+        server = build_http_server(settings, MagicMock())
+
+        assert server.config.timeout_keep_alive == 600
 
 
 class TestDerivedKey:
