@@ -277,6 +277,8 @@ def _problem(error: dict) -> str:
     return f"{where}: {error['msg']}" if where else error["msg"]
 
 
+_PHRASES: dict[int, str] = {s.value: s.phrase for s in HTTPStatus}
+
 # codes for the errors starlette and fastapi raise themselves
 _HTTP_ERRORS: dict[int, type[BaseAPIException]] = {
     error.status_code: error
@@ -302,7 +304,7 @@ async def handle_http_exception(request: Request, exc: HTTPException):  # noqa
     )
     error = _HTTP_ERRORS.get(exc.status_code, fallback)
     # a bare status phrase says less than the exception's own wording
-    phrase = HTTPStatus(exc.status_code).phrase
+    phrase = _PHRASES.get(exc.status_code)
     detail = None if exc.detail == phrase else str(exc.detail)
     refused = error(detail)
     log = logger.error if exc.status_code >= 500 else logger.info

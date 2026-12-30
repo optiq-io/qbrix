@@ -124,7 +124,8 @@ class TestRouting:
         assert response.headers["Allow"] == "POST"
 
     @pytest.mark.parametrize(
-        ("status", "code"), [(415, "BAD_REQUEST"), (502, "INTERNAL_ERROR")]
+        ("status", "code"),
+        [(415, "BAD_REQUEST"), (499, "BAD_REQUEST"), (502, "INTERNAL_ERROR")],
     )
     async def test_an_unmapped_status_is_kept(self, wired_app, status, code):
         from proxysvc.transport.http.app import handle_http_exception
