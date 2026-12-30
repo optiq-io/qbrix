@@ -17,6 +17,7 @@ from proxysvc.transport.http.constant import SELECT_PATH
 from proxysvc.transport.http.constant import TRACK_PATH
 from proxysvc.transport.http.exception import BaseAPIException
 from proxysvc.transport.http.exception import ForbiddenException
+from proxysvc.transport.http.exception import InternalServerException
 from proxysvc.transport.http.exception import UnauthorizedException
 from proxysvc.transport.http.exception import RateLimitedException
 from proxysvc.transport.http.exception import InsufficientScopesException
@@ -154,7 +155,7 @@ class AuthMiddleware(BaseHTTPMiddleware):
             logger.error(f"auth middleware error: {str(e)}")
             return JSONResponse(
                 status_code=500,
-                content={"detail": "internal server error"},
+                content=InternalServerException().to_dict(),
             )
 
     def _is_public_path(self, path: str) -> bool:

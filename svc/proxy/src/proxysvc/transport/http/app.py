@@ -1,9 +1,12 @@
 from contextlib import asynccontextmanager
+from http import HTTPStatus
 from importlib.metadata import version
 
 from fastapi import FastAPI
 from fastapi import Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from starlette.exceptions import HTTPException
 
 from qbrixlog import get_logger
 
@@ -32,6 +35,17 @@ from proxysvc.transport.http.router.summary import router as summary_router
 from proxysvc.transport.http.router.track import router as track_router
 from proxysvc.transport.http.router.webhook import router as webhook_router
 from proxysvc.transport.http.exception import BaseAPIException
+from proxysvc.transport.http.exception import BadRequestException
+from proxysvc.transport.http.exception import ConflictException
+from proxysvc.transport.http.exception import ForbiddenException
+from proxysvc.transport.http.exception import InternalServerException
+from proxysvc.transport.http.exception import InvalidRequestException
+from proxysvc.transport.http.exception import MethodNotAllowedException
+from proxysvc.transport.http.exception import NotFoundException
+from proxysvc.transport.http.exception import RateLimitedException
+from proxysvc.transport.http.exception import ServiceUnavailableException
+from proxysvc.transport.http.exception import UnauthorizedException
+from proxysvc.transport.http.exception import UnprocessableEntityException
 from proxysvc.transport.http.exception.schema import ErrorResponse
 
 from proxysvc.transport.http.auth.middleware import AuthMiddleware
@@ -132,7 +146,7 @@ _STANDARD_ERROR_RESPONSES: dict[str, str] = {
 
 def _attach_error_responses(openapi_schema: dict) -> None:
     """register the ErrorResponse schema and reference it from standard 4xx/5xx
-    responses on every documented operation."""
+    responses on every documented operation, and from fastapi's own 422."""
     schemas = openapi_schema["components"].setdefault("schemas", {})
 
     error_schema = ErrorResponse.model_json_schema(
@@ -153,11 +167,20 @@ def _attach_error_responses(openapi_schema: dict) -> None:
             if operation is None:
                 continue
             responses = operation.setdefault("responses", {})
+            if "422" in responses:
+                responses["422"] = {
+                    "description": "unprocessable entity",
+                    "content": error_content,
+                }
             for status_code, description in _STANDARD_ERROR_RESPONSES.items():
                 responses.setdefault(
                     status_code,
                     {"description": description, "content": error_content},
                 )
+
+    # fastapi's validation schemas, which nothing references any more
+    schemas.pop("HTTPValidationError", None)
+    schemas.pop("ValidationError", None)
 
 
 app.openapi = custom_openapi
@@ -219,6 +242,82 @@ async def handle_api_exception(request: Request, exc: BaseAPIException):  # noqa
         status_code=exc.status_code,
         content=exc.to_dict(),
         headers=exc.headers or None,
+    )
+
+
+@app.exception_handler(RequestValidationError)
+async def handle_validation_error(
+    request: Request, exc: RequestValidationError
+):  # noqa
+    # only loc, msg and type: input, ctx and url would send the caller's values back
+    errors = [
+        {
+            "loc": list(error["loc"]),
+            "msg": error["msg"].removeprefix("Value error, "),
+            "type": error["type"],
+        }
+        for error in exc.errors()
+    ]
+    # types only: a loc or msg can name what the caller sent
+    logger.info(
+        "invalid request: %s, path: %s",
+        ", ".join(error["type"] for error in errors),
+        request.url.path,
+    )
+    refused = InvalidRequestException(
+        "; ".join(_problem(error) for error in errors),
+        context={"errors": errors},
+    )
+    return JSONResponse(status_code=refused.status_code, content=refused.to_dict())
+
+
+def _problem(error: dict) -> str:
+    loc = error["loc"][1:] if error["loc"][:1] == ["body"] else error["loc"]
+    where = ".".join(str(part) for part in loc)
+    return f"{where}: {error['msg']}" if where else error["msg"]
+
+
+_PHRASES: dict[int, str] = {s.value: s.phrase for s in HTTPStatus}
+
+# codes for the errors starlette and fastapi raise themselves
+_HTTP_ERRORS: dict[int, type[BaseAPIException]] = {
+    error.status_code: error
+    for error in (
+        BadRequestException,
+        UnauthorizedException,
+        ForbiddenException,
+        NotFoundException,
+        MethodNotAllowedException,
+        ConflictException,
+        UnprocessableEntityException,
+        RateLimitedException,
+        InternalServerException,
+        ServiceUnavailableException,
+    )
+}
+
+
+@app.exception_handler(HTTPException)
+async def handle_http_exception(request: Request, exc: HTTPException):  # noqa
+    fallback = (
+        InternalServerException if exc.status_code >= 500 else BadRequestException
+    )
+    error = _HTTP_ERRORS.get(exc.status_code, fallback)
+    # a bare status phrase says less than the exception's own wording
+    phrase = _PHRASES.get(exc.status_code)
+    detail = None if exc.detail == phrase else str(exc.detail)
+    refused = error(detail)
+    log = logger.error if exc.status_code >= 500 else logger.info
+    log(
+        "http error: %s, status code: %s, path: %s",
+        refused.detail,
+        exc.status_code,
+        request.url.path,
+    )
+    return JSONResponse(
+        status_code=exc.status_code,
+        content=refused.to_dict(),
+        headers=exc.headers,
     )
 
 
