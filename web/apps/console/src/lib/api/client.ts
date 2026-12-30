@@ -79,16 +79,7 @@ async function readError(res: Response, fallback: string): Promise<ApiError> {
   let context: Record<string, unknown> | undefined;
   try {
     const body = await res.json();
-    // fastapi 422 returns detail as an array of pydantic validation errors
-    if (Array.isArray(body.detail)) {
-      detail = body.detail
-        .map((e: { loc?: string[]; msg?: string }) =>
-          e.loc ? `${e.loc.slice(1).join(".")}: ${e.msg}` : (e.msg ?? "validation error"),
-        )
-        .join("; ");
-    } else {
-      detail = typeof body.detail === "string" ? body.detail : detail;
-    }
+    detail = typeof body.detail === "string" ? body.detail : detail;
     code = typeof body.code === "string" ? body.code : undefined;
     context = body.context && typeof body.context === "object" ? body.context : undefined;
   } catch {}

@@ -5,6 +5,7 @@ from proxysvc.transport.http.exception.base import ForbiddenException
 from proxysvc.transport.http.exception.base import NotFoundException
 from proxysvc.transport.http.exception.base import ConflictException
 from proxysvc.transport.http.exception.base import UnprocessableEntityException
+from proxysvc.transport.http.exception.base import MethodNotAllowedException
 from proxysvc.transport.http.exception.base import RateLimitedException
 from proxysvc.transport.http.exception.base import UsageLimitException
 from proxysvc.transport.http.exception.base import InternalServerException
@@ -17,6 +18,7 @@ from proxysvc.transport.http.exception.base import PlanTierRequiredException
 from proxysvc.transport.http.exception.base import EmailNotVerifiedException
 from proxysvc.transport.http.exception.base import SignupClosedException
 from proxysvc.transport.http.exception.base import InvalidIdentityException
+from proxysvc.transport.http.exception.base import InvalidRequestException
 from proxysvc.transport.http.exception.base import InviteLimitException
 from proxysvc.transport.http.exception.base import UserAlreadyExistsException
 from proxysvc.transport.http.exception.base import APIKeyLimitException
@@ -83,6 +85,7 @@ __all__ = [
     "NotFoundException",
     "ConflictException",
     "UnprocessableEntityException",
+    "MethodNotAllowedException",
     "RateLimitedException",
     "UsageLimitException",
     "InternalServerException",
@@ -95,6 +98,7 @@ __all__ = [
     "EmailNotVerifiedException",
     "SignupClosedException",
     "InvalidIdentityException",
+    "InvalidRequestException",
     "InviteLimitException",
     "UserAlreadyExistsException",
     "APIKeyLimitException",

@@ -10,6 +10,7 @@ invariants verified:
 from __future__ import annotations
 
 import inspect
+import json
 
 import pytest
 
@@ -62,6 +63,27 @@ def test_standard_errors_attached_without_clobbering(schema: dict) -> None:
             "$ref": "#/components/schemas/ErrorResponse"
         }
 
-    # existing success + validation responses are preserved
+    # existing success responses are preserved
     assert "200" in responses
     assert "422" in responses
+
+
+def test_validation_errors_use_the_envelope(schema: dict) -> None:
+    refused = [
+        operation["responses"]["422"]
+        for path_item in schema["paths"].values()
+        for operation in path_item.values()
+        if "422" in operation["responses"]
+    ]
+
+    assert refused
+    for response in refused:
+        assert response["content"]["application/json"]["schema"] == {
+            "$ref": "#/components/schemas/ErrorResponse"
+        }
+
+
+def test_fastapi_validation_schemas_are_gone(schema: dict) -> None:
+    assert "HTTPValidationError" not in schema["components"]["schemas"]
+    assert "ValidationError" not in schema["components"]["schemas"]
+    assert "ValidationError" not in json.dumps(schema["paths"])

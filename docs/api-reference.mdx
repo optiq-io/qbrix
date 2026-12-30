@@ -92,18 +92,25 @@ Codes every route can answer:
 | `401` | `UNAUTHORIZED` | No key or token, a key that is wrong or revoked, an expired token, or a deactivated account. The detail says which. |
 | `403` | `FORBIDDEN` | A key sent to a route other than `select`, `outcome` and `track` |
 | `403` | `INSUFFICIENT_SCOPES` | Your role can't call the route |
-| `404` | `NOT_FOUND` | Something the route needed isn't there. Most routes name what: `LOOP_NOT_FOUND`, `METRIC_NOT_FOUND`, `CHANGE_NOT_FOUND`. |
+| `404` | `NOT_FOUND` | Something the route needed isn't there. Most routes name what: `LOOP_NOT_FOUND`, `METRIC_NOT_FOUND`, `CHANGE_NOT_FOUND`. A path no route has answers `NOT_FOUND`. |
+| `405` | `METHOD_NOT_ALLOWED` | The path doesn't take that method |
+| `422` | `INVALID_REQUEST` | The body, query or path doesn't parse |
 | `429` | `RATE_LIMITED` | Too many requests; see [limits](#limits) |
 | `500` | `INTERNAL_ERROR` | qbrix failed. The request's [id](#request-ids) finds it in the logs. |
 | `503` | `SERVICE_UNAVAILABLE` | A service behind the API didn't answer; retry |
 
-qbrix answers a body or query that doesn't parse with `422` and a list of what failed, and no `code`:
+On `INVALID_REQUEST`, `detail` names each field and says what's wrong with it. `context.errors` lists the same failures, each with `loc`, `msg` and `type`. qbrix doesn't copy your input into the errors, though a message can name the field or value it refuses.
 
 ```json
 {
-  "detail": [
-    {"type": "missing", "loc": ["body", "app"], "msg": "Field required", "input": {}}
-  ]
+  "code": "INVALID_REQUEST",
+  "detail": "app: Field required; environment: Field required",
+  "context": {
+    "errors": [
+      {"loc": ["body", "app"], "msg": "Field required", "type": "missing"},
+      {"loc": ["body", "environment"], "msg": "Field required", "type": "missing"}
+    ]
+  }
 }
 ```
 

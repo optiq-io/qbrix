@@ -90,6 +90,14 @@ class UnprocessableEntityException(BaseAPIException):
     code = "UNPROCESSABLE_ENTITY"
 
 
+class MethodNotAllowedException(BaseAPIException):
+    """405 method not allowed - the path exists, but not for this method."""
+
+    status_code = 405
+    detail = "method not allowed"
+    code = "METHOD_NOT_ALLOWED"
+
+
 class RateLimitedException(BaseAPIException):
     """429 too many requests - rate limit exceeded."""
 
@@ -182,6 +190,13 @@ class InvalidIdentityException(UnprocessableEntityException):
 
     detail = "invalid name or slug"
     code = "INVALID_IDENTITY"
+
+
+class InvalidRequestException(UnprocessableEntityException):
+    """a body, query or path that doesn't parse. context lists what failed."""
+
+    detail = "invalid request"
+    code = "INVALID_REQUEST"
 
 
 class InviteLimitException(RateLimitedException):
