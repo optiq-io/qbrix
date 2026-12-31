@@ -3,6 +3,7 @@ import asyncio
 import click
 import grpc
 import uvicorn
+import uvloop
 
 from qbrixlog import configure_logging
 from qbrixlog import get_logger
@@ -213,7 +214,7 @@ def serve_grpc(host: str | None, port: int | None) -> None:
         svc_settings.grpc_host = host
     if port:
         svc_settings.grpc_port = port
-    asyncio.run(_serve_grpc(svc_settings))
+    uvloop.run(_serve_grpc(svc_settings))
 
 
 @cli.command()
@@ -226,7 +227,7 @@ def serve_http(host: str | None, port: int | None) -> None:
         svc_settings.http_host = host
     if port:
         svc_settings.http_port = port
-    asyncio.run(_serve_http(svc_settings))
+    uvloop.run(_serve_http(svc_settings))
 
 
 @cli.command()
@@ -250,7 +251,7 @@ def serve(
         svc_settings.http_host = http_host
     if http_port:
         svc_settings.http_port = http_port
-    asyncio.run(_serve_both(svc_settings))
+    uvloop.run(_serve_both(svc_settings))
 
 
 @cli.command("reset-link")
