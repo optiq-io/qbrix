@@ -71,7 +71,8 @@ resources:
     cpu: "100m"
   limits:
     memory: "512Mi"
-    cpu: "500m"
+    # half a core throttles the proxy from about 100 selects a second
+    cpu: "2000m"
 
 # liveness and readiness probes
 livenessProbe:

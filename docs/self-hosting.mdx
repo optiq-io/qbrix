@@ -140,6 +140,8 @@ For anything beyond a single node, point the chart at managed Postgres, Redis an
 | Analytics writer (`trace`) | Horizontally | Writes are append-only, and the replicas share one consumer group. Give each its own `TRACE_CONSUMER_NAME` |
 | Learning (`cortex`) | **One instance** | It seals decisions and trains each loop in order; two would race on the same learning. Scale it vertically |
 
+Each API pod runs one Python process, so add replicas to take more requests. A larger pod adds little.
+
 ## Your own databases
 
 qbrix runs on managed Postgres, Redis and ClickHouse through configuration alone: the bundled stores are a convenience, not a requirement. Each store has its own connection settings, shared by every service that uses it.
