@@ -16,6 +16,7 @@ from qbrixstore.clickhouse.ledger import DecisionBucket
 from qbrixstore.clickhouse.ledger import DecisionCount
 from qbrixstore.postgres.models import Cycle
 from qbrixstore.postgres.models import Loop
+from qbrixstore.postgres.models import Metric
 from qbrixstore.postgres.session import get_session
 from qbrixstore.redis.client import RedisClient
 from qbrixstore.redis.health import LedgerProgress
@@ -35,6 +36,7 @@ from proxysvc.mod.loop.stat import columns
 from proxysvc.mod.loop.stat import lift
 from proxysvc.mod.loop.stat import option_range
 from proxysvc.mod.loop.stat import step_for
+from proxysvc.mod.metric.repository import MetricRepository
 from proxysvc.mod.safety.read import OPEN_LIMIT
 from proxysvc.mod.safety.read import read_alerts
 
@@ -72,8 +74,18 @@ def _iso(ms: int) -> str:
     return datetime.fromtimestamp(ms / 1000, tz=timezone.utc).isoformat()
 
 
-def _window_ms(loop: Loop) -> int:
-    return loop.metric.versions[-1].window_sec * 1000
+def _window_ms(metric: Metric, cycle: Cycle) -> int:
+    """the newest window of the meaning the cycle ran on, as of when it
+    ended. metric is the one the cycle ran on."""
+    ran = cycle.metric_version
+    ended = _ms(cycle.ended_at) if cycle.ended_at else None
+    held = [
+        version
+        for version in metric.versions
+        if version.major == ran.major
+        and (ended is None or _ms(version.created_at) <= ended)
+    ]
+    return held[-1].window_sec * 1000
 
 
 def _share_span(
@@ -200,9 +212,16 @@ class LoopResultService:
                 if loop is not None
                 else []
             )
+            cycle = _pick_cycle(loop, cycle_number) if loop is not None else None
+            metric = (
+                await MetricRepository(session, tenant_id).get(
+                    cycle.metric_version.metric_id
+                )
+                if cycle is not None
+                else None
+            )
         if loop is None:
             return None
-        cycle = _pick_cycle(loop, cycle_number)
         progress = await self._redis.ledger_progress()
 
         now = self._clock()
@@ -212,7 +231,7 @@ class LoopResultService:
                 tenant_id, loop.id, RATE_MINUTES, now_minute=now // MINUTE_MS
             ),
             self._health(tenant_id, cycle, progress),
-            self._cycle_results(tenant_id, loop, cycle, period, progress),
+            self._cycle_results(tenant_id, metric, cycle, period, progress),
         )
         return {
             "cycle": cycle_to_dict(cycle) if cycle else None,
@@ -239,7 +258,7 @@ class LoopResultService:
     async def _cycle_results(
         self,
         tenant_id: str,
-        loop: Loop,
+        metric: Metric | None,
         cycle: Cycle | None,
         period: str,
         progress: LedgerProgress | None,
@@ -253,7 +272,7 @@ class LoopResultService:
 
         now = self._clock()
         span, step, cells = _share_span(cycle, PERIODS_MS[period], now)
-        lifted = _lift_span(cycle, _window_ms(loop), now)
+        lifted = _lift_span(cycle, _window_ms(metric, cycle), now)
         cut = progress.complete_up_to_ms if progress else None
         buckets, counts, stats = await asyncio.gather(
             self.read(
@@ -270,7 +289,12 @@ class LoopResultService:
         result = {
             "share": _share_result(cycle, span, step, cells, counts, buckets),
             "lift": (
-                _lift_result(loop.metric.type, cycle.options, stats, *lifted)
+                _lift_result(
+                    metric.type,
+                    cycle.options,
+                    stats,
+                    *lifted,
+                )
                 if lifted
                 else None
             ),
@@ -323,7 +347,7 @@ class LoopResultService:
         lifts = {
             cycle.id: lifted
             for loop, cycle in live
-            if (lifted := _lift_span(cycle, _window_ms(loop), now))
+            if (lifted := _lift_span(cycle, _window_ms(loop.metric, cycle), now))
         }
         counts, stats, recent = await asyncio.gather(
             self.read(
