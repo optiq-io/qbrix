@@ -16,6 +16,7 @@ from qbrixstore.clickhouse.client import ClickHouseClient
 from qbrixstore.clickhouse.migrations import create_tables
 from qbrixstore.config import ClickHouseSettings
 from qbrixstore.event import MilestoneEvent
+from qbrixstore.event.selection import SET_CHANCES
 
 from lib.store.tests.test_event import a_selection
 
@@ -97,7 +98,9 @@ class TestMilestones:
 
 
 class TestTrailingDecisions:
-    def decide(self, ledger, decision_id, option, ledger_ms, opened_ms=None):
+    def decide(
+        self, ledger, decision_id, option, ledger_ms, opened_ms=None, policy="beta_ts"
+    ):
         ledger.insert_selection_events(
             [
                 a_selection(
@@ -109,6 +112,7 @@ class TestTrailingDecisions:
                     arm_index=option,
                     timestamp_ms=opened_ms or ledger_ms,
                     window_ms=DAY,
+                    policy=policy,
                 )
             ],
             ledger_ms=[ledger_ms],
@@ -132,3 +136,11 @@ class TestTrailingDecisions:
         self.decide(ledger, "", 0, NOW - HOUR)
 
         assert ledger.trailing_decisions(NOW - DAY, NOW) == []
+
+    def test_it_leaves_out_decisions_drawn_at_set_chances(self, ledger):
+        self.decide(ledger, "engine", 0, NOW - HOUR)
+        self.decide(ledger, "set", 1, NOW - HOUR, policy=SET_CHANCES)
+
+        rows = ledger.trailing_decisions(NOW - DAY, NOW)
+
+        assert {r.option_index: r.decisions for r in rows} == {0: 1}

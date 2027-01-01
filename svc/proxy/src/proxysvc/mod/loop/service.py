@@ -462,17 +462,24 @@ def _planned(written: _Written, parts: tuple[str, ...], kept: bool) -> dict[str,
     }
 
 
+def _counted(cycle: Cycle) -> str | None:
+    chances = running_chances(cycle)
+    return cycle.id if chances and chances["decisions"] is not None else None
+
+
 @dataclass(frozen=True, slots=True)
 class _Written:
     """a write done in the caller's session: the caller puts its cycle record
     and route once the session commits. started says the record is a new
-    cycle's, not the current one's rewritten."""
+    cycle's, not the current one's rewritten. counted names the cycle it ended
+    whose decisions were still being counted."""
 
     loop: dict[str, Any]
     change: Change
     route: LoopRoute
     record: dict[str, Any] | None
     started: bool = False
+    counted: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -1292,6 +1299,7 @@ class LoopService:
                 tenant_id, written.record["id"], written.record
             )
         await self._routes.put(tenant_id, written.route)
+        await self._forget_count(tenant_id, written.counted)
         return Applied.of(written.loop, written.change)
 
     async def publish_all(self, tenant_id: str, written: list[_Written]) -> None:
@@ -1301,6 +1309,11 @@ class LoopService:
                     tenant_id, step.record["id"], step.record
                 )
             await self._routes.put(tenant_id, step.route)
+            await self._forget_count(tenant_id, step.counted)
+
+    async def _forget_count(self, tenant_id: str, cycle_id: str | None) -> None:
+        if cycle_id is not None:
+            await self._redis.forget_cycle_decisions(tenant_id, cycle_id)
 
     @staticmethod
     async def metric_users(
@@ -1760,6 +1773,7 @@ class LoopService:
         loop.context_schema = context
         now = datetime.now(timezone.utc)
         loop.cycles[-1].ended_at = now
+        counted = _counted(loop.cycles[-1])
         end_controls(loop.cycles[-1], "cycle", now)
         await session.flush()
         _append_cycle(loop, engine, controls)
@@ -1779,7 +1793,14 @@ class LoopService:
             reason=reason,
         )
         await _name_asker(session, loop.cycles[-1], change)
-        return _Written(loop_dict, change, route_of(loop), record, started=True)
+        return _Written(
+            loop_dict,
+            change,
+            route_of(loop),
+            record,
+            started=True,
+            counted=counted,
+        )
 
     async def _transition(
         self,
@@ -1813,9 +1834,11 @@ class LoopService:
             if not await repo.transition(loop.id, from_state=loop.state, **values):
                 loop = await repo.get(loop.id)
                 raise _moved(loop_key, loop.state, refused)
+            counted = None
             if end_cycle:
                 now = datetime.now(timezone.utc)
                 loop.cycles[-1].ended_at = now
+                counted = _counted(loop.cycles[-1])
                 end_controls(loop.cycles[-1], "cycle", now)
                 await session.flush()
             loop = await repo.get(loop.id)
@@ -1835,6 +1858,7 @@ class LoopService:
             if then is not None:
                 await then(session, loop)
         await self._routes.put(tenant_id, route)
+        await self._forget_count(tenant_id, counted)
         return Applied.of(loop_dict, change)
 
     async def end_chances(
@@ -1862,6 +1886,7 @@ class LoopService:
                 return
             if cycle.ended_at is not None or running_chances(cycle) is None:
                 end_controls(cycle, "cycle", now)
+                await self._redis.forget_cycle_decisions(tenant_id, cycle_id)
                 return
             people = await _owner(session, tenant_id, loop)
             before = loop_to_dict(loop, people)

@@ -19,8 +19,8 @@ from datetime import timezone
 
 import pytest
 
-from proxysvc.mod.loop.control import SET_CHANCES
 from proxysvc.mod.loop.watch import CycleWatch
+from qbrixstore.event.selection import SET_CHANCES
 
 from svc.proxy.tests.integration.http.test_loop import _route
 from svc.proxy.tests.integration.http.test_select import TENANT
@@ -305,3 +305,22 @@ class TestEnding:
         ).json()["changes"]
 
         assert "chances" not in [d["field"] for d in changes[0]["diff"]]
+
+    async def test_a_new_cycle_drops_the_count_it_replaced(
+        self, wired_app, api, monkeypatch
+    ):
+        loop = await _loop(wired_app, launch=True)
+        await _started(api, loop, {"options": ALL_URGENCY, "decisions": 100})
+        forgotten = []
+
+        async def forget(tenant_id, cycle_id):
+            forgotten.append(cycle_id)
+
+        monkeypatch.setattr(
+            wired_app.svc.loops._redis, "forget_cycle_decisions", forget
+        )
+        replaced = (await _route(wired_app, loop["key"])).cycle.id
+
+        await _started(api, loop, {"options": ALL_URGENCY, "days": 1})
+
+        assert forgotten == [replaced]

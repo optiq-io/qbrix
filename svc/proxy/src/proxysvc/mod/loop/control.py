@@ -27,7 +27,6 @@ from qbrixstore.postgres.models import Cycle
 from proxysvc.core.error import LoopInvalidError
 
 CHANCES_ENDED = "cycle.chances_ended"
-SET_CHANCES = "set_chances"
 
 MAX_DAYS = 3650
 MAX_DECISIONS = 1_000_000_000_000

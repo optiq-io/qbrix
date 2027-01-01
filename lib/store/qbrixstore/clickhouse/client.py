@@ -28,6 +28,7 @@ from qbrixstore.clickhouse.ledger import UnitEvent
 from qbrixstore.clickhouse.ledger import UnitMatch
 from qbrixstore.event import SelectionEvent
 from qbrixstore.event import MetricEvent
+from qbrixstore.event.selection import SET_CHANCES
 from qbrixstore.event import MilestoneEvent
 from qbrixstore.config import ClickHouseSettings
 
@@ -409,12 +410,12 @@ class ClickHouseClient:
                 max(window_ms) AS window_ms
             FROM selection_events
             WHERE decision_id != ''
-              AND policy != 'set_chances'
+              AND policy != {set_chances:String}
               AND ledger_ms >= {start:Int64}
               AND ledger_ms < {end:Int64}
             GROUP BY tenant_id, loop_id, cycle_id, option_index
             """,
-            {"start": start_ms, "end": end_ms},
+            {"start": start_ms, "end": end_ms, "set_chances": SET_CHANCES},
         )
         return [TrailingCount(**row) for row in rows]
 

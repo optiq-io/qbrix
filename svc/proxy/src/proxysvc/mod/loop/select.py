@@ -13,6 +13,7 @@ from pydantic import ValidationError
 from redis.exceptions import RedisError
 
 from qbrixlog import get_logger
+from qbrixstore.event.selection import SET_CHANCES
 from qbrixstore.event import MilestoneEvent
 from qbrixstore.event import SelectionEvent
 from qbrixstore.event.milestone import FIRST_CALL
@@ -28,7 +29,6 @@ from proxysvc.core.error import DecisionContextError
 from proxysvc.core.error import CycleNotFoundError
 from proxysvc.core.error import LoopNotFoundError
 from proxysvc.core.events import EventEmitter
-from proxysvc.mod.loop.control import SET_CHANCES
 from proxysvc.mod.loop.delivery import Exclusion
 from proxysvc.mod.loop.route import LoopRoute
 from proxysvc.mod.loop.route import LoopRouteCache

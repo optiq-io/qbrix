@@ -6,6 +6,9 @@ from dataclasses import field
 
 from qbrixstore.event.base import Event
 
+# the policy of a decision drawn from chances a person set, not by an engine
+SET_CHANCES = "set_chances"
+
 
 @dataclass
 class SelectionEvent(Event):
