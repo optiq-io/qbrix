@@ -1,5 +1,27 @@
 # Changelog
 
+## [0.6.0](https://github.com/optiq-io/qbrix/compare/v0.5.0...v0.6.0) (2027-01-01)
+
+
+### ⚠ BREAKING CHANGES
+
+* **proxy:** on 422 `detail` is now a string, and the failed fields are in `context.errors`.
+
+### Features
+
+* **proxy:** give invalid requests the same coded error envelope as every other error ([#297](https://github.com/optiq-io/qbrix/issues/297)) ([bf06315](https://github.com/optiq-io/qbrix/commit/bf06315a1ad5e43f715ecba1f85d0b57cf538e76))
+* **runtime:** measure how long selects take inside qbrix ([#295](https://github.com/optiq-io/qbrix/issues/295)) ([d3c8c57](https://github.com/optiq-io/qbrix/commit/d3c8c570417d749df77fd8d662ce8e12b56ffedc))
+
+
+### Bug Fixes
+
+* **proxy:** read an ended cycle's results with the metric it ran on ([#300](https://github.com/optiq-io/qbrix/issues/300)) ([3036f87](https://github.com/optiq-io/qbrix/commit/3036f87bc5ad0cfd737de8967e315e77a94189eb))
+
+
+### Performance Improvements
+
+* **proxy:** serve on uvloop, keep idle connections longer and raise the chart's cpu limit ([#299](https://github.com/optiq-io/qbrix/issues/299)) ([32c7f6e](https://github.com/optiq-io/qbrix/commit/32c7f6e8c03a1fa2679f8eac9725e3b35cbdfd9e))
+
 ## [0.5.0](https://github.com/optiq-io/qbrix/compare/v0.4.0...v0.5.0) (2026-12-24)
 
 
