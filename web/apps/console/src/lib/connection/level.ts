@@ -38,6 +38,7 @@ const GROUPS: { name: string; kinds: KindSpec[] }[] = [
     kinds: [
       { kind: "cycle.start", label: "Start a cycle", doing: "start cycles" },
       { kind: "cycle.reset", label: "Reset a cycle", doing: "reset cycles" },
+      { kind: "cycle.control", label: "Use cycle controls", doing: "use cycle controls" },
     ],
   },
   {

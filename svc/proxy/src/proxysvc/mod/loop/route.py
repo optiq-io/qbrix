@@ -10,6 +10,8 @@ from qbrixstore.postgres.models import Loop
 
 from proxysvc.config import ProxySettings
 from proxysvc.core.cache.layered import TwoTierCache
+from proxysvc.mod.loop.control import running_chances
+from proxysvc.mod.loop.control import until_of
 from proxysvc.mod.loop.delivery import EVERYONE
 from proxysvc.mod.loop.delivery import Delivery
 from proxysvc.mod.loop.delivery import delivery_of
@@ -48,6 +50,31 @@ def _route_cycle(cycle: Cycle) -> RouteCycle:
     )
 
 
+class RouteChances(BaseModel):
+    """the chances a live loop's cycle is drawing with, in option order.
+    until_ms stops them on the clock; counted says its decisions count toward
+    an end."""
+
+    weights: list[float]
+    until_ms: int | None = None
+    counted: bool = False
+
+    def running(self, now_ms: int) -> bool:
+        return self.until_ms is None or now_ms < self.until_ms
+
+
+def _route_chances(cycle: Cycle) -> RouteChances | None:
+    chances = running_chances(cycle)
+    if chances is None:
+        return None
+    until = until_of(chances)
+    return RouteChances(
+        weights=[chances["options"][option["key"]] for option in cycle.options],
+        until_ms=int(until.timestamp() * 1000) if until is not None else None,
+        counted=chances["decisions"] is not None,
+    )
+
+
 class LoopRoute(BaseModel):
     """what select needs to answer for a loop, without reading postgres.
 
@@ -68,6 +95,7 @@ class LoopRoute(BaseModel):
     metric: RouteMetric
     committed: int | None = None
     delivery: Delivery = EVERYONE
+    chances: RouteChances | None = None
 
 
 def route_of(loop: Loop) -> LoopRoute:
@@ -88,6 +116,7 @@ def route_of(loop: Loop) -> LoopRoute:
         fallback=next(o for o in options if o["key"] == loop.fallback_key),
         delivery=delivery_of(loop.delivery),
         metric=route_metric_of(loop.metric),
+        chances=_route_chances(cycle) if cycle else None,
     )
 
 

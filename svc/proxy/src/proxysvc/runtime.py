@@ -12,6 +12,7 @@ from proxysvc.mod.auth import AuthService
 from proxysvc.mod.auth import create_auth_service
 from proxysvc.mod.auth import init_operators
 from proxysvc.mod.loop.upgrade import follow_minors
+from proxysvc.mod.loop.watch import CycleWatch
 from proxysvc.mod.safety.alert import AlertPass
 from proxysvc.mod.safety.watch import SafetyWatch
 from proxysvc.mod.webhook.dispatch import WebhookDispatch
@@ -41,6 +42,7 @@ class ProxyRuntime:
         self._invalidation: TenantInvalidation | None = None
         self._key_invalidation: KeyInvalidation | None = None
         self._safety: SafetyWatch | None = None
+        self._cycles: CycleWatch | None = None
         self._dispatch: WebhookDispatch | None = None
 
     @property
@@ -95,6 +97,8 @@ class ProxyRuntime:
             alerts=AlertPass(self._proxy_service.redis),
         )
         await self._safety.start()
+        self._cycles = CycleWatch(self._proxy_service.redis, self._proxy_service.loops)
+        await self._cycles.start()
         self._dispatch = WebhookDispatch(
             self._proxy_service.redis,
             self._proxy_service.webhooks,
@@ -118,6 +122,8 @@ class ProxyRuntime:
     async def stop(self) -> None:
         if self._dispatch is not None:
             await self._dispatch.stop()
+        if self._cycles is not None:
+            await self._cycles.stop()
         if self._safety is not None:
             await self._safety.stop()
         if self._key_invalidation is not None:

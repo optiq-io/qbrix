@@ -306,7 +306,7 @@ class TestSignIn:
                 "metric.update",
                 "metric.delete",
             ],
-            "ask": ["loop.launch", "cycle.start", "loop.retire"],
+            "ask": ["loop.launch", "cycle.start", "cycle.control", "loop.retire"],
         }
         assert shown.json()["renews"] is False
 

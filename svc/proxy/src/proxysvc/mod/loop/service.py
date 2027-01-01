@@ -45,6 +45,11 @@ from proxysvc.mod.change.note import NOTE_MAX_LENGTH
 from proxysvc.mod.change.repository import ChangeRepository
 from proxysvc.mod.change.undo import Undoing
 from proxysvc.mod.change.undo import is_undoable
+from proxysvc.mod.loop.control import CHANCES_ENDED
+from proxysvc.mod.loop.control import EndedBy
+from proxysvc.mod.loop.control import end_controls
+from proxysvc.mod.loop.control import plan_controls
+from proxysvc.mod.loop.control import running_chances
 from proxysvc.mod.loop.delivery import Delivery
 from proxysvc.mod.loop.delivery import delivery_of
 from proxysvc.mod.loop.edit import UNSET
@@ -241,7 +246,7 @@ def starts_cycle(state: str, engine: str) -> bool:
     return state != "draft" and _learns_from_context(engine)
 
 
-def _append_cycle(loop: Loop, engine: str) -> None:
+def _append_cycle(loop: Loop, engine: str, controls: dict | None = None) -> None:
     pinned = ENGINES.pin(engine)
     number = loop.cycles[-1].number + 1 if loop.cycles else 1
     loop.cycles.append(
@@ -254,8 +259,18 @@ def _append_cycle(loop: Loop, engine: str) -> None:
             context_schema=(
                 loop.context_schema if _learns_from_context(engine) else None
             ),
+            controls=controls,
+            controls_open=controls is not None,
         )
     )
+
+
+async def _name_asker(session: AsyncSession, cycle: Cycle, change: Change) -> None:
+    """keep the change that asked for a cycle's controls, for the entry that
+    records their end to name."""
+    if cycle.controls is not None:
+        cycle.controls = {**cycle.controls, "change_id": change.id}
+        await session.flush()
 
 
 def _check_config(config: dict[str, Any], name: str) -> dict[str, Any]:
@@ -547,7 +562,13 @@ class LoopService:
         return Applied.of(loop_dict, change)
 
     async def launch_loop(
-        self, tenant_id: str, ref: str, *, actor: Actor, reason: str | None = None
+        self,
+        tenant_id: str,
+        ref: str,
+        *,
+        chances: dict[str, Any] | None = None,
+        actor: Actor,
+        reason: str | None = None,
     ) -> Applied | None:
         async with get_session() as session:
             repo = LoopRepository(session, tenant_id)
@@ -560,9 +581,15 @@ class LoopService:
             resolved = resolve_engine(loop.engine, loop.metric, loop.context_schema)
             people = await _owner(session, tenant_id, loop)
             before = loop_to_dict(loop, people)
-            _append_cycle(loop, loop.engine)
+            now = datetime.now(timezone.utc)
+            controls = (
+                plan_controls(chances, [o.key for o in loop.options], now)
+                if chances is not None
+                else None
+            )
+            _append_cycle(loop, loop.engine, controls)
             loop.state = "live"
-            loop.live_since = datetime.now(timezone.utc)
+            loop.live_since = now
             try:
                 loop = await repo.reload(loop)
             except IntegrityError as e:
@@ -581,6 +608,7 @@ class LoopService:
                 after=loop_dict,
                 reason=reason,
             )
+            await _name_asker(session, loop.cycles[-1], change)
         await self._redis.set_experiment(tenant_id, record["id"], record)
         await self._routes.put(tenant_id, route)
         return Applied.of(loop_dict, change)
@@ -1536,16 +1564,24 @@ class LoopService:
         metric: str | None = None,
         context: StagedContext = UNSET,
         fallback: str | None = None,
+        chances: dict[str, Any] | None = None,
         actor: Actor,
         reason: str | None = None,
     ) -> Applied | None:
-        """new options, a new engine, a new metric or a new context, together
-        in one new cycle that learns afresh. the fallback stays if its option
-        does; otherwise it is named."""
-        if options is None and engine is None and metric is None and context is UNSET:
+        """new options, a new engine, a new metric, a new context or set
+        chances, together in one new cycle that learns afresh. the fallback
+        stays if its option does; otherwise it is named."""
+        if (
+            options is None
+            and engine is None
+            and metric is None
+            and context is UNSET
+            and chances is None
+        ):
             raise LoopInvalidError(
                 "a new cycle needs new options, a new engine, a new metric or a "
-                "new context; to learn afresh with the same ones, reset the cycle"
+                "new context, or set chances; to learn afresh with the same ones, "
+                "reset the cycle"
             )
         return await self._new_cycle(
             tenant_id,
@@ -1556,6 +1592,7 @@ class LoopService:
             metric=metric,
             context=_context(context) if context is not UNSET else UNSET,
             fallback=fallback,
+            chances=chances,
             actor=actor,
             reason=reason,
         )
@@ -1589,6 +1626,7 @@ class LoopService:
         metric: str | None,
         context: StagedContext,
         fallback: str | None,
+        chances: dict[str, Any] | None = None,
         actor: Actor,
         reason: str | None,
     ) -> Applied | None:
@@ -1609,6 +1647,7 @@ class LoopService:
                 metric=await _metric(session, tenant_id, metric) if metric else None,
                 fallback=fallback,
                 context=loop.context_schema if context is UNSET else context,
+                chances=chances,
                 actor=actor,
                 reason=reason,
             )
@@ -1626,6 +1665,7 @@ class LoopService:
         metric: Metric | None,
         fallback: str | None,
         context: list[dict[str, Any]] | None,
+        chances: dict[str, Any] | None = None,
         actor: Actor,
         reason: str | None,
     ) -> _Written:
@@ -1650,8 +1690,14 @@ class LoopService:
                 f"options; name one of them as the fallback ({', '.join(keys)})"
             )
         metric = metric or loop.metric
+        controls = (
+            plan_controls(chances, keys, datetime.now(timezone.utc))
+            if chances is not None
+            else None
+        )
         if (
             kind == "cycle.start"
+            and controls is None
             and engine == loop.engine
             and (options is None or _same_options(loop.cycles[-1], options))
             and metric.id == loop.metric_id
@@ -1673,6 +1719,7 @@ class LoopService:
             metric=metric,
             fallback=fallback,
             context=context,
+            controls=controls,
             actor=actor,
             reason=reason,
             refused=refused,
@@ -1691,6 +1738,7 @@ class LoopService:
         metric: Metric,
         fallback: str,
         context: list[dict[str, Any]] | None,
+        controls: dict | None = None,
         actor: Actor,
         reason: str | None,
         refused: str,
@@ -1710,9 +1758,11 @@ class LoopService:
         loop.metric = metric
         loop.fallback_key = fallback
         loop.context_schema = context
-        loop.cycles[-1].ended_at = datetime.now(timezone.utc)
+        now = datetime.now(timezone.utc)
+        loop.cycles[-1].ended_at = now
+        end_controls(loop.cycles[-1], "cycle", now)
         await session.flush()
-        _append_cycle(loop, engine)
+        _append_cycle(loop, engine, controls)
         try:
             loop = await repo.reload(loop)
         except IntegrityError as e:
@@ -1728,6 +1778,7 @@ class LoopService:
             after=loop_dict,
             reason=reason,
         )
+        await _name_asker(session, loop.cycles[-1], change)
         return _Written(loop_dict, change, route_of(loop), record, started=True)
 
     async def _transition(
@@ -1763,7 +1814,9 @@ class LoopService:
                 loop = await repo.get(loop.id)
                 raise _moved(loop_key, loop.state, refused)
             if end_cycle:
-                loop.cycles[-1].ended_at = datetime.now(timezone.utc)
+                now = datetime.now(timezone.utc)
+                loop.cycles[-1].ended_at = now
+                end_controls(loop.cycles[-1], "cycle", now)
                 await session.flush()
             loop = await repo.get(loop.id)
             loop_dict = loop_to_dict(loop, people)
@@ -1783,6 +1836,53 @@ class LoopService:
                 await then(session, loop)
         await self._routes.put(tenant_id, route)
         return Applied.of(loop_dict, change)
+
+    async def end_chances(
+        self,
+        tenant_id: str,
+        loop_id: str,
+        cycle_id: str,
+        ended_by: EndedBy,
+        *,
+        now: datetime,
+    ) -> None:
+        """hand a cycle's set chances over to its engine, recorded as a change
+        by qbrix. nothing happens if they have ended already, and a cycle that
+        is over is only closed."""
+        async with get_session() as session:
+            repo = LoopRepository(session, tenant_id)
+            loop = await repo.get(loop_id)
+            if loop is None or not await repo.transition(
+                loop.id, from_state=loop.state, state=loop.state
+            ):
+                return
+            loop = await repo.get(loop_id)
+            cycle = next((c for c in loop.cycles if c.id == cycle_id), None)
+            if cycle is None:
+                return
+            if cycle.ended_at is not None or running_chances(cycle) is None:
+                end_controls(cycle, "cycle", now)
+                return
+            people = await _owner(session, tenant_id, loop)
+            before = loop_to_dict(loop, people)
+            end_controls(cycle, ended_by, now)
+            loop = await repo.reload(loop)
+            await ChangeRepository(session, tenant_id).record(
+                CHANCES_ENDED,
+                "loop",
+                loop.id,
+                Actor.qbrix(),
+                before=before,
+                after=loop_to_dict(loop, people),
+                evidence={
+                    "ended_by": ended_by,
+                    "asked_by": (cycle.controls or {}).get("change_id"),
+                },
+            )
+            # published before the commit: if it fails, the controls stay open
+            # and the next pass tries again
+            await self._routes.put(tenant_id, route_of(loop))
+        await self._redis.forget_cycle_decisions(tenant_id, cycle_id)
 
     async def delete_loop(
         self,

@@ -42,13 +42,13 @@ The first time the client calls qbrix, it opens your browser to sign in and appr
 | `docs_search` | This install's own docs, in the version it runs, so the code an agent writes matches its API. Give a `query` for the best sections in full, or a `page` by its slug to read one whole with its outline. An answer holds about 5K tokens at most, and each section comes with its link on qbrix.io. |
 | `loop_create` | Creates a draft loop with its options and metric. |
 | `loop_rename` | Renames a loop, in any state. Its key stays, so the code that calls it keeps working. |
-| `loop_launch` | Takes a draft live: its first cycle starts. |
+| `loop_launch` | Takes a draft live: its first cycle starts, with [set chances](/docs/loops#set-chances) if you give them. |
 | `loop_commit` | Commits a live loop to one option: everyone it decides for gets it, and its outcomes keep teaching it. |
 | `loop_reopen` | Reopens a committed loop: live again in the same cycle, with everything it learned. |
 | `loop_retire` | Retires a live, committed or paused loop once its choice has left the product. Apps that still call it get its fallback. |
 | `loop_pause` | Pauses a live or committed loop: everyone gets its fallback until it is resumed. |
 | `loop_resume` | Resumes a paused loop to the state it was paused from. |
-| `cycle_start` | Starts a new cycle of a live or paused loop with new options, a new engine, a new metric or a new context, all in one call. With a context, it asks first if either `cycle_start` or `context_update` does. |
+| `cycle_start` | Starts a new cycle of a live or paused loop with new options, a new engine, a new metric, a new context or [set chances](/docs/loops#set-chances), all in one call. With a context, it asks first if either `cycle_start` or `context_update` does. Chances alone run at the level for [cycle controls](/docs/connections-and-autonomy#changes-that-ask-first); with other changes, the stricter of the two applies. |
 | `cycle_reset` | Starts a new cycle with the same options, engine and fallback, learning afresh. |
 | `delivery_update` | Changes [who a loop decides for](/docs/loops#who-gets-what): its audience, rollout and schedule, and the fallback everyone else gets. Any state but retired. |
 | `context_update` | Declares [what a loop learns from](/docs/loops#what-a-loop-learns-from), and answers with which declared properties the last day's decisions carried. On Leibniz, once launched, it starts a new cycle and asks first like `cycle_start`. Any state but retired. |

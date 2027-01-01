@@ -10,7 +10,10 @@ from typing import Protocol
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from proxysvc.mod.change.repository import ChangeRepository
+from proxysvc.mod.change.service import raised_by
 from proxysvc.mod.change.service import workspace_rows
+from proxysvc.mod.connection.repository import ConnectionRepository
+from proxysvc.mod.connection.service import overrides_of
 from proxysvc.mod.github.mention import mention_entry
 from proxysvc.mod.github.repository import MentionRepository
 from proxysvc.mod.safety.entry import kind_of
@@ -85,6 +88,11 @@ class WaitingSource:
         undone = await repo.kinds_of(
             [change.undoes_id for change in changes if change.undoes_id]
         )
+        connections = ConnectionRepository(session)
+        levels = {}
+        for connection_id in {change.connection_id for change in changes}:
+            found = await connections.get(reader.tenant_id, connection_id)
+            levels[connection_id] = overrides_of(found) if found else {}
         items = []
         for change, row in zip(changes, rows):
             kind = undone.get(change.undoes_id, change.kind)
@@ -96,6 +104,9 @@ class WaitingSource:
                     change=row,
                     asked={
                         "kind": kind,
+                        "raises": list(
+                            raised_by(change, levels[change.connection_id], kind)
+                        ),
                         "count": count,
                         "approved": approved,
                         "since": since.isoformat(),

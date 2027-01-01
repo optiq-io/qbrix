@@ -299,6 +299,14 @@ class ConnectionService:
             await repo.revoke(connection, datetime.now(timezone.utc))
             logger.info(f"connection {connection_id} revoked by user {user_id}")
 
+    async def overrides(self, tenant_id: str, connection_id: str) -> dict[str, str]:
+        """the levels a connection has moved off their defaults."""
+        async with get_session() as session:
+            connection = await ConnectionRepository(session).get(
+                tenant_id, connection_id
+            )
+            return overrides_of(connection) if connection else {}
+
     async def levels(
         self, tenant_id: str, connection_id: str, *, user_id: str, role: str
     ) -> list[dict]:

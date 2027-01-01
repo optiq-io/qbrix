@@ -395,7 +395,8 @@ class ClickHouseClient:
 
     def trailing_decisions(self, start_ms: int, end_ms: int) -> list[TrailingCount]:
         """every cycle's decisions per option that reached the ledger in
-        [start, end), each once."""
+        [start, end), each once. those drawn at set chances are left out: a
+        person chose their split, so they say nothing about who is ahead."""
         rows = self._rows(
             """
             SELECT
@@ -408,6 +409,7 @@ class ClickHouseClient:
                 max(window_ms) AS window_ms
             FROM selection_events
             WHERE decision_id != ''
+              AND policy != 'set_chances'
               AND ledger_ms >= {start:Int64}
               AND ledger_ms < {end:Int64}
             GROUP BY tenant_id, loop_id, cycle_id, option_index

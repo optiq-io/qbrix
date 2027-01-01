@@ -3,8 +3,12 @@ from __future__ import annotations
 from typing import Literal
 from typing import NamedTuple
 
+from proxysvc.mod.loop.control import CHANCES_ENDED
+
 NOTE = "note.add"
 NOTE_KINDS = frozenset({NOTE})
+# changes an undo of an earlier one looks past: they move nothing it restores
+UNDO_LOOKS_PAST = NOTE_KINDS | {CHANCES_ENDED}
 NOTE_MAX_LENGTH = 4000
 
 HistoryShow = Literal["all", "changes", "notes", "github"]

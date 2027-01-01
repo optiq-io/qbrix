@@ -206,11 +206,38 @@ On a draft, the brief also holds the options, the engine and the metric, and cha
 
 ### A new cycle
 
-`cycle_start` over MCP, or `POST /api/v1/loops/{loop}/cycles`, starts a new cycle of a live or paused loop with new options, a new engine, a new metric, a new context, or any of them together. The new cycle pins the metric's newest version, and a metric of any type works: the engine is chosen again for it. The current cycle ends and stays readable. A new cycle can't be undone.
+`cycle_start` over MCP, or `POST /api/v1/loops/{loop}/cycles`, starts a new cycle of a live or paused loop with new options, a new engine, a new metric, a new context, [set chances](#set-chances), or any of them together. The new cycle pins the metric's newest version, and a metric of any type works: the engine is chosen again for it. The current cycle ends and stays readable. A new cycle can't be undone.
 
 A paused loop stays paused in its new cycle. A committed loop is reopened first, and a loop paused from committed is resumed and reopened first, because a new cycle explores again. The one exception is a metric's [new semantic](/docs/metrics-and-outcomes#versions): it starts a new cycle on committed loops too, and they stay committed.
 
 `cycle_reset` over MCP, or `POST /api/v1/loops/{loop}/cycles/reset`, starts a new cycle with the same options, engine and fallback, learning afresh. Reset when what the loop learned is wrong, for example after outcomes were sent broken. It can't be undone either.
+
+### Set chances
+
+You can set each option's chance for a while, for example to give a new option 10% of requests for a week. The engine takes over when the length ends, and it learns from the decisions made meanwhile. A launch and a new cycle both take chances, and chances alone are enough to start a cycle.
+
+```json
+{"chances": {"options": {"control": 70, "urgency": 20, "social-proof": 10}, "days": 7}}
+```
+
+Name every option of the new cycle, with values from 0 to 100 that add up to 100. Give one length:
+
+| Length | Ends |
+|---|---|
+| `days` | That many 24-hour periods after the change applies. |
+| `until` | At a date and time with a time zone. |
+| `decisions` | Once the cycle has made that many live decisions. The count is approximate: expect it to end within about a minute of the number. |
+
+While the chances run:
+
+- **Each request is drawn on its own** for the people the loop [decides for](#who-gets-what). Everyone else gets the fallback.
+- **Pausing doesn't move an end date.** A paused loop makes no decisions, so it doesn't move a count either.
+- **A committed loop serves its option.** Reopen it and the chances run again if they haven't ended.
+- **A new cycle ends them,** whether you start it or reset it.
+
+Chances are what you set. Share is what each option really got, and it can differ, because each request is drawn independently. The loop's page marks the stretch with set chances on the share chart, and history records when they end.
+
+Because chances put a split you chose in front of users, a connection asks its person first by default. See [changes that ask first](/docs/connections-and-autonomy#changes-that-ask-first).
 
 ### Its engine version
 
@@ -394,6 +421,8 @@ curl -X POST $QBRIX_BASE_URL/api/v1/loops/checkout-headline/launch \
   -H "Authorization: Bearer $QBRIX_TOKEN"
 ```
 
+The body is optional. It takes `chances`, to [set chances](#set-chances) from the start, and `reason`.
+
 Response, `200 OK`: the loop, `live`, with its first `cycle`. qbrix refuses a loop that isn't a draft with `409 LOOP_NOT_DRAFT`. Launching can't be undone.
 
 ### Delete a draft
@@ -461,6 +490,7 @@ Response, `200 OK`: the loop, `retired`, with its cycle's `ended_at` set, and `s
 | `metric` | string | The new cycle's metric, by name or id. Its newest version is pinned. |
 | `context` | array | The new cycle's context, as for `PUT /context`. Kept when left out. |
 | `fallback` | string | Kept if its option stays; required when it doesn't. |
+| `chances` | object | [Set chances](#set-chances): `options` and one of `days`, `until` or `decisions`. |
 | `reason` | string | Why, recorded in history. Optional. |
 
 ```json

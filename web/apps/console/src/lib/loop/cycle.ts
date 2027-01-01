@@ -1,5 +1,6 @@
 import { format, isSameDay, isSameMonth } from "date-fns";
 import type { ChangeEntry, CycleStartBody, Loop, LoopCycleDetail, LoopResults } from "@/lib/api/types";
+import { chancesOf } from "./chances";
 import { percent, signedPercent, span } from "./fact";
 import { isFilled, isKey, KEY_RULE, optionKeys, parseConfig, type OptionRow, type RowErrors } from "./new-loop";
 
@@ -73,6 +74,8 @@ export function cycleFacts(cycle: LoopCycleDetail, results: LoopResults | undefi
     { label: "vs even split", value: vs },
     { label: "Decisions", value: COMPACT.format(sum(results, "decisions")) },
   ];
+  const chances = chancesOf(cycle);
+  if (chances) facts.push({ label: "Set chances", value: chances.split });
   const waiting = sum(results, "waiting");
   if (!cycle.ended_at || waiting > 0) facts.push({ label: "Waiting to seal", value: waiting.toLocaleString("en") });
   if (cycle.ended_at) facts.push({ label: "Ended", value: next ? `by cycle ${next}` : "on retiring" });

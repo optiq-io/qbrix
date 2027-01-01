@@ -159,21 +159,27 @@ describe("approveLabel", () => {
 });
 
 describe("raiseLine", () => {
+  it("names each level approving raises", () => {
+    expect(raiseLine("Claude Code", ["cycle.control", "loop.launch"])).toBe(
+      "From now on, let your Claude Code connection use cycle controls and launch loops and tell you after",
+    );
+  });
+
   it("names the connection and what it may then do on its own", () => {
-    expect(raiseLine("Claude Code", "cycle.start")).toBe(
+    expect(raiseLine("Claude Code", ["cycle.start"])).toBe(
       "From now on, let your Claude Code connection start cycles and tell you after",
     );
   });
 
   it("offers nothing for a kind without a level", () => {
-    expect(raiseLine("Claude Code", "loop.delete")).toBeNull();
+    expect(raiseLine("Claude Code", ["loop.delete"])).toBeNull();
   });
 });
 
 describe("askedHint", () => {
   it("counts the asks and the approvals", () => {
-    expect(askedHint({ kind: "cycle.start", count: 2, approved: 1, since: "" })).toBe("Asked 2 times this month; you approved 1.");
-    expect(askedHint({ kind: "cycle.start", count: 1, approved: 0, since: "" })).toBe("Asked 1 time this month; you approved 0.");
+    expect(askedHint({ kind: "cycle.start", raises: [], count: 2, approved: 1, since: "" })).toBe("Asked 2 times this month; you approved 1.");
+    expect(askedHint({ kind: "cycle.start", raises: [], count: 1, approved: 0, since: "" })).toBe("Asked 1 time this month; you approved 0.");
   });
 });
 
@@ -192,6 +198,12 @@ describe("cycleShift", () => {
     cycle: { started_at: new Date(2026, 8, 22).toISOString() },
     share: { options: [{ key: "start_free", share: 0.52 }, { key: "talk_to_sales", share: 0.48 }] },
   } as unknown as LoopResults;
+
+  it("starts the next cycle at its set chances when it asks with them", () => {
+    const options = { start_free: 70, talk_to_sales: 20, annual_first: 10 };
+    const shift = cycleShift(waiting({ after: { ...AFTER, cycle: { number: 3, controls: { chances: { options } } } } }), results);
+    expect(shift?.after.rows.map((row) => row.share)).toEqual([0.7, 0.2, 0.1]);
+  });
 
   it("puts the share now beside the next cycle's even start", () => {
     const shift = cycleShift(waiting(), results);

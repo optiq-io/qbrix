@@ -5,6 +5,7 @@ from qbrixstore.postgres.models import Cycle
 from qbrixstore.postgres.models import Loop
 from qbrixstore.postgres.models import LoopOption
 
+from proxysvc.mod.loop.control import public_controls
 from proxysvc.mod.loop.delivery import delivery_of
 from proxysvc.mod.people import People
 
@@ -31,6 +32,7 @@ def cycle_to_dict(cycle: Cycle) -> dict:
         "engine_version": cycle.engine_version,
         "metric_version": f"{version.major}.{version.minor}",
         "context": cycle.context_schema,
+        "controls": public_controls(cycle.controls),
         "started_at": _stamp(cycle.started_at),
         "ended_at": _stamp(cycle.ended_at),
     }

@@ -22,12 +22,17 @@ class Kind:
     on_loop: bool
 
 
+# no change is recorded with this kind: it is the level a call with cycle
+# controls, such as set chances, is checked against
+CYCLE_CONTROL = "cycle.control"
+
 KINDS: tuple[Kind, ...] = (
     Kind("loop.create", "own", on_loop=False),
     Kind("metric.create", "own", on_loop=False),
     Kind("note.add", "own", on_loop=True),
     Kind("loop.launch", "ask", on_loop=True),
     Kind("cycle.start", "ask", on_loop=True),
+    Kind(CYCLE_CONTROL, "ask", on_loop=True),
     Kind("loop.retire", "ask", on_loop=True),
     Kind("loop.rename", "notify", on_loop=True),
     Kind("brief.update", "notify", on_loop=True),
@@ -51,9 +56,25 @@ NOT_BY_CONNECTIONS = frozenset(
     {
         "loop.delete",
         "engine.minor",
+        "cycle.chances_ended",
         "connection.levels",
     }
 )
+
+
+def checked_against(kind: str, args: Mapping[str, object]) -> tuple[str, ...]:
+    """the kinds whose levels a call of this kind is checked against. it takes
+    the strictest of them."""
+    also = ("context.update",) if kind == "cycle.start" and "context" in args else ()
+    if args.get("chances") is None:
+        return (kind, *also)
+    changes = bool(also) or any(
+        args.get(name) is not None
+        for name in ("options", "engine", "metric", "fallback")
+    )
+    if kind == "cycle.start" and not changes:
+        return (CYCLE_CONTROL,)
+    return (CYCLE_CONTROL, kind, *also)
 
 
 def level_of(kind: str, overrides: Mapping[str, str]) -> Level:

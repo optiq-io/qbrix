@@ -1,6 +1,7 @@
 import { format, isSameDay } from "date-fns";
 import type { ChangeData } from "@qbrix/ui/components/change";
-import type { ChangeEntry, InboxAsked, LoopResults } from "@/lib/api/types";
+import type { ChangeEntry, InboxAsked, LoopCycle, LoopResults } from "@/lib/api/types";
+import { chancesOf } from "../loop/chances";
 import { kindDoing } from "../connection/level";
 import { toChangeData } from "../loop/event";
 
@@ -86,9 +87,9 @@ export function approveLabel(entry: ChangeEntry): string {
 }
 
 /** what approving with the level raised lets the connection do from now on; null for a kind with no level */
-export function raiseLine(client: string, kind: string): string | null {
-  const doing = kindDoing(kind);
-  return doing ? `From now on, let your ${client} connection ${doing} and tell you after` : null;
+export function raiseLine(client: string, kinds: string[]): string | null {
+  const doing = kinds.flatMap((kind) => kindDoing(kind) ?? []);
+  return doing.length > 0 ? `From now on, let your ${client} connection ${doing.join(" and ")} and tell you after` : null;
 }
 
 export function askedHint({ count, approved }: InboxAsked): string {
@@ -113,7 +114,7 @@ export type ShiftRow = { key: string; name: string; share: number | null; added?
 
 export type CycleShift = {
   now: { cycle: string; since: string | null; rows: ShiftRow[] };
-  after: { cycle: string; rows: ShiftRow[] };
+  after: { cycle: string; caption: string; rows: ShiftRow[] };
 };
 
 export function cycleShift(entry: ChangeEntry, results: LoopResults | null | undefined): CycleShift | null {
@@ -124,6 +125,8 @@ export function cycleShift(entry: ChangeEntry, results: LoopResults | null | und
   const after = optionsOf(entry.after);
   const kept = new Set(before.map((option) => option.key));
   const even = after.length > 0 ? 1 / after.length : null;
+  const chances = chancesOf(entry.after?.cycle as Pick<LoopCycle, "controls"> | undefined);
+  const first = (key: string) => (chances ? (chances.options[key] ?? 0) / 100 : even);
   const started = results?.cycle?.started_at ?? null;
   return {
     now: {
@@ -133,7 +136,8 @@ export function cycleShift(entry: ChangeEntry, results: LoopResults | null | und
     },
     after: {
       cycle: cycle.after,
-      rows: after.map((option) => ({ key: option.key, name: option.name, share: even, added: !kept.has(option.key) })),
+      caption: chances ? "set chances" : "even start",
+      rows: after.map((option) => ({ key: option.key, name: option.name, share: first(option.key), added: !kept.has(option.key) })),
     },
   };
 }

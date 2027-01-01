@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import random
 import time
 import uuid
 from datetime import datetime
@@ -27,6 +28,7 @@ from proxysvc.core.error import DecisionContextError
 from proxysvc.core.error import CycleNotFoundError
 from proxysvc.core.error import LoopNotFoundError
 from proxysvc.core.events import EventEmitter
+from proxysvc.mod.loop.control import SET_CHANCES
 from proxysvc.mod.loop.delivery import Exclusion
 from proxysvc.mod.loop.route import LoopRoute
 from proxysvc.mod.loop.route import LoopRouteCache
@@ -139,7 +141,8 @@ _DECIDING = frozenset({"live", "committed"})
 class LoopSelectService:
     """select(loop, context): the fallback for a draft or paused loop, the
     engine's choice from the current cycle for a live one, and the committed
-    option for a committed one, without asking motor. a live or committed
+    option for a committed one, without asking motor. while a cycle's set
+    chances run, a live loop draws from them and doesn't ask motor either. a live or committed
     loop answers the fallback to a request outside its delivery.
 
     only a live or committed answer is a decision: it carries a request_id,
@@ -201,6 +204,11 @@ class LoopSelectService:
             route.cycle.id,
             SelectOutcome.OK,
             window_ms=route.metric.window_ms,
+            count_decision=(
+                reason is LoopSelectReason.LIVE
+                and route.chances is not None
+                and route.chances.counted
+            ),
         )
         self._count_reason(tenant_id, route.id, reason)
         return answer
@@ -261,9 +269,13 @@ class LoopSelectService:
         cycle_id = route.cycle.id
         context = route.cycle.context
         vector = context.encode_lenient(properties) if context is not None else []
+        chances = route.chances
         if reason is LoopSelectReason.COMMITTED:
             index = route.committed
             policy = reason.value
+        elif chances is not None and chances.running(int(time.time() * 1000)):
+            [index] = random.choices(range(len(route.options)), chances.weights)
+            policy = SET_CHANCES
         else:
             choice = await self._motor_client.select(
                 tenant_id, cycle_id, unit, vector, {}
@@ -327,9 +339,12 @@ class LoopSelectService:
         reason: SelectErrorReason | None = None,
         *,
         window_ms: int | None = None,
+        count_decision: bool = False,
     ) -> None:
         self._events.dispatch(
-            self._record_outcome(tenant_id, cycle_id, outcome, reason, window_ms)
+            self._record_outcome(
+                tenant_id, cycle_id, outcome, reason, window_ms, count_decision
+            )
         )
 
     async def _record_reason(
@@ -374,10 +389,16 @@ class LoopSelectService:
         outcome: SelectOutcome,
         reason: SelectErrorReason | None,
         window_ms: int | None,
+        count_decision: bool,
     ) -> None:
         try:
             await self._redis.record_select(
-                tenant_id, cycle_id, outcome, reason, window_ms=window_ms
+                tenant_id,
+                cycle_id,
+                outcome,
+                reason,
+                window_ms=window_ms,
+                count_decision=count_decision,
             )
         except Exception as e:
             logger.warning(f"select health count failed for {cycle_id}: {e}")

@@ -113,6 +113,9 @@ class Learning:
 Train = Callable[[dict | None, Learning], Learning | None]
 StageAck = Callable[[Pipeline], None]
 
+# a total outlives any pause a cycle is likely to sit through; each count renews it
+CYCLE_DECISIONS_TTL_SEC = 400 * 24 * 60 * 60
+
 
 class RedisClient:
     def __init__(self, settings: RedisSettings | None = None):
@@ -445,11 +448,13 @@ class RedisClient:
         reason: SelectErrorReason | None = None,
         minute: int | None = None,
         window_ms: int | None = None,
+        count_decision: bool = False,
     ) -> None:
         """count one select call in its minute bucket, and its reason if any.
 
         with the window of the metric it decides for, an answered call is also
-        counted as one of the cycle's decisions."""
+        counted as one of the cycle's decisions. count_decision adds it to the
+        cycle's total, which a cycle ending after a number of decisions reads."""
         if minute is None:
             minute = int(time.time()) // 60
         keys = [self._select_health_key(tenant_id, experiment_id, minute, outcome)]
@@ -479,7 +484,25 @@ class RedisClient:
             pipe.hincrby(intake, "since_outcome", 1)
             # noinspection PyAsyncCall
             pipe.pexpire(intake, _intake_ttl_ms(window_ms))
+        if count_decision:
+            total = self._decisions_key(tenant_id, experiment_id)
+            # noinspection PyAsyncCall
+            pipe.incr(total)
+            # noinspection PyAsyncCall
+            pipe.expire(total, CYCLE_DECISIONS_TTL_SEC)
         await pipe.execute()
+
+    @staticmethod
+    def _decisions_key(tenant_id: str, experiment_id: str) -> str:
+        return f"qbrix:tenant:{tenant_id}:cycle:{experiment_id}:decisions"
+
+    async def cycle_decisions(self, tenant_id: str, experiment_id: str) -> int:
+        """how many decisions the cycle has counted toward its end."""
+        value = await self.client.get(self._decisions_key(tenant_id, experiment_id))
+        return int(value) if value else 0
+
+    async def forget_cycle_decisions(self, tenant_id: str, experiment_id: str) -> None:
+        await self.client.delete(self._decisions_key(tenant_id, experiment_id))
 
     @staticmethod
     def _intake_key(tenant_id: str, experiment_id: str) -> str:

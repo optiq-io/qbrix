@@ -265,7 +265,21 @@ export interface Pin {
 
 export type LoopState = "draft" | "live" | "committed" | "paused" | "retired";
 
+/** chances set on a cycle, drawn from until they end; then the engine decides */
+export interface SetChances {
+  /** each option's chance in percent, by key */
+  options: Record<string, number>;
+  /** the same chances in option order: "70/20/10" */
+  split: string;
+  days: number | null;
+  until: string | null;
+  decisions: number | null;
+  ended_at: string | null;
+  ended_by: "time" | "decisions" | "cycle" | null;
+}
+
 export interface LoopCycle {
+  controls?: { chances?: SetChances | null } | null;
   id: string;
   number: number;
   engine: string;
@@ -829,6 +843,8 @@ export interface ChangeCounts {
 /** how often a connection asked for a kind of change in the last 30 days, and how many applied */
 export interface InboxAsked {
   kind: string;
+  /** the kinds whose level approving with it raised sets */
+  raises: string[];
   count: number;
   approved: number;
   since: string;

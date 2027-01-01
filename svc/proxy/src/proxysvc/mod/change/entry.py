@@ -20,6 +20,7 @@ from proxysvc.mod.change.serialize import verb_for
 from proxysvc.mod.change.serialize import who_made
 from proxysvc.mod.change.undo import not_undoable_reason
 from proxysvc.mod.change.undo import is_undoable
+from proxysvc.mod.loop.control import chances_split
 from proxysvc.mod.metric.serialize import window_label
 from proxysvc.mod.people import People
 
@@ -152,6 +153,17 @@ def _cycle(snapshot: dict) -> str | None:
     return str(cycle["number"]) if cycle else None
 
 
+def _controls(snapshot: dict) -> dict:
+    return (snapshot.get("cycle") or {}).get("controls") or {}
+
+
+def _running(snapshot: dict) -> dict | None:
+    chances = _controls(snapshot).get("chances")
+    if chances is None or chances["ended_at"] is not None:
+        return None
+    return chances
+
+
 def _engine_version(snapshot: dict) -> str | None:
     cycle = snapshot.get("cycle")
     return cycle["engine_version"] if cycle else None
@@ -201,7 +213,9 @@ def _shape(prop: dict) -> str:
     return "boolean"
 
 
-def diff(before: dict | None, after: dict | None) -> list[dict]:
+def diff(
+    before: dict | None, after: dict | None, *, waiting: bool = False
+) -> list[dict]:
     """what changed, field by field. a change with one side, a create or a
     delete, has nothing to compare."""
     if before is None or after is None:
@@ -226,6 +240,15 @@ def diff(before: dict | None, after: dict | None) -> list[dict]:
         ("semantic", _metric_part(before, "semantic"), _metric_part(after, "semantic"))
     )
     pairs.append(("cycle", _cycle(before), _cycle(after)))
+    old, new = _running(before), _running(after)
+    if old != new:
+        pairs.append(
+            (
+                "chances",
+                chances_split(old) if old else None,
+                chances_split(new, asked=waiting) if new else None,
+            )
+        )
     if switched:
         pairs.append(("engine version", _engine_hold(before), _engine_hold(after)))
     else:
@@ -327,8 +350,20 @@ def pieces(
         _actor_piece(change, people),
         {"kind": "text", "text": f" {verb} "},
         *_target_pieces(target),
-        {"kind": "text", "text": "."},
+        {"kind": "text", "text": f"{_with_chances(change) if count == 1 else ''}."},
     ]
+
+
+def _with_chances(change: Change) -> str:
+    """the chances a launch or a new cycle started with, which its sentence
+    says: they are what that change was for."""
+    if change.kind not in ("loop.launch", "cycle.start"):
+        return ""
+    chances = _controls(change.after or {}).get("chances")
+    if chances is None:
+        return ""
+    asked = change.status in ("waiting", "declined")
+    return f" with chances {chances_split(chances, asked=asked)}"
 
 
 def workspace_entry(
@@ -353,7 +388,11 @@ def workspace_entry(
         "before": oldest.before,
         "after": newest.after,
         "pieces": pieces(newest, target, people, len(changes), undone_kind),
-        "diff": diff(oldest.before, newest.after),
+        "diff": diff(
+            oldest.before,
+            newest.after,
+            waiting=newest.status in ("waiting", "declined"),
+        ),
         "undoable": is_undoable(newest.kind, newest.before, newest.after)
         and newest.status == "applied",
         "not_undoable_reason": not_undoable_reason(

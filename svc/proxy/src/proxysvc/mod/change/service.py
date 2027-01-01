@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections.abc import Mapping
 from collections.abc import Collection
 from dataclasses import replace
 from datetime import datetime
@@ -12,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from qbrixstore.postgres.models import Change
 from qbrixstore.postgres.session import get_session
 
+from proxysvc.core import autonomy
 from proxysvc.core import cursor as pages
 from proxysvc.core.actor import Actor
 from proxysvc.core.actor import Approval
@@ -316,6 +318,22 @@ async def _current_state(
     return None
 
 
+def raised_by(
+    change: Change, overrides: Mapping[str, str], undone_kind: str | None = None
+) -> tuple[str, ...]:
+    """the kinds whose level approving a waiting change with it raised sets:
+    those it was checked against that ask, so none is ever made stricter."""
+    proposal = change.proposal or {}
+    checked = (
+        autonomy.checked_against(change.kind, proposal)
+        if change.kind in ("loop.launch", "cycle.start")
+        else (undone_kind or change.kind,)
+    )
+    return tuple(
+        kind for kind in checked if autonomy.level_of(kind, overrides) == "ask"
+    )
+
+
 class ChangeService:
     """reads the change log, and undoes a change as a new one.
 
@@ -586,10 +604,15 @@ class ChangeService:
             )
 
         if raise_level and not change.agent_id:
+            raised = raised_by(
+                change,
+                await self._connections.overrides(tenant_id, change.connection_id),
+                undone.kind if undone else None,
+            )
             await self._connections.set_levels(
                 tenant_id,
                 change.connection_id,
-                {undone.kind if undone else change.kind: "notify"},
+                {kind: "notify" for kind in raised},
                 actor=actor,
                 role=role,
                 reason=f"raised when approving change {change.id}",
@@ -697,7 +720,13 @@ class ChangeService:
         if kind == "note.add":
             return await loops.add_note(tenant_id, ref, text=args["text"], actor=actor)
         if kind == "loop.launch":
-            return await loops.launch_loop(tenant_id, ref, actor=actor, reason=reason)
+            return await loops.launch_loop(
+                tenant_id,
+                ref,
+                chances=args.get("chances"),
+                actor=actor,
+                reason=reason,
+            )
         if kind == "loop.rename":
             return await loops.rename_loop(
                 tenant_id,
@@ -730,6 +759,7 @@ class ChangeService:
                 metric=args.get("metric"),
                 context=args["context"] if "context" in args else UNSET,
                 fallback=args.get("fallback"),
+                chances=args.get("chances"),
                 actor=actor,
                 reason=reason,
             )

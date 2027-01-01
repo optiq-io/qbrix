@@ -24,6 +24,20 @@ _LOADS = (
 )
 
 
+async def open_controls(
+    session: AsyncSession,
+) -> list[tuple[str, str, str, dict]]:
+    """every cycle, in any workspace, with a control still to end, as its
+    tenant, loop, id and controls."""
+    stmt = (
+        select(Loop.tenant_id, Loop.id, Cycle.id, Cycle.controls)
+        .join(Cycle, Cycle.loop_id == Loop.id)
+        .where(Cycle.controls_open)
+    )
+    response = await session.execute(stmt)
+    return [tuple(row) for row in response.all()]
+
+
 class LoopRepository:
 
     def __init__(self, session: AsyncSession, tenant_id: str):

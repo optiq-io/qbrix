@@ -207,6 +207,7 @@ export function ShareChart({
   caption,
   frozen: paused,
   fadeSince,
+  marked,
   className,
 }: {
   /** the range shown, in ms: the page clamps it to the cycle's start */
@@ -225,6 +226,8 @@ export function ShareChart({
   frozen?: boolean;
   /** columns from here on are drawn faded: what qbrix has warned about since, in ms */
   fadeSince?: number;
+  /** a stretch to underline and name, in ms */
+  marked?: { from: number; to: number; label: string };
   className?: string;
 }) {
   const unreachable = useFrozen();
@@ -308,6 +311,14 @@ export function ShareChart({
     });
   }, [pins, since, first, step, rects, width]);
 
+  const stretch = useMemo(() => {
+    if (!marked || end <= first) return null;
+    const at = (time: number) => (Math.min(Math.max(time, first), end) - first) / (end - first);
+    const left = at(marked.from) * width;
+    const span = at(marked.to) * width - left;
+    return marked.to > first && marked.from < end ? { left, width: Math.max(span, 2) } : null;
+  }, [marked, first, end, width]);
+
   const summary = bands
     .map((band, at) => `${band.name} ${shares ? percent(shares[at]) : "no decisions yet"}`)
     .join(", ");
@@ -365,6 +376,18 @@ export function ShareChart({
               </div>
             )}
           </div>
+
+          {marked && stretch && width > 0 && (
+            <div className="relative h-5">
+              <span className="absolute top-0 h-0.5 bg-n-ink" style={stretch} />
+              <span
+                className="n-label absolute top-1 whitespace-nowrap font-normal text-n-text-2"
+                style={stretch.left > width / 2 ? { right: width - stretch.left - stretch.width } : { left: stretch.left }}
+              >
+                {marked.label}
+              </span>
+            </div>
+          )}
 
           <div className="relative h-4 pt-1">
             {width > 0 &&

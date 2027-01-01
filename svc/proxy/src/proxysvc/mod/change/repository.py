@@ -24,7 +24,7 @@ from proxysvc.core.error import ChangeAnsweredError
 from proxysvc.core.error import ChangeConflictError
 from proxysvc.core.error import ChangeMovedError
 from proxysvc.core.error import ChangeWaitingError
-from proxysvc.mod.change.note import NOTE_KINDS
+from proxysvc.mod.change.note import UNDO_LOOKS_PAST
 from proxysvc.mod.change.proposal import HAPPENED
 from proxysvc.mod.change.proposal import WAITING
 from proxysvc.mod.change.proposal import Draft
@@ -306,7 +306,7 @@ class ChangeRepository:
                 Change.tenant_id == self._tenant_id,
                 Change.target_type == target_type,
                 Change.target_id == target_id,
-                Change.kind.not_in(NOTE_KINDS),
+                Change.kind.not_in(UNDO_LOOKS_PAST),
                 Change.status.in_(HAPPENED),
             )
             .order_by(Change.created_at.desc())
@@ -325,7 +325,7 @@ class ChangeRepository:
                 Change.target_type == change.target_type,
                 Change.target_id == change.target_id,
                 Change.created_at > change.created_at,
-                Change.kind.not_in(NOTE_KINDS),
+                Change.kind.not_in(UNDO_LOOKS_PAST),
                 Change.status.in_(HAPPENED),
             )
             .order_by(Change.created_at.desc())
@@ -481,7 +481,7 @@ class ChangeRepository:
                 Change.target_type == target_type,
                 Change.target_id == target_id,
                 Change.created_at > since,
-                Change.kind.not_in(NOTE_KINDS),
+                Change.kind.not_in(UNDO_LOOKS_PAST),
                 Change.status.in_(HAPPENED),
             )
             .order_by(Change.created_at.desc())

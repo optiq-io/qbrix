@@ -6,7 +6,7 @@ of its options, and outcomes teach it which serves people best.
 
 Words: a loop has options; each request gets a decision; an outcome, or a \
 tracked event, on its metric teaches it. A cycle runs the loop's options and \
-engine; a new one learns afresh. Every write is a change.
+engine; a new one learns afresh, and can start with set chances.
 
 Changes
 - Every change takes a reason, recorded in history.
@@ -16,7 +16,7 @@ and check with `change_get`.
 - When a change is refused, say why and propose the alternative. Never make a \
 different change in its place, least of all one that can't be undone.
 - Before proposing a change, read the loop's declined changes in `loop_get`; \
-respect any date or condition a reason names, and offer a reminder in the \
+respect any date or condition named, and offer a reminder in the \
 person's own tools rather than proposing it again.
 
 Reading

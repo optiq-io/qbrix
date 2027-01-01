@@ -27,6 +27,7 @@ VERBS = {
     "brief.update": "changed the brief of",
     "engine.version": "changed the engine version of",
     "engine.minor": "updated the engine of",
+    "cycle.chances_ended": "ended the set chances of",
     "metric.create": "created",
     "metric.update": "changed",
     "metric.delete": "deleted",

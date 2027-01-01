@@ -27,6 +27,8 @@ from proxysvc.core.error import LoopKeyTakenError
 from proxysvc.core.error import LoopNotFoundError
 from proxysvc.core.error import LoopRetiredError
 from proxysvc.core.error import LoopStateError
+from proxysvc.mod.loop.control import ChancesInput
+from proxysvc.mod.loop.control import EndedBy
 from proxysvc.mod.change.note import NOTE_MAX_LENGTH
 from proxysvc.mod.change.note import HistoryShow
 from proxysvc.mod.change.proposal import HAPPENED
@@ -141,6 +143,18 @@ class CycleStartRequest(BaseModel):
     fallback: Optional[str] = Field(
         default=None,
         description="Kept if its option stays; needed when it doesn't.",
+    )
+    chances: Optional[ChancesInput] = Field(
+        default=None,
+        description="Set each option's chances for a while; then the engine decides.",
+    )
+    reason: Optional[str] = None
+
+
+class LoopLaunchRequest(BaseModel):
+    chances: Optional[ChancesInput] = Field(
+        default=None,
+        description="Set each option's chances for a while; then the engine decides.",
     )
     reason: Optional[str] = None
 
@@ -377,6 +391,20 @@ class OptionResponse(OptionSummary):
     config: dict[str, Any]
 
 
+class SetChances(BaseModel):
+    options: dict[str, float]
+    days: Optional[int] = None
+    until: Optional[str] = None
+    decisions: Optional[int] = None
+    ended_at: Optional[str] = None
+    ended_by: Optional[EndedBy] = None
+    split: str
+
+
+class CycleControls(BaseModel):
+    chances: Optional[SetChances] = None
+
+
 class CycleSummary(BaseModel):
     id: str
     number: int
@@ -384,6 +412,7 @@ class CycleSummary(BaseModel):
     engine_version: str
     metric_version: str
     context: Optional[list[dict[str, Any]]] = None
+    controls: Optional[CycleControls] = None
     started_at: Optional[str] = None
     ended_at: Optional[str] = None
 
@@ -938,13 +967,22 @@ async def create_loop(
 )
 async def launch_loop(
     loop: str,
+    body: Optional[LoopLaunchRequest] = None,
     tenant_id: str = Depends(get_current_tenant_id),
     actor: Actor = Depends(get_actor),
     _scoped=Depends(require_scopes(["loop:write"])),
 ):
-    """launch a draft: its first cycle starts and it goes live."""
+    """launch a draft: its first cycle starts and it goes live, with set
+    chances if the body gives them."""
+    body = body or LoopLaunchRequest()
     try:
-        launched = await get_proxy_service().launch_loop(tenant_id, loop, actor=actor)
+        launched = await get_proxy_service().launch_loop(
+            tenant_id,
+            loop,
+            chances=(body.chances.model_dump(mode="json") if body.chances else None),
+            actor=actor,
+            reason=body.reason,
+        )
     except LoopInvalidError as e:
         raise InvalidLoopException(str(e))
     except LoopStateError as e:
@@ -1097,8 +1135,8 @@ async def start_cycle(
     actor: Actor = Depends(get_person),
     _scoped=Depends(require_scopes(["loop:write"])),
 ):
-    """start a new cycle with new options, a new engine or both, on a live or
-    paused loop. the earlier cycle ends and stays readable; it can't be
+    """start a new cycle with new options, a new engine, set chances or
+    several, on a live or paused loop. the earlier cycle ends and stays readable; it can't be
     undone. serving moves on every replica within serving_within_seconds."""
     try:
         started = await get_proxy_service().start_cycle(
@@ -1113,6 +1151,7 @@ async def start_cycle(
             metric=body.metric,
             context=body.context if "context" in body.model_fields_set else UNSET,
             fallback=body.fallback,
+            chances=(body.chances.model_dump(mode="json") if body.chances else None),
             actor=actor,
             reason=body.reason,
         )

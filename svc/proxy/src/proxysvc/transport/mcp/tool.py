@@ -57,6 +57,8 @@ from proxysvc.mod.docs.index import DocsIndex
 from proxysvc.mod.docs.index import link
 from proxysvc.mod.docs.page import Section
 from proxysvc.mod.engine.catalog import engine_catalog
+from proxysvc.mod.loop.control import ChancesInput
+from proxysvc.mod.loop.control import chances_by_option
 from proxysvc.mod.loop.delivery import delivery_of
 from proxysvc.mod.loop.service import DECIDING
 from proxysvc.mod.loop.service import starts_cycle
@@ -133,6 +135,14 @@ DetailArg = Annotated[
     Field(
         description="concise leaves out option config and the share series; "
         "full includes them."
+    ),
+]
+
+
+ChancesArg = Annotated[
+    Optional[ChancesInput],
+    Field(
+        description="Set each option's chances for a while: options by key in percent, adding to 100, and one of days, until or decisions. The loop's delivery still applies."
     ),
 ]
 
@@ -228,11 +238,19 @@ _LEVEL_PHRASES = {
 }
 
 
+# a level no tool is named after
+_KIND_PHRASES = {autonomy.CYCLE_CONTROL: "cycle controls (set chances)"}
+
+
 def _autonomy_line(levels: dict[str, str]) -> str:
     """this connection's levels on a loop, as the tools they apply to."""
     parts = []
     for level, phrase in _LEVEL_PHRASES.items():
-        tools = [kind.replace(".", "_") for kind, at in levels.items() if at == level]
+        tools = [
+            _KIND_PHRASES.get(kind, kind.replace(".", "_"))
+            for kind, at in levels.items()
+            if at == level
+        ]
         if tools:
             parts.append(f"{phrase}: {', '.join(tools)}")
     return f"Your autonomy here: {'; '.join(parts)}"
@@ -284,6 +302,14 @@ def _engine_hold_line(cycle: dict) -> str:
     if spec.minor is not None:
         return f"it now stays on {title} {cycle['engine_version']}"
     return f"it now follows {title} {spec.major} and runs {cycle['engine_version']}"
+
+
+def _chances_line(loop: dict) -> str:
+    """the chances a loop's cycle is drawing with, until the engine takes over."""
+    chances = ((loop.get("cycle") or {}).get("controls") or {}).get("chances")
+    if chances is None or chances["ended_at"] is not None:
+        return ""
+    return f"Set chances: {chances_by_option(chances)}. Then the engine decides.\n"
 
 
 def _arrival_line(read: dict) -> str:
@@ -1134,16 +1160,18 @@ def register(
         *,
         reason: str | None = None,
         also: tuple[str, ...] = (),
+        checked: tuple[str, ...] = (),
     ) -> Applied | Waiting | None:
         """a change at this connection's level for its kind, or the strictest
-        of the kinds it is also."""
+        of the kinds it is also. checked names the kinds instead, for a call
+        that its own kind may not be one of."""
         try:
             return await service().act(
                 principal.tenant_id,
                 kind,
                 ref,
                 args,
-                actor=principal.acting(kind, *also),
+                actor=principal.acting(*(checked or (kind, *also))),
                 reason=reason,
             )
         except ChangeWaitingError as e:
@@ -1308,6 +1336,7 @@ def register(
             + f"Purpose: {found['purpose'] or '(none)'}\n"
             f"{_delivery_line(found, datetime.now(timezone.utc))}\n"
             f"{_context_line(found)}\n"
+            f"{_chances_line(found)}"
             f"Owner: {found['owner']['name']} · engine {found['engine']}\n"
             f"In the console: {url}\n"
             f"{_autonomy_line(levels)}\n"
@@ -1878,16 +1907,25 @@ def register(
         )
 
     async def loop_launch(
-        ctx: Context, loop: LoopRef, reason: Reason
+        ctx: Context,
+        loop: LoopRef,
+        reason: Reason,
+        chances: ChancesArg = None,
     ) -> Annotated[CallToolResult, LoopChanged] | InputRequiredResult:
-        """Take a draft loop live: its first cycle starts and qbrix begins choosing between its options. This puts its options in front of users."""
+        """Take a draft loop live: its first cycle starts and qbrix begins choosing between its options. This puts its options in front of users. With chances, each option is drawn as set for a while, and then the engine decides."""
+        args = {"chances": chances.model_dump(mode="json")} if chances else {}
 
         async def call(principal: ConnectionPrincipal) -> CallToolResult:
             _require(principal, "loop:write", "launch loops")
             try:
                 with refusals():
                     launched = await make(
-                        principal, "loop.launch", loop, {}, reason=reason
+                        principal,
+                        "loop.launch",
+                        loop,
+                        args,
+                        reason=reason,
+                        checked=autonomy.checked_against("loop.launch", args),
                     )
             except LoopStateError as e:
                 found = await service().get_loop(principal.tenant_id, loop)
@@ -1911,7 +1949,11 @@ def register(
             )
 
         return await once(
-            "loop_launch", {"loop": loop, "reason": reason}, call, ctx, loop_answered
+            "loop_launch",
+            {"loop": loop, "reason": reason, **args},
+            call,
+            ctx,
+            loop_answered,
         )
 
     async def loop_commit(
@@ -2105,8 +2147,9 @@ def register(
                 description="The option's key everyone the loop isn't deciding for gets; kept when left out, and needed if its option is gone."
             ),
         ] = None,
+        chances: ChancesArg = None,
     ) -> Annotated[CallToolResult, LoopChanged] | InputRequiredResult:
-        """Start a new cycle of a live or paused loop with new options, a new engine, a new metric or a new context, all together in one call: one cycle carries every change that needs one. The new cycle learns afresh; the current one ends and its results stay readable, and its open decisions keep teaching it. A paused loop stays paused. This can't be undone."""
+        """Start a new cycle of a live or paused loop with new options, a new engine, a new metric, a new context or set chances, all together in one call: one cycle carries every change that needs one. With chances, each option is drawn as set until a time or a number of decisions, then the engine decides with what the cycle learned meanwhile; they can be given alone. The new cycle learns afresh; the current one ends and its results stay readable, and its open decisions keep teaching it. A paused loop stays paused. This can't be undone."""
         arguments = {
             "loop": loop,
             "reason": reason,
@@ -2123,7 +2166,14 @@ def register(
                 else None
             ),
             "fallback": fallback,
+            "chances": chances.model_dump(mode="json") if chances else None,
         }
+        args = {
+            name: arguments[name]
+            for name in ("options", "engine", "metric", "fallback", "chances")
+        }
+        if context is not None:
+            args["context"] = arguments["context"]
 
         async def call(principal: ConnectionPrincipal) -> CallToolResult:
             _require(principal, "loop:write", "start cycles")
@@ -2133,19 +2183,9 @@ def register(
                         principal,
                         "cycle.start",
                         loop,
-                        {
-                            "options": arguments["options"],
-                            "engine": engine,
-                            "metric": metric,
-                            "fallback": fallback,
-                            **(
-                                {"context": arguments["context"]}
-                                if context is not None
-                                else {}
-                            ),
-                        },
+                        args,
                         reason=reason,
-                        also=("context.update",) if context is not None else (),
+                        checked=autonomy.checked_against("cycle.start", args),
                     )
             except LoopStateError as e:
                 found = await service().get_loop(principal.tenant_id, loop)

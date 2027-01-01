@@ -110,7 +110,7 @@ function WhatChanges({ shift, stacked }: { shift: CycleShift; stacked: boolean }
             →
           </span>
         )}
-        <Shares title={`After · cycle ${shift.after.cycle}`} caption="even start" rows={shift.after.rows} ranked={false} />
+        <Shares title={`After · cycle ${shift.after.cycle}`} caption={shift.after.caption} rows={shift.after.rows} ranked={false} />
       </div>
     </section>
   );
@@ -317,7 +317,7 @@ export function ChangeBody({ entry, now, phone = false }: { entry: ChangeEntry; 
   const data = pageData(entry, user, now);
   const refusal = refusalFor(entry.id);
   const shift = cycleStarts ? cycleShift(entry, results.data) : null;
-  const raised = mine && asked.data && entry.via?.client ? raiseLine(entry.via.client, asked.data.kind) : null;
+  const raised = mine && asked.data && entry.via?.client ? raiseLine(entry.via.client, asked.data.raises) : null;
 
   return (
     <Change

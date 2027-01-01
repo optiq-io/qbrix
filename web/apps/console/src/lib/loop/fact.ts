@@ -11,6 +11,7 @@ import type {
   MentionEntry,
   ResultsRange,
 } from "@/lib/api/types";
+import { runningChances } from "./chances";
 import type { FactValue } from "@/lib/header/fact";
 import type { LoopStatus } from "@/lib/header/status";
 import { mergedLine } from "./mention";
@@ -428,7 +429,12 @@ export function chartCaption(results: LoopResults, range: ResultsRange, firstRun
 
 export function nowLine(status: LoopStatus, cycle: LoopCycle, now: number): string {
   const age = cycleAgeSec(cycle, now);
-  if (status === "warming_up") return `Cycle ${cycle.number}, ${span(age)} in · learning`;
-  const doing = status === "paused" ? status : status === "committed" ? "committed, still learning" : "learning";
+  if (status === "warming_up") return `Cycle ${cycle.number}, ${span(age)} in · ${runningChances(cycle, now) ?? "learning"}`;
+  const doing =
+    status === "paused"
+      ? status
+      : status === "committed"
+        ? "committed, still learning"
+        : (runningChances(cycle, now) ?? "learning");
   return `Day ${Math.floor(age / DAY) + 1} of cycle ${cycle.number} · ${doing}`;
 }

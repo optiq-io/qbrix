@@ -500,10 +500,16 @@ class ProxyService:
         )
 
     async def launch_loop(
-        self, tenant_id: str, ref: str, *, actor: Actor, reason: str | None = None
+        self,
+        tenant_id: str,
+        ref: str,
+        *,
+        chances: dict[str, Any] | None = None,
+        actor: Actor,
+        reason: str | None = None,
     ) -> Applied | None:
         return await self._loop_service.launch_loop(
-            tenant_id, ref, actor=actor, reason=reason
+            tenant_id, ref, chances=chances, actor=actor, reason=reason
         )
 
     async def delete_loop(self, tenant_id: str, ref: str, *, actor: Actor) -> bool:
@@ -578,6 +584,7 @@ class ProxyService:
         metric: str | None = None,
         context: StagedContext = UNSET,
         fallback: str | None = None,
+        chances: dict[str, Any] | None = None,
         actor: Actor,
         reason: str | None = None,
     ) -> Applied | None:
@@ -589,6 +596,7 @@ class ProxyService:
             metric=metric,
             context=context,
             fallback=fallback,
+            chances=chances,
             actor=actor,
             reason=reason,
         )

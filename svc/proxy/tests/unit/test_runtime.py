@@ -74,6 +74,7 @@ def watches(monkeypatch) -> list[_Component]:
         runtime_module.edition, "register_components", lambda settings, bus: None
     )
     monkeypatch.setattr(runtime_module, "SafetyWatch", watch)
+    monkeypatch.setattr(runtime_module, "CycleWatch", _Component)
     monkeypatch.setattr(runtime_module, "follow_minors", _no_minors)
     return built
 

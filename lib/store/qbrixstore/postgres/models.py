@@ -5,6 +5,7 @@ from sqlalchemy import BigInteger
 from sqlalchemy import Text
 from sqlalchemy import Index, UniqueConstraint
 from sqlalchemy import text
+from sqlalchemy import false
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 
@@ -611,7 +612,15 @@ class Cycle(Base):
     when the cycle's engine learns from context, and never changes after."""
 
     __tablename__ = "cycles"
-    __table_args__ = (UniqueConstraint("loop_id", "number", name="uq_cycle_number"),)
+    __table_args__ = (
+        UniqueConstraint("loop_id", "number", name="uq_cycle_number"),
+        Index(
+            "ix_cycles_controls_open",
+            "controls_open",
+            postgresql_where=text("controls_open"),
+            sqlite_where=text("controls_open"),
+        ),
+    )
 
     id: Mapped[str] = mapped_column(
         String(32), primary_key=True, default=lambda: uuid4().hex
@@ -627,6 +636,14 @@ class Cycle(Base):
     )
     options: Mapped[list] = mapped_column(JSON, nullable=False)
     context_schema: Mapped[list | None] = mapped_column(JSON, nullable=True)
+    # what the cycle was started with beyond its options and engine, and when
+    # each part ended; controls_open while some part still has to end
+    controls: Mapped[dict | None] = mapped_column(
+        JSON(none_as_null=True), nullable=True
+    )
+    controls_open: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=false()
+    )
     started_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=lambda: datetime.now(timezone.utc)
     )

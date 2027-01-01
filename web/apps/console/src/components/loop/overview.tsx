@@ -9,6 +9,7 @@ import type { HeaderEvent } from "@/lib/header/token";
 import { facts } from "@/lib/header/fact";
 import { eyebrow, type StatusRow, type LoopStatus } from "@/lib/header/status";
 import type { StagedAction } from "@/lib/loop/action";
+import { chancesStretch } from "@/lib/loop/chances";
 import { isQbrixPause, milestoneToHeaderEvent, toHeaderEvent, toPin } from "@/lib/loop/event";
 import { chartCaption, loopCounters, loopFacts } from "@/lib/loop/fact";
 import { newestMergedPullRequest } from "@/lib/loop/mention";
@@ -122,6 +123,7 @@ export function LoopOverview({
           caption={chartCaption(chartResults, range, status === "warming_up")}
           frozen={loop.state === "paused" || loop.state === "retired"}
           fadeSince={warnedSince(alerts)}
+          marked={chancesStretch(loop.cycle, now, loop.state === "committed" ? committedAt : undefined)}
         />
       )}
       {loop.state === "paused" && (

@@ -1190,6 +1190,104 @@ CYCLE = {
 RESET = {"loop": "checkout-headline", "reason": "the page changed"}
 
 
+CHANCES = {
+    "loop": "checkout-headline",
+    "reason": "ramp it by hand first",
+    "chances": {"options": {"control": 90, "urgency": 10}, "days": 7},
+}
+
+
+class TestSetChancesPermission:
+    @pytest.mark.parametrize(
+        "levels, extra, waits",
+        [
+            ({}, {}, True),
+            ({"cycle.control": "own"}, {}, False),
+            ({"cycle.control": "own"}, {"options": CYCLE["options"]}, True),
+            (
+                {"cycle.control": "own", "cycle.start": "own"},
+                {"options": CYCLE["options"]},
+                False,
+            ),
+            ({"cycle.start": "own"}, {"options": CYCLE["options"]}, True),
+        ],
+    )
+    async def test_a_cycle_with_chances_takes_the_strictest_level(
+        self, mcp, wired_app, levels, extra, waits
+    ):
+        async with _session(mcp, wired_app) as client:
+            await _live(client)
+        # the first session's levels stay unless these replace them
+        levels = {"cycle.start": "ask", "cycle.control": "ask", **levels}
+        async with _session(mcp, wired_app, levels=levels) as client:
+            if "options" in extra:
+                chances = {"options": {"control": 80, "urgency": 10, "social": 10}}
+                extra = {**extra, "chances": {**chances, "days": 7}}
+            result = await _call(client, "cycle_start", {**CHANCES, **extra})
+
+        assert not result.is_error, result
+        status = result.structured_content["status"]
+        assert status == ("waiting" if waits else "applied")
+
+    @pytest.mark.parametrize(
+        "levels, waits",
+        [
+            ({"loop.launch": "own"}, True),
+            ({"cycle.control": "own"}, True),
+            ({"loop.launch": "own", "cycle.control": "own"}, False),
+        ],
+    )
+    async def test_a_launch_with_chances_takes_both_levels(
+        self, mcp, wired_app, levels, waits
+    ):
+        async with _session(mcp, wired_app, levels=levels) as client:
+            await _draft(client)
+            result = await _call(client, "loop_launch", CHANCES)
+
+        assert not result.is_error, result
+        status = result.structured_content["status"]
+        assert status == ("waiting" if waits else "applied")
+
+    async def test_raising_never_makes_a_level_stricter(self, mcp, wired_app):
+        async with _session(mcp, wired_app) as client:
+            await _draft(client)
+        levels = {"loop.launch": "own", "cycle.control": "ask"}
+        async with _session(mcp, wired_app, levels=levels) as client:
+            asked = await _call(client, "loop_launch", CHANCES)
+            change = asked.structured_content["change"]["id"]
+
+            await _approve(wired_app, change, raise_level=True)
+            found = await _call(client, "loop_get", {"loop": "checkout-headline"})
+
+        after = found.structured_content["autonomy"]
+        assert after["loop.launch"] == "own"
+        assert after["cycle.control"] == "notify"
+
+    async def test_approving_can_raise_the_level_it_asked_at(self, mcp, wired_app):
+        async with _session(mcp, wired_app) as client:
+            await _live(client)
+        asking = {"cycle.start": "ask"}
+        async with _session(mcp, wired_app, levels=asking) as client:
+            asked = await _call(client, "cycle_start", CHANCES)
+            change = asked.structured_content["change"]["id"]
+            waiting = await wired_app.svc.get_change_entry(TENANT, change)
+
+            await _approve(wired_app, change, raise_level=True)
+            found = await _call(client, "loop_get", {"loop": "checkout-headline"})
+            again = await _call(
+                client, "cycle_start", {**CHANCES, "reason": "a second ramp"}
+            )
+
+        assert "with chances 90/10 for 7 days" in "".join(
+            piece.get("text", "") for piece in waiting["pieces"]
+        )
+        assert "Set chances: control 90%, urgency 10% until" in found.content[0].text
+        levels = found.structured_content["autonomy"]
+        assert levels["cycle.control"] == "notify"
+        assert levels["cycle.start"] == "ask"
+        assert again.structured_content["status"] == "applied"
+
+
 class TestCycles:
 
     async def test_start_says_what_happened_and_that_it_cant_be_undone(
@@ -2150,8 +2248,9 @@ class TestAutonomy:
         assert levels["note.add"] == "own"
         assert "loop.create" not in levels and "metric.create" not in levels
         assert (
-            "Your autonomy here: ask first: cycle_start, loop_retire; "
-            "act and notify: loop_launch," in result.content[0].text
+            "Your autonomy here: ask first: cycle_start, cycle controls (set "
+            "chances), loop_retire; act and notify: loop_launch,"
+            in result.content[0].text
         )
 
     async def test_a_connection_cant_undo_its_levels(self, mcp, wired_app):

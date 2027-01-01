@@ -46,11 +46,13 @@ def _kinds_in_source() -> set[str]:
 
 
 def test_every_recorded_kind_has_a_level_or_is_never_made_by_a_connection():
-    known = autonomy.DEFAULTS.keys() | autonomy.NOT_BY_CONNECTIONS
+    # cycle controls have a level to ask at and no change of their own kind
+    levelled = autonomy.DEFAULTS.keys() - {autonomy.CYCLE_CONTROL}
+    known = levelled | autonomy.NOT_BY_CONNECTIONS
     assert not autonomy.DEFAULTS.keys() & autonomy.NOT_BY_CONNECTIONS
     assert UNDOABLE_KINDS | NOT_UNDOABLE.keys() | VERBS.keys() == known
     recorded = _kinds_in_source()
-    assert autonomy.DEFAULTS.keys() <= recorded
+    assert levelled <= recorded
     assert recorded <= known
 
 
@@ -71,7 +73,7 @@ def test_the_defaults_are_the_definitions():
             "metric.update",
             "metric.delete",
         ],
-        "ask": ["loop.launch", "cycle.start", "loop.retire"],
+        "ask": ["loop.launch", "cycle.start", "cycle.control", "loop.retire"],
     }
 
 
