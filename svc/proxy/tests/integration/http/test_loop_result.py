@@ -6,10 +6,11 @@ invariants verified:
   ladder, and splits those that reached the ledger by complete up to into
   sealed and waiting. lift is absent until the cycle's first window closes,
   early until its 7 days are full, never reads the last window, and is the
-  same for any engine. an ended cycle reads its whole-cycle lift and never
-  mixes with the current one. health reads the cycle's counters and the
-  ledger's lag. the list carries each loop's share and lift from a fixed
-  number of ledger queries. a slow ledger never holds a decision.
+  same for any engine. an ended cycle reads its whole-cycle lift, by the
+  metric and window it ran on, and never mixes with the current one. health
+  reads the cycle's counters and the ledger's lag. the list carries each
+  loop's share and lift from a fixed number of ledger queries. a slow ledger
+  never holds a decision.
 """
 
 from __future__ import annotations
@@ -390,6 +391,69 @@ class TestCycles:
         assert current["cycle"]["id"] == second
         assert [o["sealed"] for o in current["lift"]["options"]] == [100, 100]
         assert current["lift"]["value"] == 0
+
+    @pytest.mark.parametrize(
+        "ran_on,moved_to,low,high",
+        [
+            ("purchase", "revenue", 0.0552, 0.1744),
+            ("revenue", "purchase", 0.8181, 3.1819),
+        ],
+    )
+    async def test_an_ended_cycle_reads_the_metric_it_ran_on(
+        self, wired_app, api, ran_on, moved_to, low, high
+    ):
+        await wired_app.svc.create_metric(
+            TENANT,
+            name="revenue",
+            semantic="what a checkout is worth",
+            metric_type="value",
+            window_seconds=7 * WINDOW_MS // 1000,
+            actor=ACTOR,
+        )
+        loop = await _loop(wired_app, metric=ran_on)
+        first, start = loop["cycle"]["id"], _started_ms(loop)
+        value = 20.0 if ran_on == "revenue" else 1.0
+        for index in range(len(OPTIONS)):
+            for i in range(100):
+                wired_app.ledger.decide(first, f"{index}-{i}", index, start)
+                wired_app.ledger.seal(
+                    first, f"{index}-{i}", index, start, value if i < 10 else 0.0
+                )
+        await wired_app.svc.start_cycle(
+            TENANT, loop["key"], metric=moved_to, actor=ACTOR
+        )
+        _at(wired_app, start + 8 * HOUR_MS)
+
+        option = (await _results(api, cycle=1))["lift"]["options"][0]
+
+        assert (option["low"], option["high"]) == pytest.approx((low, high), abs=1e-4)
+
+    async def test_an_ended_cycle_waits_the_window_it_ran_on(self, wired_app, api):
+        await wired_app.svc.create_metric(
+            TENANT,
+            name="revenue",
+            semantic="what a checkout is worth",
+            metric_type="value",
+            window_seconds=7 * WINDOW_MS // 1000,
+            actor=ACTOR,
+        )
+        loop = await _loop(wired_app, metric="revenue")
+        await wired_app.svc.start_cycle(
+            TENANT, loop["key"], metric="purchase", actor=ACTOR
+        )
+        _at(wired_app, _started_ms(loop) + 2 * HOUR_MS)
+
+        assert (await _results(api, cycle=1))["lift"] is None
+
+    async def test_a_later_window_leaves_an_ended_cycle_alone(self, wired_app, api):
+        loop = await _loop(wired_app)
+        await wired_app.svc.retire_loop(TENANT, loop["key"], actor=ACTOR)
+        await wired_app.svc.update_metric(
+            TENANT, "purchase", window_seconds=7 * WINDOW_MS // 1000, actor=ACTOR
+        )
+        _at(wired_app, _started_ms(loop) + 2 * HOUR_MS)
+
+        assert (await _results(api))["lift"] is not None
 
     async def test_an_unknown_cycle_is_not_found(self, wired_app, api):
         await _loop(wired_app)
