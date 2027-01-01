@@ -36,9 +36,11 @@ def get_proxy_service() -> ProxyService:
 
 class Asked(BaseModel):
     """how often the connection asked for this kind lately, and how many of
-    those were approved: what raising its level rests on."""
+    those were approved: what raising its level rests on. raises lists the
+    kinds whose level approving with it raised sets."""
 
     kind: str
+    raises: list[str]
     count: int
     approved: int
     since: str

@@ -197,6 +197,7 @@ class TestWaiting:
             "diff"
         ]
         assert item["asked"]["kind"] == "loop.launch"
+        assert item["asked"]["raises"] == ["loop.launch"]
         assert (item["asked"]["count"], item["asked"]["approved"]) == (1, 0)
         assert inbox["notified"] == inbox["alerts"] == inbox["suggestions"] == []
 
